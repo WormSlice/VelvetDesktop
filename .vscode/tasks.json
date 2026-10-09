@@ -1,0 +1,49 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build All",
+            "type": "process",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/build.ps1"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Build WinUI",
+            "type": "process",
+            "command": "D:\\dotnet\\dotnet.exe",
+            "args": [
+                "build",
+                "${workspaceFolder}/src/Lively/Lively.UI.WinUI/Lively.UI.WinUI.csproj",
+                "-c",
+                "Debug",
+                "-p:Platform=x64"
+            ],
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Build Core",
+            "type": "process",
+            "command": "D:\\dotnet\\dotnet.exe",
+            "args": [
+                "build",
+                "${workspaceFolder}/src/Lively/Lively/Lively.csproj",
+                "-c",
+                "Debug",
+                "-p:Platform=x64"
+            ],
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

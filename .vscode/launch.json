@@ -1,0 +1,27 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Launch Lively UI (WinUI 3)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build WinUI",
+            "program": "${workspaceFolder}/src/Lively/Lively.UI.WinUI/bin/x64/Debug/net9.0-windows10.0.22621.0/Lively.UI.WinUI.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Lively/Lively.UI.WinUI/bin/x64/Debug/net9.0-windows10.0.22621.0",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        },
+        {
+            "name": "Launch Lively Core Service",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build Core",
+            "program": "${workspaceFolder}/src/Lively/Lively/bin/x64/Debug/net9.0-windows10.0.18362.0/Lively.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Lively/Lively/bin/x64/Debug/net9.0-windows10.0.18362.0",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        }
+    ]
+}
