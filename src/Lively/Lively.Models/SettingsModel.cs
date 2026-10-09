@@ -1,4 +1,4 @@
-﻿using Lively.Models.Enums;
+using Lively.Models.Enums;
 using System;
 using System.IO;
 
@@ -99,10 +99,11 @@ namespace Lively.Models
         /// Not used currently.
         /// </summary>
         public AppTheme ApplicationTheme { get; set; }
-        /// <summary>
-        /// Set screen capture of wallpaper as lockscreen image.
-        /// </summary>
         public bool LockScreenAutoWallpaper { get; set; }
+        /// <summary>
+        /// Blend mode for lockscreen image (original, blur, dimmed, vignette).
+        /// </summary>
+        public LockScreenBlendMode LockScreenBlendMode { get; set; }
         /// <summary>
         /// Set screen capture of wallpaper as desktop image.
         /// </summary>
@@ -211,6 +212,7 @@ namespace Lively.Models
             RemoteDesktopPause = AppRules.pause;
             PowerSaveModePause = AppRules.ignore;
             LockScreenAutoWallpaper = false;
+            LockScreenBlendMode = LockScreenBlendMode.original;
             DesktopAutoWallpaper = false;
             SystemTaskbarTheme = TaskbarTheme.none;
             ScreensaverIdleDelay = ScreensaverIdleTime.none;
