@@ -1,4 +1,4 @@
-﻿using ImageMagick;
+using ImageMagick;
 using Lively.Common;
 using Lively.Common.Exceptions;
 using Lively.Common.Extensions;
@@ -270,40 +270,21 @@ namespace Lively.Core.Wallpapers
             }
             else
             {
-                var tcs = new TaskCompletionSource();
-                void LocalOutputDataReceived(object sender, DataReceivedEventArgs e)
-                {
-                    if (string.IsNullOrEmpty(e.Data))
-                    {
-                        tcs.TrySetException(new InvalidOperationException("Process exited unexpectedly."));
-                    }        
-                    else if (e.Data.Contains("Screenshot:"))
-                    {
-                        // Screenshot: 'path'
-                        var match = Regex.Match(e.Data, @"Screenshot: '([^']+)'");
-                        if (match.Success && match.Groups[1].Value.Equals(filePath, StringComparison.OrdinalIgnoreCase))
-                        {
-                            process.OutputDataReceived -= LocalOutputDataReceived;
-                            tcs.TrySetResult();
-                        }
-                    }
-                }
-                process.OutputDataReceived += LocalOutputDataReceived;
-
                 Logger.Info($"Mpv{uniqueId}: Taking screenshot: {filePath}");
                 SendMessage(GetMpvCommand("screenshot-to-file", filePath));
 
-                // Timeout
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                using (cts.Token.Register(() => 
+                // Wait up to 4 seconds for screenshot file to be written to disk
+                for (int i = 0; i < 40; i++)
                 {
-                    if (!IsExited)
-                        process.OutputDataReceived -= LocalOutputDataReceived;
+                    await Task.Delay(100);
+                    if (File.Exists(filePath) && new FileInfo(filePath).Length > 0)
+                    {
+                        Logger.Info($"Mpv{uniqueId}: Screenshot saved successfully ({new FileInfo(filePath).Length} bytes): {filePath}");
+                        return;
+                    }
+                }
 
-                    tcs.TrySetException(new TimeoutException($"Screenshot timed out."));
-                }))
-
-                await tcs.Task;
+                Logger.Warn($"Mpv{uniqueId}: Screenshot timed out or file not created on disk: {filePath}");
             }
         }
 
