@@ -459,17 +459,41 @@ namespace Lively.Core
             var isPrimaryOrSpan = !displayManager.IsMultiScreen() || userSettings.Settings.WallpaperArrangement == WallpaperArrangement.span || wallpaper.Screen.IsPrimary;
             var thumbRequiredAvgColor = (userSettings.Settings.SystemTaskbarTheme == TaskbarTheme.wallpaper || userSettings.Settings.SystemTaskbarTheme == TaskbarTheme.wallpaperFluent)
                 && isPrimaryOrSpan;
+            Logger.Info($"SetDesktopPictureOrLockscreen: DesktopAutoWallpaper={userSettings.Settings.DesktopAutoWallpaper}, LockScreenAutoWallpaper={userSettings.Settings.LockScreenAutoWallpaper}, isPrimaryOrSpan={isPrimaryOrSpan}");
             if (userSettings.Settings.DesktopAutoWallpaper || userSettings.Settings.LockScreenAutoWallpaper || thumbRequiredAvgColor)
             {
                 try
                 {
                     // Desktop-bridge redirection not working IDesktopWallpaper COM/SystemParametersInfo.
                     var resolvedScreenshotDir = PackageUtil.ValidateAndResolvePath(Constants.CommonPaths.ScreenshotDir);
+                    if (!Directory.Exists(resolvedScreenshotDir))
+                    {
+                        Directory.CreateDirectory(resolvedScreenshotDir);
+                    }
                     var imgPath = Path.Combine(resolvedScreenshotDir, Path.GetRandomFileName() + ".jpg");
-                    await wallpaper.ScreenCapture(imgPath);
+
+                    try
+                    {
+                        await wallpaper.ScreenCapture(imgPath);
+                    }
+                    catch (Exception scEx)
+                    {
+                        Logger.Warn($"ScreenCapture threw exception: {scEx.Message}");
+                    }
+
+                    // Fallback to thumbnail if capture was not created
+                    if (!File.Exists(imgPath) || new FileInfo(imgPath).Length == 0)
+                    {
+                        var thumbFile = wallpaper.Model?.ThumbnailPath;
+                        if (!string.IsNullOrEmpty(thumbFile) && File.Exists(thumbFile))
+                        {
+                            File.Copy(thumbFile, imgPath, true);
+                            Logger.Info($"Using wallpaper thumbnail for lockscreen: {thumbFile}");
+                        }
+                    }
 
                     //set accent color of taskbar..
-                    if (thumbRequiredAvgColor)
+                    if (thumbRequiredAvgColor && File.Exists(imgPath))
                     {
                         try
                         {
