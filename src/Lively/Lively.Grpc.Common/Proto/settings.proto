@@ -1,4 +1,4 @@
-﻿syntax = "proto3";
+syntax = "proto3";
 package Lively.Grpc.Common.Proto.Settings;
 import "google/protobuf/empty.proto";
 
@@ -84,6 +84,7 @@ message SettingsDataModel {
     GetScreensResponse selected_audio_output_display = 72;
     string visualizer_audio_device_id = 73;
     bool restart_after_lockscreen = 74;
+    LockScreenBlendModeRule lock_screen_blend_mode = 75;
 }
 
 message AppRulesSettings {
@@ -257,4 +258,12 @@ enum DisplayAudioMode
 {
     selection = 0;
     all_ = 1;
+}
+
+enum LockScreenBlendModeRule
+{
+    lock_original = 0;
+    lock_blur = 1;
+    lock_dimmed = 2;
+    lock_vignette = 3;
 }

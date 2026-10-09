@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Lively.UI.WinUI.Views.Pages.Settings.SettingsWallpaperView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -24,10 +24,25 @@
                         Margin="0,0,0,10"
                         FontWeight="SemiBold" />
 
-                    <!--  depreciated  -->
-                    <!--<controls:SettingsCard x:Uid="LockscreenPicture" Visibility="Collapsed">
+                    <controls:SettingsExpander x:Uid="LockscreenPicture" IsExpanded="True">
+                        <controls:SettingsExpander.HeaderIcon>
+                            <FontIcon Glyph="&#xE72E;" />
+                        </controls:SettingsExpander.HeaderIcon>
                         <ToggleSwitch IsOn="{Binding IsLockScreenAutoWallpaper, Mode=TwoWay}" />
-                    </controls:SettingsCard>-->
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard Header="Modo de mezcla / Efecto" Description="Efecto visual aplicado a la pantalla de bloqueo para mayor armonía y legibilidad">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE790;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ComboBox MinWidth="{StaticResource SettingActionControlMinWidth}" SelectedIndex="{Binding SelectedLockScreenBlendModeIndex, Mode=TwoWay}">
+                                    <ComboBoxItem Content="Directo (Original)" />
+                                    <ComboBoxItem Content="Mezcla Acrílica (Desenfoque Blur)" />
+                                    <ComboBoxItem Content="Mezcla Oscurecida (Atenuado / Dim)" />
+                                    <ComboBoxItem Content="Mezcla Viñeta (Vignette)" />
+                                </ComboBox>
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
 
                     <controls:SettingsExpander x:Uid="DesktopPicture" IsExpanded="True">
                         <controls:SettingsExpander.HeaderIcon>

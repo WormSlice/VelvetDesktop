@@ -28,4 +28,14 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+# Configurar junction de UI dentro de plugins/UI del Core
+$coreDir = "src\Lively\Lively\bin\$Platform\$Configuration\net9.0-windows10.0.18362.0"
+$uiDir = (Resolve-Path "src\Lively\Lively.UI.WinUI\bin\$Platform\$Configuration\net9.0-windows10.0.22621.0").Path
+$pluginsDir = Join-Path $coreDir "plugins"
+if (!(Test-Path $pluginsDir)) { New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null }
+$pluginUiDir = Join-Path $pluginsDir "UI"
+if (!(Test-Path $pluginUiDir)) {
+    New-Item -ItemType Junction -Path $pluginUiDir -Target $uiDir | Out-Null
+}
+
 Write-Host "`n[OK] Compilacion completada con exito!" -ForegroundColor Green

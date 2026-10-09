@@ -1,4 +1,4 @@
-﻿using Google.Protobuf.WellKnownTypes;
+using Google.Protobuf.WellKnownTypes;
 using GrpcDotNetNamedPipes;
 using Lively.Common;
 using Lively.Grpc.Common.Proto.Settings;
@@ -242,6 +242,7 @@ namespace Lively.Grpc.Client
                 RemoteDesktopPause = (Common.Proto.Settings.AppRules)settings.RemoteDesktopPause,
                 PowerSaveModePause = (Common.Proto.Settings.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
+                LockScreenBlendMode = (Grpc.Common.Proto.Settings.LockScreenBlendModeRule)settings.LockScreenBlendMode,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Grpc.Common.Proto.Settings.TaskbarTheme)((int)settings.SystemTaskbarTheme),
                 ScreensaverIdleWait = (Grpc.Common.Proto.Settings.ScreensaverIdleTime)((uint)settings.ScreensaverIdleDelay),
@@ -362,6 +363,7 @@ namespace Lively.Grpc.Client
                 RemoteDesktopPause = (Models.Enums.AppRules)settings.RemoteDesktopPause,
                 PowerSaveModePause = (Models.Enums.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
+                LockScreenBlendMode = (Models.Enums.LockScreenBlendMode)settings.LockScreenBlendMode,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Models.Enums.TaskbarTheme)settings.SystemTaskbarTheme,
                 ScreensaverIdleDelay = (Models.Enums.ScreensaverIdleTime)((int)settings.ScreensaverIdleWait),

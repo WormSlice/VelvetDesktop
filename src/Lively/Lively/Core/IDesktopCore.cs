@@ -1,4 +1,4 @@
-﻿using Lively.Models;
+using Lively.Models;
 using Lively.Models.Enums;
 using Lively.Models.Message;
 using System;
@@ -25,6 +25,7 @@ namespace Lively.Core
         void SendMessageWallpaper(string info_path, IpcMessage msg);
         void SendMessageWallpaper(DisplayMonitor display, string info_path, IpcMessage msg);
         Task SetWallpaperAsync(LibraryModel wallpaper, DisplayMonitor display);
+        Task UpdateLockScreenAsync();
 
         // Screensaver
         void StartScreensaverIdleTimer(uint idleTime);

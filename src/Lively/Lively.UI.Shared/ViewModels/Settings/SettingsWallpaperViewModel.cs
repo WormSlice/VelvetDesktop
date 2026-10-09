@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common;
 using Lively.Common.Factories;
@@ -53,7 +53,8 @@ namespace Lively.UI.Shared.ViewModels
 
             AppMusicExclusionRules = new ObservableCollection<AppMusicExclusionRuleModel>(GetAppMusicExclusionRule());
             IsDesktopAutoWallpaper = userSettings.Settings.DesktopAutoWallpaper;
-            //IsLockScreenAutoWallpaper = userSettings.Settings.LockScreenAutoWallpaper;
+            IsLockScreenAutoWallpaper = userSettings.Settings.LockScreenAutoWallpaper;
+            SelectedLockScreenBlendModeIndex = (int)userSettings.Settings.LockScreenBlendMode;
             SelectedWallpaperScalingIndex = (int)userSettings.Settings.WallpaperScaling;
             SelectedWallpaperInputMode = (int)userSettings.Settings.InputForward;
             MouseMoveOnDesktop = userSettings.Settings.MouseInputMovAlways;
@@ -83,20 +84,35 @@ namespace Lively.UI.Shared.ViewModels
             }
         }
 
-        //private bool _isLockScreenAutoWallpaper;
-        //public bool IsLockScreenAutoWallpaper
-        //{
-        //    get => _isLockScreenAutoWallpaper;
-        //    set
-        //    {
-        //        if (userSettings.Settings.LockScreenAutoWallpaper != value)
-        //        {
-        //            userSettings.Settings.LockScreenAutoWallpaper = value;
-        //            UpdateSettingsConfigFile();
-        //        }
-        //        SetProperty(ref _isLockScreenAutoWallpaper, value);
-        //    }
-        //}
+        private bool _isLockScreenAutoWallpaper;
+        public bool IsLockScreenAutoWallpaper
+        {
+            get => _isLockScreenAutoWallpaper;
+            set
+            {
+                if (userSettings.Settings.LockScreenAutoWallpaper != value)
+                {
+                    userSettings.Settings.LockScreenAutoWallpaper = value;
+                    UpdateSettingsConfigFile();
+                }
+                SetProperty(ref _isLockScreenAutoWallpaper, value);
+            }
+        }
+
+        private int _selectedLockScreenBlendModeIndex;
+        public int SelectedLockScreenBlendModeIndex
+        {
+            get => _selectedLockScreenBlendModeIndex;
+            set
+            {
+                if ((int)userSettings.Settings.LockScreenBlendMode != value)
+                {
+                    userSettings.Settings.LockScreenBlendMode = (LockScreenBlendMode)value;
+                    UpdateSettingsConfigFile();
+                }
+                SetProperty(ref _selectedLockScreenBlendModeIndex, value);
+            }
+        }
 
         private int _selectedWallpaperScalingIndex;
         public int SelectedWallpaperScalingIndex

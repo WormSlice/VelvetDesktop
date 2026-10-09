@@ -1,4 +1,4 @@
-﻿using Google.Protobuf.WellKnownTypes;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Lively.Common.Services;
 using Lively.Core;
@@ -8,6 +8,7 @@ using Lively.Grpc.Common.Proto.Settings;
 using Lively.Helpers;
 using Lively.Models;
 using Lively.Models.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -183,8 +184,26 @@ namespace Lively.RPC
             userSettings.Settings.ApplicationTheme = (Models.Enums.AppTheme)req.ApplicationTheme;
             userSettings.Settings.RemoteDesktopPause = (Models.Enums.AppRules)req.RemoteDesktopPause;
             userSettings.Settings.PowerSaveModePause = (Models.Enums.AppRules)req.PowerSaveModePause;
+            bool lockScreenChanged = (userSettings.Settings.LockScreenAutoWallpaper != req.LockScreenAutoWallpaper) ||
+                                     (userSettings.Settings.LockScreenBlendMode != (Models.Enums.LockScreenBlendMode)req.LockScreenBlendMode);
             userSettings.Settings.LockScreenAutoWallpaper = req.LockScreenAutoWallpaper;
+            userSettings.Settings.LockScreenBlendMode = (Models.Enums.LockScreenBlendMode)req.LockScreenBlendMode;
             userSettings.Settings.DesktopAutoWallpaper = req.DesktopAutoWallpaper;
+
+            if (lockScreenChanged && userSettings.Settings.LockScreenAutoWallpaper)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await desktopCore.UpdateLockScreenAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error($"Failed to update lock screen on settings change: {ex.Message}");
+                    }
+                });
+            }
             //userSettings.Settings.SystemTaskbarTheme = (Common.TaskbarTheme)req.SystemTaskbarTheme;
             userSettings.Settings.ScreensaverOledWarning = req.ScreensaverOledWarning;
             userSettings.Settings.ScreensaverEmptyScreenShowBlack = req.ScreensaverEmptyScreenShowBlack;
@@ -300,6 +319,7 @@ namespace Lively.RPC
                 RemoteDesktopPause = (Grpc.Common.Proto.Settings.AppRules)settings.RemoteDesktopPause,
                 PowerSaveModePause = (Grpc.Common.Proto.Settings.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
+                LockScreenBlendMode = (Grpc.Common.Proto.Settings.LockScreenBlendModeRule)settings.LockScreenBlendMode,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Grpc.Common.Proto.Settings.TaskbarTheme)((int)settings.SystemTaskbarTheme),
                 ScreensaverIdleWait = (Grpc.Common.Proto.Settings.ScreensaverIdleTime)((uint)settings.ScreensaverIdleDelay),

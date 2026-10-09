@@ -1,4 +1,4 @@
-﻿using Lively.Common;
+using Lively.Common;
 using Lively.Common.Com;
 using Lively.Common.Exceptions;
 using Lively.Common.Extensions;
@@ -437,12 +437,29 @@ namespace Lively.Core
             RefreshDesktop();
         }
 
+        public async Task UpdateLockScreenAsync()
+        {
+            try
+            {
+                var wp = wallpapers.FirstOrDefault(x => x.Screen.IsPrimary) ?? wallpapers.FirstOrDefault();
+                if (wp != null)
+                {
+                    await SetDesktopPictureOrLockscreen(wp);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Failed to update lockscreen: {ex.Message}");
+            }
+        }
+
         private async Task SetDesktopPictureOrLockscreen(IWallpaper wallpaper)
         {
-            //Only consider PrimaryScreen for calculating average color
+            //Only consider PrimaryScreen for calculating average color or lockscreen
+            var isPrimaryOrSpan = !displayManager.IsMultiScreen() || userSettings.Settings.WallpaperArrangement == WallpaperArrangement.span || wallpaper.Screen.IsPrimary;
             var thumbRequiredAvgColor = (userSettings.Settings.SystemTaskbarTheme == TaskbarTheme.wallpaper || userSettings.Settings.SystemTaskbarTheme == TaskbarTheme.wallpaperFluent)
-                && (!displayManager.IsMultiScreen() || userSettings.Settings.WallpaperArrangement == WallpaperArrangement.span || wallpaper.Screen.IsPrimary);
-            if (userSettings.Settings.DesktopAutoWallpaper || thumbRequiredAvgColor)
+                && isPrimaryOrSpan;
+            if (userSettings.Settings.DesktopAutoWallpaper || userSettings.Settings.LockScreenAutoWallpaper || thumbRequiredAvgColor)
             {
                 try
                 {
@@ -499,6 +516,19 @@ namespace Lively.Core
                                 0,
                                 imgPath,
                                 NativeMethods.SPIF_UPDATEINIFILE | NativeMethods.SPIF_SENDWININICHANGE);
+                        }
+                    }
+
+                    //set lockscreen wallpaper..
+                    if (userSettings.Settings.LockScreenAutoWallpaper && isPrimaryOrSpan)
+                    {
+                        try
+                        {
+                            await LockScreenUtil.SetLockScreenAsync(imgPath, userSettings.Settings.LockScreenBlendMode);
+                        }
+                        catch (Exception ie3)
+                        {
+                            Logger.Error($"Failed to set lockscreen wallpaper: {ie3.Message}");
                         }
                     }
                 }
