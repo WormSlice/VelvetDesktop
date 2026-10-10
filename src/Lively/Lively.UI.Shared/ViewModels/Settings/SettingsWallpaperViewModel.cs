@@ -447,6 +447,12 @@ namespace Lively.UI.Shared.ViewModels
             await WallpaperRestart([WallpaperType.web, WallpaperType.webaudio]);
         }
 
+        [RelayCommand]
+        private async Task OpenLockScreenEditor()
+        {
+            await dialogService.ShowLockScreenEditorDialogAsync();
+        }
+
         private void UpdateAppMusicExclusionRule()
         {
             JsonStorage<List<AppMusicExclusionRuleModel>>.StoreData(Constants.CommonPaths.MusicAppExclusionRulesPath, AppMusicExclusionRules.ToList());

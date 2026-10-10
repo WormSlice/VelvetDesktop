@@ -492,6 +492,17 @@ namespace Lively.Core
                         }
                     }
 
+                    // Cache latest snapshot for LockScreen Preview Editor
+                    if (File.Exists(imgPath))
+                    {
+                        try
+                        {
+                            var latestSnapshot = Path.Combine(resolvedScreenshotDir, "lockscreen_snapshot.jpg");
+                            File.Copy(imgPath, latestSnapshot, true);
+                        }
+                        catch { }
+                    }
+
                     //set accent color of taskbar..
                     if (thumbRequiredAvgColor && File.Exists(imgPath))
                     {
@@ -548,7 +559,7 @@ namespace Lively.Core
                     {
                         try
                         {
-                            await LockScreenUtil.SetLockScreenAsync(imgPath, userSettings.Settings.LockScreenBlendMode);
+                            await LockScreenUtil.SetLockScreenAsync(imgPath, userSettings.Settings.LockScreenBlendMode, userSettings.Settings.LockScreenWidgets);
                         }
                         catch (Exception ie3)
                         {

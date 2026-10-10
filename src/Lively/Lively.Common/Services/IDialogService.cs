@@ -1,4 +1,4 @@
-﻿using Lively.Models;
+using Lively.Models;
 using Lively.Models.Gallery.API;
 using System.Collections;
 using System.Collections.Generic;
@@ -39,6 +39,7 @@ namespace Lively.Common.Services
         Task<IEnumerable<GalleryModel>> ShowGalleryRestoreWallpaperDialogAsync(IEnumerable<WallpaperDto> wallpapers);
         Task ShowGalleryEditProfileDialogAsync();
         Task<bool> ShowCancellableProgressDialogAsync(string message, CancellationToken ct);
+        Task ShowLockScreenEditorDialogAsync();
     }
 
     public enum DialogResult

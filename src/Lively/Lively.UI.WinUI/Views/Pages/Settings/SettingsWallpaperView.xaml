@@ -41,6 +41,17 @@
                                     <ComboBoxItem Content="Mezcla Viñeta (Vignette)" />
                                 </ComboBox>
                             </controls:SettingsCard>
+                            <controls:SettingsCard Header="Personalización &amp; Widgets Rainmeter" Description="Configura widgets (reloj, monitor del sistema, clima) y diseña en el editor con vista previa en tiempo real">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE7B7;" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <Button Command="{Binding OpenLockScreenEditorCommand}" Style="{StaticResource AccentButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="13" Glyph="&#xE70F;" />
+                                        <TextBlock Text="Abrir Editor de Vista Previa" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </controls:SettingsCard>
                         </controls:SettingsExpander.Items>
                     </controls:SettingsExpander>
 

@@ -1,4 +1,4 @@
-﻿using Lively.Models;
+using Lively.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -12,5 +12,6 @@ namespace Lively.Grpc.Client
         void Save<T>();
         Task LoadAsync<T>();
         void Load<T>();
+        Task TriggerLockScreenUpdateAsync();
     }
 }

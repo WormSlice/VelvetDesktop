@@ -1,4 +1,5 @@
 using Lively.Models.Enums;
+using Newtonsoft.Json;
 using System;
 using System.IO;
 
@@ -104,6 +105,14 @@ namespace Lively.Models
         /// Blend mode for lockscreen image (original, blur, dimmed, vignette).
         /// </summary>
         public LockScreenBlendMode LockScreenBlendMode { get; set; }
+        public string LockScreenWidgetsJson { get; set; } = string.Empty;
+
+        [JsonIgnore]
+        public LockScreenWidgetsModel LockScreenWidgets
+        {
+            get => LockScreenWidgetsModel.FromJson(LockScreenWidgetsJson);
+            set => LockScreenWidgetsJson = value?.ToJson() ?? string.Empty;
+        }
         /// <summary>
         /// Set screen capture of wallpaper as desktop image.
         /// </summary>
@@ -213,6 +222,7 @@ namespace Lively.Models
             PowerSaveModePause = AppRules.ignore;
             LockScreenAutoWallpaper = false;
             LockScreenBlendMode = LockScreenBlendMode.original;
+            LockScreenWidgetsJson = LockScreenWidgetsModel.CreatePreset(RainmeterPreset.Mond).ToJson();
             DesktopAutoWallpaper = false;
             SystemTaskbarTheme = TaskbarTheme.none;
             ScreensaverIdleDelay = ScreensaverIdleTime.none;

@@ -7,6 +7,7 @@ service SettingsService {
       rpc SetSettings (SettingsDataModel) returns (google.protobuf.Empty);
       rpc GetAppRulesSettings  (google.protobuf.Empty) returns (AppRulesSettings);
       rpc SetAppRulesSettings (AppRulesSettings) returns (google.protobuf.Empty);
+      rpc UpdateLockScreen (google.protobuf.Empty) returns (google.protobuf.Empty);
 }
 
 message SettingsDataModel {
@@ -85,6 +86,7 @@ message SettingsDataModel {
     string visualizer_audio_device_id = 73;
     bool restart_after_lockscreen = 74;
     LockScreenBlendModeRule lock_screen_blend_mode = 75;
+    string lock_screen_widgets_json = 76;
 }
 
 message AppRulesSettings {
