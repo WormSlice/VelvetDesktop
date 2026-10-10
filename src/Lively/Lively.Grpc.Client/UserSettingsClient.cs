@@ -243,6 +243,7 @@ namespace Lively.Grpc.Client
                 PowerSaveModePause = (Common.Proto.Settings.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
                 LockScreenBlendMode = (Grpc.Common.Proto.Settings.LockScreenBlendModeRule)settings.LockScreenBlendMode,
+                LockScreenWidgetsJson = settings.LockScreenWidgetsJson ?? string.Empty,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Grpc.Common.Proto.Settings.TaskbarTheme)((int)settings.SystemTaskbarTheme),
                 ScreensaverIdleWait = (Grpc.Common.Proto.Settings.ScreensaverIdleTime)((uint)settings.ScreensaverIdleDelay),
@@ -364,6 +365,7 @@ namespace Lively.Grpc.Client
                 PowerSaveModePause = (Models.Enums.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
                 LockScreenBlendMode = (Models.Enums.LockScreenBlendMode)settings.LockScreenBlendMode,
+                LockScreenWidgetsJson = settings.LockScreenWidgetsJson ?? string.Empty,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Models.Enums.TaskbarTheme)settings.SystemTaskbarTheme,
                 ScreensaverIdleDelay = (Models.Enums.ScreensaverIdleTime)((int)settings.ScreensaverIdleWait),
@@ -406,6 +408,15 @@ namespace Lively.Grpc.Client
                 },
                 IsRestartAfterLockscreen = settings.RestartAfterLockscreen,
             };
+        }
+
+        public async Task TriggerLockScreenUpdateAsync()
+        {
+            try
+            {
+                await client.UpdateLockScreenAsync(new Empty());
+            }
+            catch { /* Ignore */ }
         }
 
         #endregion //helpers

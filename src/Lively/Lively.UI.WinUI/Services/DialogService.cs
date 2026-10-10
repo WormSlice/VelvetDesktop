@@ -1,4 +1,4 @@
-﻿using Lively.Common;
+using Lively.Common;
 using Lively.Common.Services;
 using Lively.Models;
 using Lively.Models.Enums;
@@ -514,6 +514,13 @@ namespace Lively.UI.WinUI.Services
                 var result = await dlg.ShowAsyncQueue();
                 return result == ContentDialogResult.Primary;
             }
+        }
+
+        public Task ShowLockScreenEditorDialogAsync()
+        {
+            var editor = new Views.LockScreen.LockScreenEditorWindow();
+            editor.Activate();
+            return Task.CompletedTask;
         }
     }
 }

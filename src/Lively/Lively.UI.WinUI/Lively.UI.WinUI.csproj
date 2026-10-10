@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
@@ -81,6 +81,7 @@
     <None Remove="Views\LivelyProperty\EyeDropper.xaml" />
     <None Remove="Views\LivelyProperty\LivelyPropertiesTray.xaml" />
     <None Remove="Views\LivelyProperty\LivelyPropertiesView.xaml" />
+    <None Remove="Views\LockScreen\LockScreenEditorWindow.xaml" />
     <None Remove="Views\Pages\AboutView.xaml" />
     <None Remove="Views\Pages\AddWallpaperCreateView.xaml" />
     <None Remove="Views\Pages\AddWallpaperDataView.xaml" />
@@ -317,6 +318,12 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Views\LivelyProperty\LivelyPropertiesTray.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Views\LockScreen\LockScreenEditorWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Views\LockScreen\LockScreenEditorView.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Views\Pages\TrayMenuHelp.xaml">

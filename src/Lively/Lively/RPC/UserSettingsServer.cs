@@ -185,9 +185,12 @@ namespace Lively.RPC
             userSettings.Settings.RemoteDesktopPause = (Models.Enums.AppRules)req.RemoteDesktopPause;
             userSettings.Settings.PowerSaveModePause = (Models.Enums.AppRules)req.PowerSaveModePause;
             bool lockScreenChanged = (userSettings.Settings.LockScreenAutoWallpaper != req.LockScreenAutoWallpaper) ||
-                                     (userSettings.Settings.LockScreenBlendMode != (Models.Enums.LockScreenBlendMode)req.LockScreenBlendMode);
+                                     (userSettings.Settings.LockScreenBlendMode != (Models.Enums.LockScreenBlendMode)req.LockScreenBlendMode) ||
+                                     (userSettings.Settings.LockScreenWidgetsJson != req.LockScreenWidgetsJson);
             userSettings.Settings.LockScreenAutoWallpaper = req.LockScreenAutoWallpaper;
             userSettings.Settings.LockScreenBlendMode = (Models.Enums.LockScreenBlendMode)req.LockScreenBlendMode;
+            if (!string.IsNullOrEmpty(req.LockScreenWidgetsJson))
+                userSettings.Settings.LockScreenWidgetsJson = req.LockScreenWidgetsJson;
             userSettings.Settings.DesktopAutoWallpaper = req.DesktopAutoWallpaper;
 
             if (lockScreenChanged && userSettings.Settings.LockScreenAutoWallpaper)
@@ -320,6 +323,7 @@ namespace Lively.RPC
                 PowerSaveModePause = (Grpc.Common.Proto.Settings.AppRules)settings.PowerSaveModePause,
                 LockScreenAutoWallpaper = settings.LockScreenAutoWallpaper,
                 LockScreenBlendMode = (Grpc.Common.Proto.Settings.LockScreenBlendModeRule)settings.LockScreenBlendMode,
+                LockScreenWidgetsJson = settings.LockScreenWidgetsJson ?? string.Empty,
                 DesktopAutoWallpaper = settings.DesktopAutoWallpaper,
                 SystemTaskbarTheme = (Grpc.Common.Proto.Settings.TaskbarTheme)((int)settings.SystemTaskbarTheme),
                 ScreensaverIdleWait = (Grpc.Common.Proto.Settings.ScreensaverIdleTime)((uint)settings.ScreensaverIdleDelay),
@@ -367,6 +371,22 @@ namespace Lively.RPC
                 RestartAfterLockscreen = settings.IsRestartAfterLockscreen,
             };
             return Task.FromResult(resp);
+        }
+
+        public override Task<Empty> UpdateLockScreen(Empty request, ServerCallContext context)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await desktopCore.UpdateLockScreenAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"UpdateLockScreen RPC failed: {ex.Message}");
+                }
+            });
+            return Task.FromResult(new Empty());
         }
     }
 }
