@@ -110,6 +110,7 @@
   const o = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (o.wall) document.getElementById('wall').style.backgroundImage = `url("${o.wall}")`;
   if (o.shade) document.getElementById('shade').style.opacity = o.shade;
+  if (o.pos) document.getElementById('wall').style.backgroundPosition = o.pos;
   const widgets = JSON.parse(o.w || '[]').map(([key, x, y, s, extra]) =>
     Object.assign({ Id: 'wallpaperly.widget.' + key, PosX: x, PosY: y, Scale: s || 1, IsActive: true, IsLocked: true, Opacity: 1 }, extra || {}));
   // Sample weather instead of Open-Meteo, so every render is the same.

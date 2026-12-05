@@ -49,12 +49,15 @@
     "ad-widgets": ["Widgets que se ven bien.", "Más de 50 diseños sobre tu fondo: hora, clima, música y más."],
     "ad-island": ["Lo que suena, siempre a la vista.", "La isla dinámica: música, avisos y volumen en el borde de tu pantalla."],
     "story": ["Tu escritorio,<br>a tu manera.", "Fondos animados, widgets e isla dinámica para Windows."],
+    "ad-tinta": ["Calma en tu escritorio.", "Widgets en tinta para fondos claros: fecha vertical, frases y más."],
+    "story-tinta": ["Calma en<br>tu escritorio.", "Widgets en tinta para fondos claros: fecha vertical, frases y más."],
   }[o.kind] || ["Velvet Desktop", ""];
   document.getElementById("shot").src = o.img || "";
   document.getElementById("title").innerHTML = copy[0];
   document.getElementById("sub").textContent = copy[1];
   document.getElementById("credit").textContent = o.credit || "";
-  if (o.kind === "story") document.body.classList.add("story");
+  if (!o.credit) document.getElementById("credit").remove();
+  if (o.kind.startsWith("story")) document.body.classList.add("story");
 </script>
 </body>
 </html>
