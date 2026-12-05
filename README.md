@@ -5,6 +5,27 @@
   <p align="center">Creado por <b>Quark Cloud Studios (QCS)</b> · Código abierto bajo <a href="LICENSE">GPL-3.0</a></p>
 </p>
 
+<p align="center">
+  <a href="../../releases/latest"><img alt="Versión" src="https://img.shields.io/github/v/release/WormSlice/VelvetDesktop?style=flat-square&label=versi%C3%B3n&color=C4553A"></a>
+  <a href="LICENSE"><img alt="Licencia GPL-3.0" src="https://img.shields.io/badge/licencia-GPL--3.0-1C1D1F?style=flat-square"></a>
+  <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1C1D1F?style=flat-square">
+</p>
+<p align="center">
+  <img alt="C#" src="https://img.shields.io/badge/C%23-1C1D1F?style=flat-square&logo=dotnet&logoColor=white">
+  <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9-1C1D1F?style=flat-square&logo=dotnet&logoColor=white">
+  <img alt="WPF" src="https://img.shields.io/badge/WPF-1C1D1F?style=flat-square">
+  <img alt="WinUI 3" src="https://img.shields.io/badge/WinUI-3-1C1D1F?style=flat-square">
+  <img alt="Windows App SDK" src="https://img.shields.io/badge/Windows%20App%20SDK-1C1D1F?style=flat-square">
+  <img alt="WebView2" src="https://img.shields.io/badge/WebView2-1C1D1F?style=flat-square">
+  <img alt="HTML, CSS y JavaScript" src="https://img.shields.io/badge/HTML%20%C2%B7%20CSS%20%C2%B7%20JavaScript-1C1D1F?style=flat-square&logo=javascript&logoColor=white">
+  <img alt="mpv" src="https://img.shields.io/badge/mpv-1C1D1F?style=flat-square&logo=mpv&logoColor=white">
+  <img alt="Inno Setup" src="https://img.shields.io/badge/Inno%20Setup-1C1D1F?style=flat-square">
+</p>
+
+<p align="center">
+  <img alt="Velvet Desktop: isla dinámica con la música, reloj, calendario, vinilo y clima sobre un fondo del Cervino" src="resources/readme/hero.jpg" width="100%">
+</p>
+
 ---
 
 ## Qué es
@@ -18,6 +39,24 @@ Velvet Desktop es una aplicación gratuita y de código abierto para personaliza
 - **Mods**: barra de tareas, menú de inicio y Centro de control con diseño propio.
 
 Todo funciona en tu equipo: sin publicidad, sin telemetría y sin programas de terceros.
+
+### Widgets
+
+Más de 50 diseños que se colocan directamente sobre tu fondo: hora en palabras, calendario, clima, relojes del mundo, frases, música y más.
+
+<img alt="Widgets de Velvet Desktop sobre el lago Maligne: hora en palabras, vinilo, relojes del mundo, frase del día, previsión del tiempo y fecha" src="resources/readme/widgets.jpg" width="100%">
+
+### Isla dinámica
+
+Lo que suena, tus avisos y el volumen, siempre a la vista en el borde superior. A sus lados, cuadritos con tu música, tus apps o una foto.
+
+<img alt="La isla dinámica mostrando un aviso de Velvet Desktop sobre la Duna 45" src="resources/readme/island.jpg" width="100%">
+
+### Fondos animados
+
+Vídeos, páginas web y fondos interactivos como este estanque koi, que se incluye con la app.
+
+<img alt="Fondo animado Estanque koi con la isla, una tarjeta de fecha y el reproductor de vinilo" src="resources/readme/koi.jpg" width="100%">
 
 ## Descarga e instalación
 
@@ -71,6 +110,8 @@ Incluye además:
 - Iconos [MacTahoe](https://github.com/vinceliuice/MacTahoe-icon-theme) de Vince Liuice (GPL-3.0) y fondos MacTahoe (MIT). Ver `src/Lively/Lively/Assets/macos/LICENSES`.
 - Reproductor de vídeo [mpv](https://mpv.io) (GPL/LGPL).
 - Fotografías de Wikimedia Commons en los fondos incluidos; cada una indica su autor y licencia.
+
+Fotos de las capturas de este README y de `resources/promo` (bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es), sin cambios salvo el recorte y los widgets superpuestos): Cervino, de [Roy Egloff](https://commons.wikimedia.org/wiki/File:CH.VS.Zermatt_Sunnegga_Grindjisee_Matterhorn_9034_16x9-R_16K.jpg); lago Maligne, de [Sergey Pesterev](https://commons.wikimedia.org/wiki/File:Sunrise_at_Maligne_lake.jpg); Duna 45, de [Giles Laurent](https://commons.wikimedia.org/wiki/File:006_Dune_45_in_Sossusvlei_at_sunrise_Photo_by_Giles_Laurent.jpg). Esas imágenes se comparten bajo la misma licencia. Se generan con `tools/render-promo.ps1`.
 
 Velvet Desktop no está afiliado a Lively Wallpaper, Microsoft ni WhatsApp. Windows es una marca de Microsoft Corporation; WhatsApp es una marca de WhatsApp LLC.
 
