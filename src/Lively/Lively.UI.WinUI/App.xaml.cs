@@ -1,4 +1,4 @@
-﻿using CommandLine;
+using CommandLine;
 using Lively.Common.Factories;
 using Lively.Common.Helpers;
 using Lively.Common.Helpers.Pinvoke;
@@ -11,6 +11,7 @@ using Lively.UI.Shared.Factories;
 using Lively.UI.Shared.ViewModels;
 using Lively.UI.WinUI.Services;
 using Lively.UI.WinUI.Views.LivelyProperty;
+using Lively.UI.WinUI.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using System;
@@ -49,15 +50,78 @@ namespace Lively.UI.WinUI
 
         public static StartArgs StartFlags { get; private set; } = new();
 
+        private static bool EnsureCoreRunning()
+        {
+            if (AppLifeCycleUtil.IsAppMutexRunning(SingleInstance.UniqueAppName))
+            {
+                return true;
+            }
+
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string[] candidatePaths = new[]
+                {
+                    Path.Combine(baseDir, "Lively.exe"),
+                    Path.Combine(baseDir, "..", "Lively.exe"),
+                    Path.Combine(baseDir, "..", "..", "Lively.exe"),
+                    Path.Combine(baseDir, "Build", "Lively.exe"),
+                    Path.Combine(baseDir, @"..\..\..\..\..\Lively\bin\x64\Debug\net9.0-windows10.0.18362.0\Lively.exe"),
+                    Path.Combine(baseDir, @"..\..\..\..\..\Lively\bin\x64\Release\net9.0-windows10.0.18362.0\Lively.exe")
+                };
+
+                string coreExe = null;
+                foreach (var candidate in candidatePaths)
+                {
+                    try
+                    {
+                        var full = Path.GetFullPath(candidate);
+                        if (File.Exists(full))
+                        {
+                            coreExe = full;
+                            break;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (!string.IsNullOrEmpty(coreExe))
+                {
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = coreExe,
+                        WorkingDirectory = Path.GetDirectoryName(coreExe),
+                        UseShellExecute = true
+                    };
+                    Process.Start(psi);
+
+                    for (int i = 0; i < 40; i++)
+                    {
+                        System.Threading.Thread.Sleep(200);
+                        if (AppLifeCycleUtil.IsAppMutexRunning(SingleInstance.UniqueAppName))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Failed to automatically start Lively core: {ex}");
+            }
+
+            return AppLifeCycleUtil.IsAppMutexRunning(SingleInstance.UniqueAppName);
+        }
+
         /// <summary>
         /// Initializes the singleton application object.  This is the first line of authored code
         /// executed, and as such is the logical equivalent of main() or WinMain().
         /// </summary>
         public App()
         {
-            if (!AppLifeCycleUtil.IsAppMutexRunning(SingleInstance.UniqueAppName))
+            if (!EnsureCoreRunning())
             {
-                _ = NativeMethods.MessageBox(IntPtr.Zero, "Wallpaper core is not running, run Lively.exe first before opening UI.", "Lively Wallpaper", 16);
+                _ = NativeMethods.MessageBox(IntPtr.Zero, "No se pudo iniciar el servicio en segundo plano de Velvet Desktop. Ejecuta Lively.exe.", "Velvet Desktop", 16);
                 //Sad dev noises.. this.Exit() does not work without Window: https://github.com/microsoft/microsoft-ui-xaml/issues/5931
                 Process.GetCurrentProcess().Kill();
             }
@@ -127,6 +191,13 @@ namespace Lively.UI.WinUI
             {
                 var m_window = Services.GetRequiredService<MainWindow>();
                 m_window.Activate();
+                try
+                {
+                    var hwnd = m_window.GetWindowHandleEx();
+                    NativeMethods.ShowWindow(hwnd, (uint)NativeMethods.SHOWWINDOW.SW_SHOWNORMAL);
+                    NativeMethods.SetForegroundWindow(hwnd);
+                }
+                catch { }
             }
         }
 
@@ -179,6 +250,9 @@ namespace Lively.UI.WinUI
                 .AddTransient<SettingsSystemViewModel>()
                 .AddTransient<ShareWallpaperViewModel>()
                 .AddTransient<AddWallpaperDataViewModel>()
+                .AddTransient<WidgetsViewModel>()
+                .AddTransient<ModsViewModel>()
+                .AddTransient<IslandViewModel>()
                 .AddTransient<IFileService, FileService>()
                 .AddTransient<IApplicationsFactory, ApplicationsFactory>()
                 .AddTransient<IApplicationsRulesFactory, ApplicationsRulesFactory>()

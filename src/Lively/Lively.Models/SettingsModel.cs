@@ -129,6 +129,7 @@ namespace Lively.Models
         public int ScreensaverGracePeriod { get; set; }
         public int ScreensaverLockWaitTimeout { get; set; }
         public bool ScreensaverAudioIdleCheck { get; set; }
+        public bool ScreensaverRainmeterEnabled { get; set; } = true;
         public bool KeepAwakeUI { get; set; }
         public bool RememberSelectedScreen { get; set; }
         public bool IsUpdated { get; set; }
@@ -156,7 +157,8 @@ namespace Lively.Models
         public SettingsModel()
         {
             SavedURL = "https://livelywallpaper.net/demo";
-            ProcessMonitorAlgorithm = ProcessMonitorAlgorithm.grid;
+            // Velvet Desktop: moving wallpapers rest while any app has the focus, and play again on the desktop.
+            ProcessMonitorAlgorithm = ProcessMonitorAlgorithm.foreground;
             WallpaperArrangement = WallpaperArrangement.per;
             ScreensaverArragement = WallpaperArrangement.per;
             ScreensaverType = ScreensaverType.wallpaper;
@@ -168,7 +170,7 @@ namespace Lively.Models
             Startup = true;
             IsFirstRun = true;
             ControlPanelOpened = false;
-            AppFocusPause = AppRules.ignore;
+            AppFocusPause = AppRules.pause;
             AppFullscreenPause = AppRules.pause;
             BatteryPause = AppRules.ignore;
             VideoPlayer = LivelyMediaPlayer.mpv;
@@ -231,6 +233,7 @@ namespace Lively.Models
             ScreensaverLockOnResume = false;
             ScreensaverGlobalVolume = 0;
             ScreensaverFadeIn = false;
+            ScreensaverRainmeterEnabled = true;
             KeepAwakeUI = false;
             RememberSelectedScreen = true;
             IsUpdated = false;

@@ -1,4 +1,5 @@
-﻿using Lively.Models.UserControls;
+using Lively.Models.Enums;
+using Lively.Models.UserControls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -11,8 +12,19 @@ namespace Lively.UI.WinUI.Helpers
 
         protected override DataTemplate SelectTemplateCore(object item)
         {
-            return item is MainNavigationItem navItem && !string.IsNullOrEmpty(navItem.Glyph) ? 
-                MainTemplate : SettingsTemplate;
+            if (item is MainNavigationItem navItem)
+            {
+                return navItem.PageType switch
+                {
+                    ContentPageType.settingsGeneral => SettingsTemplate,
+                    ContentPageType.settingsPerformance => SettingsTemplate,
+                    ContentPageType.settingsWallpaper => SettingsTemplate,
+                    ContentPageType.settingsScreensaver => SettingsTemplate,
+                    ContentPageType.settingsSystem => SettingsTemplate,
+                    _ => MainTemplate,
+                };
+            }
+            return MainTemplate;
         }
     }
 }

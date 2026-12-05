@@ -16,13 +16,17 @@
 
     <Grid>
         <ScrollViewer x:Name="scrollViewer">
-            <StackPanel Margin="10,25,10,5" Spacing="{StaticResource SettingGroupControlSpacing}">
+            <!--  One star column capped at 1100: full width up to that, always left-aligned under the title.
+                 (A centered MaxWidth panel made the General page grow wider than the window.)  -->
+            <Grid Margin="60,6,24,28">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="1100" />
+                </Grid.ColumnDefinitions>
+            <StackPanel Spacing="{StaticResource SettingGroupControlSpacing}">
                 <!--  Appearnace and Behaviour  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="AppearanceBehaviour"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="AppearanceBehaviour" Style="{StaticResource SettingsGroupHeaderStyle}" />
 
                     <controls:SettingsExpander x:Uid="LockscreenPicture" IsExpanded="True">
                         <controls:SettingsExpander.HeaderIcon>
@@ -129,9 +133,7 @@
                 <!--  Plugin  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="WallpaperPluginGroup"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="WallpaperPluginGroup" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsExpander x:Uid="VideoPlayer" IsExpanded="True">
                         <ComboBox MinWidth="{StaticResource SettingActionControlMinWidth}" SelectedIndex="{Binding SelectedVideoPlayerIndex, Mode=TwoWay}">
                             <ComboBoxItem>wmf</ComboBoxItem>
@@ -160,7 +162,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedVideoPlayerAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/wiki/Video-Guide" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/wiki/Video-Guide">
+                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -235,7 +237,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedWebBrowserAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/wiki/Web-Guide-I-:-Cef" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/wiki/Web-Guide-I-:-Cef">
+                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -281,7 +283,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedGifPlayerAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/wiki/GIF-Guide" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/wiki/GIF-Guide">
+                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly/wiki" ToolTipService.ToolTip="https://github.com/wallpaperly/wiki">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -313,9 +315,7 @@
                 <!--  Music  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="WallpaperMusicGroup"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="WallpaperMusicGroup" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsExpander x:Uid="VisualizerAudioDevice" IsExpanded="{Binding IsShowAudioDevices, Mode=TwoWay}">
                         <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE8d6;" />
@@ -430,6 +430,7 @@
                     </InfoBar>
                 </StackPanel>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

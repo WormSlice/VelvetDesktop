@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Olas al atardecer</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 r;
+uniform float t;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.02 + 17.0; a *= 0.5; }
+  return v;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / r;
+  float ar = r.x / r.y;
+  float x = uv.x * ar;
+  vec3 col = mix(vec3(1.0, 0.63, 0.40), vec3(0.36, 0.20, 0.48), smoothstep(0.36, 0.95, uv.y));
+  col = mix(col, vec3(0.13, 0.09, 0.30), smoothstep(0.78, 1.0, uv.y));
+  vec2 sc = vec2(0.5 * ar, 0.43);
+  float sd = length(vec2(x, uv.y) - sc);
+  col += vec3(1.0, 0.72, 0.45) * exp(-sd * 7.0) * 0.55;
+  col = mix(col, vec3(1.0, 0.94, 0.78), 1.0 - smoothstep(0.068, 0.072, sd));
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float h = 0.41 - fi * 0.066
+      + 0.016 * sin(x * (2.6 + fi * 0.9) + t * (0.32 + fi * 0.07) + fi * 1.7)
+      + 0.008 * sin(x * (6.5 + fi * 1.8) - t * (0.45 + fi * 0.09));
+    vec3 wc = mix(vec3(0.90, 0.46, 0.44), vec3(0.09, 0.06, 0.22), fi / 5.0);
+    float m = 1.0 - smoothstep(h - 0.0025, h + 0.0025, uv.y);
+    float shade = smoothstep(0.0, 0.06, h - uv.y);
+    col = mix(col, wc * (1.05 - 0.15 * shade), m);
+    col += vec3(1.0, 0.82, 0.62) * (1.0 - smoothstep(0.0, 0.01, abs(uv.y - h))) * 0.22 * (1.0 - fi / 6.0) * m;
+  }
+  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) * 0.012;
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script>
+// Rendered at half resolution and 30 fps: the picture is soft, so this looks the same and costs far less GPU.
+const SCALE = 0.5, FPS = 30;
+const c = document.getElementById('c');
+const gl = c.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.0,1.0);}'));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+gl.bindAttribLocation(prog, 0, 'a');
+gl.linkProgram(prog);
+gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const uR = gl.getUniformLocation(prog, 'r'), uT = gl.getUniformLocation(prog, 't');
+function resize() {
+  c.width = Math.max(1, Math.round(innerWidth * devicePixelRatio * SCALE));
+  c.height = Math.max(1, Math.round(innerHeight * devicePixelRatio * SCALE));
+  gl.viewport(0, 0, c.width, c.height);
+}
+addEventListener('resize', resize);
+resize();
+const start = performance.now() - 10 * 1000;
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  gl.uniform2f(uR, c.width, c.height);
+  gl.uniform1f(uT, (now - start) / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+:root {
+    --bar: 30px;
+    --fg: #1d1d1f;
+    --fg-dim: rgba(29, 29, 31, 0.6);
+    --hover: rgba(0, 0, 0, 0.09);
+    --menu-bg: rgba(246, 246, 248, 0.86);
+    --menu-fg: #1d1d1f;
+    --sel: #0a7cff;
+    --card: rgba(255, 255, 255, 0.55);
+    --card-line: rgba(255, 255, 255, 0.7);
+    --panel: rgba(236, 236, 240, 0.82);
+    --accent: #0a7cff;
+}
+body.tahoe-dark {
+    --fg: #f5f5f7;
+    --fg-dim: rgba(245, 245, 247, 0.6);
+    --hover: rgba(255, 255, 255, 0.14);
+    --menu-bg: rgba(40, 40, 44, 0.86);
+    --menu-fg: #f2f2f5;
+    --card: rgba(255, 255, 255, 0.10);
+    --card-line: rgba(255, 255, 255, 0.14);
+    --panel: rgba(34, 34, 38, 0.80);
+}
+
+* { box-sizing: border-box; }
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 13px;
+    color: var(--fg);
+    user-select: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+.hidden { display: none !important; }
+
+/* ---------- Bar ---------- */
+#bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--bar);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+}
+/* While a menu is open the native blur is off (it would cover the whole window): paint the bar instead. */
+body.expanded #bar { background: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06); }
+nav { display: flex; align-items: center; height: 100%; gap: 1px; }
+
+/* Readable over any wallpaper: the colour follows the brightness behind the bar, and a soft halo of the
+   opposite tone keeps text and icons legible over busy pictures. */
+body.bar-on-dark #bar { --fg: #ffffff; --fg-dim: rgba(255, 255, 255, 0.72); --hover: rgba(255, 255, 255, 0.18); color: #fff; }
+body.bar-on-light #bar { --fg: #111113; --fg-dim: rgba(17, 17, 19, 0.65); --hover: rgba(0, 0, 0, 0.10); color: #111113; }
+body.bar-on-dark #bar .mb { text-shadow: 0 0 6px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.45); }
+body.bar-on-light #bar .mb { text-shadow: 0 0 6px rgba(255, 255, 255, 0.65); }
+body.bar-on-dark #bar .sym, body.bar-on-dark #bar .mb svg { filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6)); }
+body.bar-on-light #bar .sym, body.bar-on-light #bar .mb svg { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.7)); }
+body.bar-on-dark #bar .mb.logo img { filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6)); }
+body.bar-on-light #bar .mb.logo img { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.7)); }
+/* An open menu paints the bar with the theme's panel colour: use the theme's text colour again. */
+body.expanded #bar { --fg: inherit; color: var(--menu-fg); }
+body.expanded #bar .mb { text-shadow: none; }
+body.expanded #bar .sym, body.expanded #bar .mb svg { filter: none; }
+body.expanded #bar .mb.logo img { filter: none; }
+
+.mb {
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+.mb:hover, .mb.open { background: var(--hover); }
+.mb.app { font-weight: 700; }
+.mb.logo img { width: 18px; height: 18px; }
+.mb svg { width: 15px; height: 15px; fill: currentColor; }
+.clock { font-variant-numeric: tabular-nums; padding: 0 10px; }
+#batPct { font-size: 12px; }
+
+/* Symbolic MacTahoe icons, tinted with the text colour. */
+.sym {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--img) center / contain no-repeat;
+    mask: var(--img) center / contain no-repeat;
+}
+
+/* ---------- Drop-down menus ---------- */
+.dropdown {
+    position: fixed;
+    top: calc(var(--bar) + 2px);
+    min-width: 230px;
+    padding: 5px;
+    border-radius: 10px;
+    background: var(--menu-bg);
+    color: var(--menu-fg);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 12px 32px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(30px) saturate(1.6);
+    animation: drop 110ms ease-out;
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.dropdown .mi {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    text-align: left;
+    line-height: 18px;
+}
+.dropdown .mi:hover:not(.disabled) { background: var(--sel); color: #fff; }
+.dropdown .mi:hover:not(.disabled) kbd { color: rgba(255, 255, 255, 0.85); }
+.dropdown .mi.disabled { opacity: 0.4; }
+.dropdown kbd { font: inherit; color: var(--fg-dim); letter-spacing: 1px; }
+body.tahoe-dark .dropdown kbd { color: rgba(242, 242, 245, 0.5); }
+.dropdown .sep { height: 1px; margin: 5px 10px; background: rgba(128, 128, 128, 0.25); }
+.dropdown .info { padding: 6px 10px 2px; font-size: 12px; color: var(--fg-dim); }
+body.tahoe-dark .dropdown .info { color: rgba(242, 242, 245, 0.55); }
+
+/* ---------- Control Center ---------- */
+.cc {
+    position: fixed;
+    top: calc(var(--bar) + 4px);
+    right: 8px;
+    width: 336px;
+    padding: 12px;
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 18px 44px rgba(0, 0, 0, 0.32);
+    animation: drop 140ms ease-out;
+}
+.cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cc-card {
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 0.5px var(--card-line);
+    padding: 10px;
+    text-align: left;
+}
+.cc-net { display: flex; flex-direction: column; gap: 6px; }
+.cc-row { display: flex; align-items: center; gap: 9px; text-align: left; border-radius: 10px; }
+.cc-row b, .cc-tile b, .cc-wide > b { display: block; font-size: 12.5px; font-weight: 600; }
+.cc-row small, .cc-media small { display: block; font-size: 11px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+.cc-ico {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(128, 128, 128, 0.28);
+    color: var(--fg);
+}
+.cc-ico.on { background: var(--accent); color: #fff; }
+.cc-ico svg { width: 15px; height: 15px; fill: currentColor; }
+.cc-col { display: flex; flex-direction: column; gap: 10px; }
+.cc-tile { flex: 1; display: flex; align-items: center; gap: 9px; }
+.cc-wide { grid-column: 1 / -1; }
+.cc-slider { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.cc-slider .sym { color: var(--fg-dim); }
+.cc-slider input { flex: 1; -webkit-appearance: none; height: 22px; border-radius: 11px; background: rgba(128, 128, 128, 0.3); overflow: hidden; }
+.cc-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: -400px 0 0 389px #fff, 0 1px 3px rgba(0, 0, 0, 0.3); }
+.cc-media { display: flex; align-items: center; gap: 10px; }
+.cc-media .art { width: 42px; height: 42px; flex: none; border-radius: 9px; background: rgba(128, 128, 128, 0.3) center / cover; }
+.cc-media .meta { flex: 1; min-width: 0; }
+.cc-media .meta b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; font-size: 12.5px; }
+.cc-media .meta small { max-width: 150px; }
+.cc-media .ctl { display: flex; gap: 2px; }
+.cc-media .ctl button { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; }
+.cc-media .ctl button:hover { background: var(--hover); }
+.cc-media .ctl svg { width: 14px; height: 14px; fill: currentColor; }
+.cc-row3 { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cc-mini { display: grid; place-items: center; height: 54px; }
+.cc-mini svg { width: 20px; height: 20px; fill: currentColor; }
+.cc-card:active, .cc-row:active { filter: brightness(0.92); }
+
+.isl { display: contents; }
+.ws { display: none; }
+
+/* ==========================================================================
+   Velvet Desktop skin: tabs that hang from the top edge of the screen, with the same concave shoulders as the
+   Dynamic Island, solid palette colour, Segoe UI. The middle stays free for the island; workspaces = Windows
+   virtual desktops; the coral dot marks what is active.
+   ========================================================================== */
+body.skin-desk { --bar: 34px; --tab-h: 30px; --sh: 10px; }
+body.skin-desk #bar { padding: 0 calc(var(--sh) + 6px); background: none !important; box-shadow: none !important; color: var(--txt); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 12.5px; align-items: flex-start; }
+body.skin-desk nav { gap: calc(var(--sh) * 2 + 6px); align-items: flex-start; }
+body.skin-desk .isl {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: var(--tab-h);
+    padding: 0 8px;
+    background: var(--base);
+    border-radius: 0 0 14px 14px;
+}
+/* Concave shoulders: the tab flows out of the screen edge instead of floating under it. */
+body.skin-desk .isl::before, body.skin-desk .isl::after { content: ""; position: absolute; top: 0; width: var(--sh); height: var(--sh); background: var(--base); }
+body.skin-desk .isl::before { left: calc(var(--sh) * -1); -webkit-mask: radial-gradient(circle at 0 100%, transparent calc(var(--sh) - 0.5px), #000 var(--sh)); }
+body.skin-desk .isl::after { right: calc(var(--sh) * -1); -webkit-mask: radial-gradient(circle at 100% 100%, transparent calc(var(--sh) - 0.5px), #000 var(--sh)); }
+body.skin-desk .mb[data-menu="file"], body.skin-desk .mb[data-menu="edit"], body.skin-desk .mb[data-menu="view"],
+body.skin-desk .mb[data-menu="window"], body.skin-desk .mb[data-menu="help"] { display: none; }
+body.skin-desk #bar .mb { height: 22px; padding: 0 8px; border-radius: 7px; text-shadow: none !important; color: var(--txt); transition: background-color 140ms ease, color 140ms ease; }
+body.skin-desk #bar .mb:hover, body.skin-desk #bar .mb.open { background: rgba(255, 255, 255, 0.09); }
+body.skin-desk.pal-blanco #bar .mb:hover, body.skin-desk.pal-blanco #bar .mb.open { background: rgba(0, 0, 0, 0.06); }
+body.skin-desk #bar .sym, body.skin-desk #bar .mb svg, body.skin-desk #bar .mb.logo img { filter: none !important; }
+body.skin-desk .mb.logo { padding: 0 5px; }
+body.skin-desk .mb.logo img { width: 16px; height: 16px; }
+body.skin-desk .mb.app { font-weight: 600; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 7px; }
+body.skin-desk .mb.app::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+/* Workspaces: one small bar per virtual desktop, the current one long and coral; + adds a desktop. */
+body.skin-desk .ws { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 4px; }
+.ws button { height: 4px; min-width: 12px; padding: 0; border-radius: 2px; background: var(--overlay); color: transparent; font-size: 0; transition: min-width 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease; }
+.ws button:hover { background: var(--sub); }
+.ws button.on { min-width: 26px; background: var(--acc); }
+.ws button.add { min-width: 16px; height: 16px; background: none; color: var(--sub); font-size: 13px; line-height: 16px; }
+.ws button.add:hover { color: var(--txt); background: none; }
+/* System icons: one colour, the palette's text. */
+body.skin-desk #islSys .mb { color: var(--txt) !important; }
+body.skin-desk #overflowBtn { color: var(--sub) !important; }
+body.skin-desk #clock { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--txt); }
+/* A full-width strip has no curved edge to catch the light. */
+#bar > .lg-glass::after { display: none; }

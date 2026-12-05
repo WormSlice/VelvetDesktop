@@ -1,0 +1,32 @@
+/* Velvet Desktop: our own look, shared by the bar, the dock and the launcher.
+   The palettes are the Dynamic Island's themes (solid ink surfaces); the accent is the coral of the Velvet Desktop fox's
+   flower unless the user picks another. The page puts pal-<name> on <body> and, when chosen, acc-<colour>.
+   (File name kept for the pages that link it.) */
+.pal-negro      { --base: #0e0f12; --base-rgb: 14, 15, 18;   --mantle: #08090b; --surface: #1c1e23; --overlay: #4a4e57; --txt: #eef0f3; --sub: #9aa0aa; }
+.pal-grafito    { --base: #23252b; --base-rgb: 35, 37, 43;   --mantle: #1b1c21; --surface: #33363e; --overlay: #5c616c; --txt: #eceef2; --sub: #a5abb5; }
+.pal-medianoche { --base: #121a36; --base-rgb: 18, 26, 54;   --mantle: #0b1028; --surface: #1f2a52; --overlay: #4a5684; --txt: #e6ebff; --sub: #9aa6cf; }
+.pal-aurora     { --base: #22193f; --base-rgb: 34, 25, 63;   --mantle: #170f30; --surface: #34285e; --overlay: #6a5e98; --txt: #efeaff; --sub: #b0a7d6; }
+.pal-oceano     { --base: #0c2f40; --base-rgb: 12, 47, 64;   --mantle: #08222f; --surface: #164458; --overlay: #3f6d80; --txt: #e4f4f8; --sub: #9cc3cf; }
+.pal-bosque     { --base: #162a1f; --base-rgb: 22, 42, 31;   --mantle: #0f1f16; --surface: #23402f; --overlay: #4e6e5b; --txt: #e8f3ea; --sub: #a3bea9; }
+.pal-atardecer  { --base: #3a1f2b; --base-rgb: 58, 31, 43;   --mantle: #2b1520; --surface: #52303e; --overlay: #85606c; --txt: #fff0ea; --sub: #d8b3ad; }
+.pal-blanco     { --base: #f6f7f9; --base-rgb: 246, 247, 249; --mantle: #eceef2; --surface: #dfe2e8; --overlay: #a4a9b3; --txt: #17191d; --sub: #5c626d; }
+
+/* Named colours (kept for pages that colour a few items) and the accent: coral by default. */
+[class*="pal-"] {
+  --pink: #ff8fb3; --mauve: #b79cff; --red: #ff5f6d; --peach: #ffa26b; --yellow: #f7c948; --green: #5ed39a; --teal: #4fd1c5; --blue: #6aa7ff;
+  --acc: #ff6a45; --a2: #ff6a45; --on-acc: #1a0a05;
+}
+.acc-pink { --acc: var(--pink); } .acc-mauve { --acc: var(--mauve); } .acc-red { --acc: var(--red); }
+.acc-peach { --acc: var(--peach); } .acc-yellow { --acc: var(--yellow); } .acc-green { --acc: var(--green); }
+.acc-teal { --acc: var(--teal); } .acc-blue { --acc: var(--blue); }
+[class*="acc-"] { --a2: var(--acc); }
+
+/* A surface: solid ink in the palette's colour, soft depth, no outline. */
+.hy-island {
+  background: rgba(var(--base-rgb), 0.96);
+  border: 0;
+  border-radius: 16px;
+  color: var(--txt);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cielo de verano</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#3d8fe6}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Anime-style summer sky: cel-shaded clouds, sea, a grassy hill and a utility pole. Canvas 2D, 30 fps, at most 1920 px wide.
+const FPS = 30;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+let W, H, S, clouds = [], blades = [], sparkles = [], seed;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + (b - a) * rnd();
+
+function circle(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+
+// One cloud bitmap: puffs over a flat base, three flat tones (shadow, mid, light) like hand-painted cels.
+function makeCloud(w, h, tower) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w); cv.height = Math.ceil(h);
+  const g = cv.getContext('2d');
+  // Puffs around a dome (a taller, narrower one for towering clouds) plus a ring inside for the shading.
+  const base = h * 0.9, cx = w / 2, rx = w * 0.36, ry = h * (tower ? 0.62 : 0.5), puffs = [];
+  const n = tower ? 16 : 12;
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * (1 - i / (n - 1)) + R(-0.06, 0.06), s = Math.sin(a), co = Math.cos(a);
+    const x = cx + rx * Math.sign(co) * Math.pow(Math.abs(co), tower ? 1.3 : 0.9);
+    const y = base - ry * Math.pow(s, tower ? 0.6 : 0.8) - h * 0.02;
+    puffs.push({ x, y, r: w * (tower ? 0.1 : 0.12) * (0.55 + 0.45 * s) * R(0.85, 1.2) });
+  }
+  for (let i = 0; i < n - 4; i++) {
+    const a = Math.PI * (0.15 + 0.7 * rnd()), k = R(0.35, 0.7);
+    puffs.push({ x: cx + rx * Math.cos(a) * k, y: base - ry * Math.sin(a) * k, r: w * R(0.07, 0.12) });
+  }
+  g.fillStyle = '#a9c1e6';
+  g.beginPath();
+  g.ellipse(cx, base, rx * 0.9, ry * 0.92, 0, Math.PI, 0);
+  g.fill();
+  puffs.forEach(p => circle(g, p.x, p.y, p.r));
+  g.clearRect(0, base, w, h - base);
+  g.fillRect(cx - rx * 0.8, base - h * 0.05, rx * 1.6, h * 0.05);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = '#d9e6f8';
+  g.beginPath();
+  g.ellipse(cx, base - ry * 0.12, rx * 0.9, ry * 0.8, 0, Math.PI, 0);
+  g.fill();
+  puffs.forEach(p => circle(g, p.x - p.r * 0.06, p.y - p.r * 0.16, p.r * 0.94));
+  g.fillStyle = '#ffffff';
+  puffs.forEach(p => circle(g, p.x - p.r * 0.12, p.y - p.r * 0.3, p.r * 0.8));
+  // A cool tint along the underside.
+  const ug = g.createLinearGradient(0, base - h * 0.25, 0, base);
+  ug.addColorStop(0, 'rgba(110,145,205,0)');
+  ug.addColorStop(1, 'rgba(110,145,205,0.35)');
+  g.fillStyle = ug;
+  g.fillRect(0, 0, w, h);
+  return cv;
+}
+
+function build() {
+  seed = 20240721;
+  clouds = [];
+  // Two towering clouds on the horizon, then smaller ones higher up.
+  clouds.push({ img: makeCloud(900 * S, 470 * S, false), x: W * 0.05, y: H * 0.70 - 440 * S, v: 2 * S });
+  clouds.push({ img: makeCloud(680 * S, 360 * S, false), x: W * 0.6, y: H * 0.70 - 335 * S, v: 1.6 * S });
+  for (let i = 0; i < 6; i++) {
+    const w = R(200, 380) * S;
+    clouds.push({ img: makeCloud(w, w * R(0.38, 0.5), false), x: R(0, W), y: R(0.02, 0.2) * H, v: R(5, 11) * S });
+  }
+  clouds.sort((a, b) => a.v - b.v);
+  blades = [];
+  for (let i = 0; i < 520; i++) {
+    const u = rnd();
+    blades.push({ u, h: R(14, 34) * S, ph: rnd() * 6.28, dark: rnd() < 0.5 });
+  }
+  sparkles = [];
+  for (let i = 0; i < 90; i++) sparkles.push({ x: rnd(), y: rnd(), ph: rnd() * 6.28, f: R(0.6, 2.2), l: R(4, 14) });
+}
+
+function resize() {
+  const k = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+  W = c.width = Math.max(1, Math.round(innerWidth * k));
+  H = c.height = Math.max(1, Math.round(innerHeight * k));
+  S = H / 1080;
+  build();
+}
+
+// Front hill: left side tall, a dip for the sea, a lower hill on the right for the pole.
+function hillY(x) {
+  const u = x / W;
+  const left = H * (0.80 + 0.26 * Math.pow(Math.max(0, u - 0.05) / 0.6, 1.6));
+  const right = H * (0.93 - 0.10 * Math.pow(Math.max(0, (u - 0.62) / 0.38), 0.7));
+  return Math.min(left, right, H * 1.2);
+}
+
+function drawSky(t) {
+  const horizon = H * 0.70;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#1560d4');
+  sky.addColorStop(0.55, '#3f97ef');
+  sky.addColorStop(1, '#bfe6ff');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, horizon + 2);
+
+  // Sun glare and slow rays.
+  const sx = W * 0.8, sy = H * 0.13;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(t * 0.02);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI * 2 / 12);
+    const len = (i % 2 ? 420 : 700) * S, wd = (i % 2 ? 14 : 26) * S;
+    const rg = ctx.createLinearGradient(0, 0, len, 0);
+    rg.addColorStop(0, 'rgba(255,255,240,0.13)');
+    rg.addColorStop(1, 'rgba(255,255,240,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, -wd); ctx.lineTo(len, wd); ctx.fill();
+  }
+  ctx.restore();
+  const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 380 * S);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.08, 'rgba(255,255,245,0.95)');
+  glow.addColorStop(0.25, 'rgba(255,250,220,0.35)');
+  glow.addColorStop(1, 'rgba(255,250,220,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(sx - 400 * S, sy - 400 * S, 800 * S, 800 * S);
+}
+
+function drawSea(t) {
+  const horizon = H * 0.70;
+  const sea = ctx.createLinearGradient(0, horizon, 0, H);
+  sea.addColorStop(0, '#5aa6ee');
+  sea.addColorStop(0.08, '#2a7bd3');
+  sea.addColorStop(1, '#0f4fa6');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, horizon, W, H - horizon);
+  // Haze on the horizon line.
+  const hz = ctx.createLinearGradient(0, horizon - 30 * S, 0, horizon + 8 * S);
+  hz.addColorStop(0, 'rgba(225,245,255,0)');
+  hz.addColorStop(1, 'rgba(225,245,255,0.75)');
+  ctx.fillStyle = hz;
+  ctx.fillRect(0, horizon - 30 * S, W, 38 * S);
+  // Glitter under the sun.
+  ctx.fillStyle = '#ffffff';
+  for (const s of sparkles) {
+    const a = Math.sin(t * s.f + s.ph);
+    if (a < 0.55) continue;
+    const y = horizon + 6 * S + Math.pow(s.y, 1.6) * (H - horizon) * 0.5;
+    const x = W * (0.55 + (s.x - 0.5) * 0.7 * (0.4 + (y - horizon) / (H - horizon)));
+    ctx.globalAlpha = (a - 0.55) * 2.2;
+    ctx.fillRect(x, y, s.l * S * (0.5 + (y - horizon) / (H - horizon)), 2 * S);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawLand(t) {
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, hillY(x));
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  const lg = ctx.createLinearGradient(0, H * 0.78, 0, H);
+  lg.addColorStop(0, '#3f9a3e');
+  lg.addColorStop(1, '#1d5e2b');
+  ctx.fillStyle = lg;
+  ctx.fill();
+  // Grass blades swaying along the crest.
+  ctx.lineCap = 'round';
+  for (const b of blades) {
+    const x = b.u * W, y = hillY(x) + 4 * S;
+    if (y > H + 10) continue;
+    const sway = Math.sin(t * 1.6 + x * 0.004 + b.ph * 0.3) * 6 * S + Math.sin(t * 3.1 + b.ph) * 1.5 * S;
+    ctx.strokeStyle = b.dark ? '#2f7d33' : '#7fcf5a';
+    ctx.lineWidth = 2.4 * S;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + sway * 0.3, y - b.h * 0.6, x + sway, y - b.h);
+    ctx.stroke();
+  }
+}
+
+function drawPole() {
+  const px = W * 0.86, top = H * 0.2, bottom = hillY(px) + 10 * S;
+  ctx.fillStyle = '#1a2640';
+  ctx.strokeStyle = '#1a2640';
+  ctx.fillRect(px - 9 * S, top, 18 * S, bottom - top);
+  const arms = [top + 40 * S, top + 110 * S];
+  arms.forEach((ay, i) => {
+    const aw = (i ? 150 : 190) * S;
+    ctx.fillRect(px - aw / 2, ay, aw, 10 * S);
+    for (let k = 0; k < 3; k++) ctx.fillRect(px - aw / 2 + 8 * S + k * (aw - 16 * S) / 2 - 4 * S, ay - 16 * S, 8 * S, 16 * S);
+  });
+  ctx.fillRect(px - 60 * S, top + 180 * S, 120 * S, 26 * S);
+  // Wires sagging off to the left edge.
+  ctx.lineWidth = 2.2 * S;
+  arms.forEach((ay, i) => {
+    const aw = (i ? 150 : 190) * S;
+    for (let k = 0; k < 3; k++) {
+      const x0 = px - aw / 2 + 8 * S + k * (aw - 16 * S) / 2, y0 = ay - 16 * S;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x0 * 0.45, y0 + 170 * S + k * 12 * S, -20, y0 + 40 * S + i * 30 * S);
+      ctx.stroke();
+    }
+  });
+}
+
+function drawBirds(t) {
+  ctx.strokeStyle = '#1d3156';
+  ctx.lineWidth = 2.4 * S;
+  const cycle = 38, k = (t % cycle) / cycle;
+  for (let i = 0; i < 4; i++) {
+    const x = W * (1.1 - k * 1.4) + i * 46 * S, y = H * 0.33 + Math.sin(i * 2.3) * 24 * S + Math.sin(t * 0.7 + i) * 6 * S;
+    const s = (13 - i) * S, wing = Math.sin(t * 9 + i * 1.7) * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x - s, y - s * wing);
+    ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.25, x, y);
+    ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.25, x + s, y - s * wing);
+    ctx.stroke();
+  }
+}
+
+function frame(t) {
+  drawSky(t);
+  for (const cl of clouds) {
+    const w = cl.img.width, x = ((cl.x + t * cl.v) % (W + w)) - w;
+    ctx.drawImage(cl.img, x, cl.y);
+  }
+  drawSea(t);
+  drawBirds(t);
+  drawLand(t);
+  drawPole();
+}
+
+addEventListener('resize', resize);
+resize();
+const start = performance.now() - 12000;
+let last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  frame((now - start) / 1000);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

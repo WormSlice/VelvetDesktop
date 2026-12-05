@@ -13,7 +13,51 @@
                 <!--  Other merged dictionaries here  -->
                 <ResourceDictionary>
                     <x:Double x:Key="SettingActionControlMinWidth">240</x:Double>
-                    <x:Double x:Key="SettingGroupControlSpacing">15</x:Double>
+                    <x:Double x:Key="SettingGroupControlSpacing">22</x:Double>
+
+                    <!--  Velvet Desktop design: ink, white and one clear blue (the same palette as Velvet Desktop)  -->
+                    <Color x:Key="SystemAccentColor">#2F8CFF</Color>
+                    <Color x:Key="SystemAccentColorLight1">#559FFF</Color>
+                    <Color x:Key="SystemAccentColorLight2">#7DB6FF</Color>
+                    <Color x:Key="SystemAccentColorLight3">#A9CDFF</Color>
+                    <Color x:Key="SystemAccentColorDark1">#1F74E0</Color>
+                    <Color x:Key="SystemAccentColorDark2">#175BB5</Color>
+                    <Color x:Key="SystemAccentColorDark3">#10428A</Color>
+
+                    <!--  Softer, rounder controls  -->
+                    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+                    <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
+
+                    <!--  Side bar actions (footer): icon + plain label, full width  -->
+                    <Style x:Key="SidebarButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="Padding" Value="12,9" />
+                        <Setter Property="CornerRadius" Value="8" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="FontSize" Value="13" />
+                    </Style>
+                    <Style x:Key="SidebarAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="Padding" Value="12,10" />
+                        <Setter Property="CornerRadius" Value="10" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </Style>
+
+                    <!--  Section titles inside a settings page: small, accent coloured, with room above  -->
+                    <Style x:Key="SettingsGroupHeaderStyle" TargetType="TextBlock">
+                        <Setter Property="Margin" Value="2,4,0,10" />
+                        <Setter Property="FontSize" Value="13" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="CharacterSpacing" Value="40" />
+                        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </Style>
+
+                    <!--  Settings rows: taller and airier than the stock cards  -->
+                    <x:Double x:Key="SettingsCardMinHeight">66</x:Double>
+                    <Thickness x:Key="SettingsCardPadding">20,12,18,12</Thickness>
                 </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
 
@@ -31,6 +75,14 @@
                         TintColor="{ThemeResource SystemAltMediumColor}"
                         TintLuminosityOpacity="0.5"
                         TintOpacity="0.5" />
+                    <SolidColorBrush x:Key="SettingsCardBackground" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="SettingsCardBackgroundPointerOver" Color="#1A559FFF" />
+                    <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#12559FFF" />
+                    <SolidColorBrush x:Key="SettingsCardBorderBrush" Color="#10FFFFFF" />
+                    <SolidColorBrush x:Key="SettingsCardBorderBrushPointerOver" Color="#40559FFF" />
+                    <!--  Side bar: a shade apart from the content  -->
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#14000000" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#14000000" />
                 </ResourceDictionary>
 
                 <ResourceDictionary x:Key="HighContrast">
@@ -50,6 +102,13 @@
                         TintColor="{ThemeResource SystemAltMediumColor}"
                         TintLuminosityOpacity="0.5"
                         TintOpacity="0.2" />
+                    <SolidColorBrush x:Key="SettingsCardBackground" Color="#D8FFFFFF" />
+                    <SolidColorBrush x:Key="SettingsCardBackgroundPointerOver" Color="#FFF2F7FF" />
+                    <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#FFE8F1FF" />
+                    <SolidColorBrush x:Key="SettingsCardBorderBrush" Color="#10000000" />
+                    <SolidColorBrush x:Key="SettingsCardBorderBrushPointerOver" Color="#402F8CFF" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#08000000" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#08000000" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

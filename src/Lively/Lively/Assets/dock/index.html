@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Velvet Desktop Dock</title>
+    <link rel="stylesheet" href="https://macos.wallpaperly/liquidglass.css">
+    <link rel="stylesheet" href="https://macos.wallpaperly/hypr.css">
+    <link rel="stylesheet" href="dock.css">
+</head>
+<body class="edge-bottom style-liquid">
+    <div id="dock">
+        <div id="appsShape" class="shape">
+            <div class="sheen"></div>
+            <div id="apps" class="group">
+                <button id="startBtn" class="item start" title="Inicio">
+                    <svg viewBox="0 0 24 24"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+                </button>
+                <div id="items" class="items"></div>
+            </div>
+        </div>
+        <div id="trayShape" class="shape">
+            <div class="sheen"></div>
+            <div id="tray" class="group">
+                <button id="overflowBtn" class="tray-btn overflow" title="Mostrar iconos ocultos">
+                    <span class="ticon"><svg viewBox="0 0 16 16"><path d="M3.5 10.5 8 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                </button>
+                <button id="statusBtn" class="tray-btn" title="Configuración rápida">
+                    <span id="netIcon" class="ticon"></span>
+                    <span class="ticon">
+                        <svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+                    </span>
+                    <span id="batIcon" class="ticon"></span>
+                </button>
+                <button id="clockBtn" class="tray-btn clock" title="Notificaciones">
+                    <span id="time"></span>
+                    <span id="date"></span>
+                </button>
+                <button id="desktopBtn" class="desktop" title="Mostrar escritorio"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="popup" class="popup hidden"></div>
+    <div id="macLabel" class="mac-label hidden"></div>
+
+    <script src="https://macos.wallpaperly/liquidglass.js"></script>
+    <script src="dock.js"></script>
+</body>
+</html>

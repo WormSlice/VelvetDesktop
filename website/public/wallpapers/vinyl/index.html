@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vinilo</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14101c; color: #fff;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+#bg { position: fixed; inset: 0; transition: background 1.5s ease; background: radial-gradient(circle at 30% 50%, #3b2b5a, #120e1a 75%); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#info { position: fixed; left: 62%; right: 6%; top: 50%; transform: translateY(-50%); transition: opacity 1s ease; }
+#title { font-size: 5.6vh; font-weight: 800; line-height: 1.08; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  text-shadow: 0 0.4vh 2vh rgba(0,0,0,0.35); }
+#artist { font-size: 3vh; font-weight: 600; opacity: 0.88; margin-top: 1.4vh; }
+#album { font-size: 2vh; opacity: 0.6; margin-top: 0.6vh; }
+#hint { font-size: 2.2vh; opacity: 0.75; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="c"></canvas>
+<div id="info"><div id="hint">Pon música en Spotify, YouTube Music u otra app<br>y su carátula girará en el disco.</div><div id="title"></div><div id="artist"></div><div id="album"></div></div>
+<script>
+// A spinning record with the cover of the track playing in Windows as its label, and a ring visualizer around it.
+// Lively calls livelyCurrentTrack (Arguments: --system-nowplaying true) and livelyAudioListener (Type 2, webaudio).
+const $ = id => document.getElementById(id);
+const c = $('c'), ctx = c.getContext('2d');
+let W, H, cover = null, audio = new Array(128).fill(0), peak = 1e-3, ring = new Array(90).fill(0), angle = 0, spin = 0, quietFor = 99, accent = [200, 160, 255];
+
+function colors(img) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 16, 16);
+  const d = g.getImageData(0, 0, 16, 16).data;
+  let avg = [0, 0, 0], best = [200, 160, 255], score = -1;
+  for (let i = 0; i < d.length; i += 4) {
+    avg[0] += d[i]; avg[1] += d[i + 1]; avg[2] += d[i + 2];
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    const sc = (mx - mn) * (1 - Math.abs(mx / 255 - 0.75));
+    if (sc > score) { score = sc; best = [d[i], d[i + 1], d[i + 2]]; }
+  }
+  avg = avg.map(v => Math.round(v / 256));
+  return { avg, best };
+}
+
+function showTrack(t) {
+  const has = t && t.Title;
+  $('hint').style.display = has ? 'none' : '';
+  $('title').textContent = has ? t.Title : '';
+  $('artist').textContent = has ? (t.Artist || t.AlbumArtist || '') : '';
+  $('album').textContent = has && t.AlbumTitle && t.AlbumTitle !== t.Title ? t.AlbumTitle : '';
+  if (!has || !t.Thumbnail) { cover = null; $('bg').style.background = ''; return; }
+  const img = new Image();
+  img.onload = () => {
+    cover = img;
+    const { avg, best } = colors(img);
+    accent = best.map(v => Math.min(255, v + 30));
+    const dark = avg.map(v => Math.round(v * 0.35)), mid = best.map(v => Math.round(v * 0.55));
+    $('bg').style.background = `radial-gradient(circle at 32% 50%, rgb(${mid.join(',')}), rgb(${dark.join(',')}) 75%)`;
+  };
+  img.src = 'data:image/png;base64,' + t.Thumbnail;
+}
+function livelyCurrentTrack(data) { try { showTrack(JSON.parse(data)); } catch (e) { showTrack(null); } }
+function livelyAudioListener(arr) { audio = arr; }
+
+function resize() {
+  const k = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+  W = c.width = Math.round(innerWidth * k); H = c.height = Math.round(innerHeight * k);
+}
+
+function drawRecord(cx, cy, R) {
+  // Shadow, vinyl, grooves.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = R * 0.12; ctx.shadowOffsetY = R * 0.05;
+  ctx.fillStyle = '#0c0c0e';
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, R * 0.004);
+  for (let r = R * 0.98; r > R * 0.4; r -= R * 0.012) {
+    ctx.strokeStyle = (Math.round(r) % 3) ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.stroke();
+  }
+  // Label: the cover (or a plain one), turning with the record.
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(angle);
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.38, 0, 6.283); ctx.clip();
+  if (cover) ctx.drawImage(cover, -R * 0.38, -R * 0.38, R * 0.76, R * 0.76);
+  else {
+    const g = ctx.createLinearGradient(-R * 0.38, -R * 0.38, R * 0.38, R * 0.38);
+    g.addColorStop(0, '#e05a8a'); g.addColorStop(1, '#6a4be0');
+    ctx.fillStyle = g; ctx.fillRect(-R, -R, R * 2, R * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `700 ${R * 0.07}px Segoe UI`; ctx.textAlign = 'center';
+    ctx.fillText('VELVET DESKTOP', 0, -R * 0.14);
+  }
+  ctx.restore();
+  ctx.fillStyle = '#0c0c0e';
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.025, 0, 6.283); ctx.fill();
+  // Fixed light sheen (the light does not turn with the record).
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const a0 of [-0.9, 2.24]) {
+    const g = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, R);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(255,255,255,0.02)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R * 0.99, a0 - 0.28, a0 + 0.28); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawArm(cx, cy, R) {
+  const px = cx + R * 1.12, py = cy - R * 0.92, wob = Math.sin(performance.now() / 700) * 0.004;
+  const tx = cx + R * 0.62, ty = cy + R * 0.42;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#c9ccd6'; ctx.lineWidth = R * 0.035;
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = R * 0.04; ctx.shadowOffsetY = R * 0.02;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - R * 0.05, py + R * 0.75 + wob * R); ctx.lineTo(tx, ty + wob * R); ctx.stroke();
+  ctx.fillStyle = '#2a2b31';
+  ctx.translate(tx, ty + wob * R); ctx.rotate(-0.6);
+  ctx.fillRect(-R * 0.05, -R * 0.03, R * 0.12, R * 0.07);
+  ctx.restore();
+  ctx.fillStyle = '#9da1ad';
+  ctx.beginPath(); ctx.arc(px, py, R * 0.075, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#5c606b';
+  ctx.beginPath(); ctx.arc(px, py, R * 0.035, 0, 6.283); ctx.fill();
+}
+
+function drawRing(cx, cy, R) {
+  let mx = 0, energy = 0;
+  for (let i = 1; i < 90; i++) { mx = Math.max(mx, audio[i] || 0); energy += audio[i] || 0; }
+  peak = Math.max(mx, peak * 0.985, 1e-3);
+  quietFor = energy > peak * 2 ? 0 : quietFor + 1;
+  const n = ring.length;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = R * 0.016;
+  for (let i = 0; i < n; i++) {
+    // Mirror the spectrum so the ring is continuous: low notes at the top on both sides.
+    const k = 1 + Math.floor(Math.pow((i < n / 2 ? i : n - 1 - i) / (n / 2), 1.5) * 80);
+    const v = Math.min(1, (audio[k] || 0) / peak);
+    ring[i] += (v - ring[i]) * (v > ring[i] ? 0.55 : 0.15);
+    const a = -Math.PI / 2 + i / n * 6.283, r0 = R * 1.05, r1 = r0 + R * (0.02 + ring[i] * 0.22);
+    ctx.strokeStyle = `rgba(${accent.join(',')},${0.45 + ring[i] * 0.55})`;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+  }
+}
+
+let prev = performance.now(), last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (now - last < 31) return;
+  last = now;
+  const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+  ctx.clearRect(0, 0, W, H);
+  const R = Math.min(H * 0.34, W * 0.22), cx = W * 0.33, cy = H * 0.5;
+  drawRing(cx, cy, R);
+  // 33 1/3 rpm while there is sound; slows to a stop after about two seconds of silence.
+  const target = quietFor < 60 ? 3.49 : 0;
+  spin += (target - spin) * Math.min(1, dt * 1.5);
+  angle += spin * dt;
+  drawRecord(cx, cy, R);
+  drawArm(cx, cy, R);
+}
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(loop);
+
+if (location.hash === '#demo') {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 300;
+  const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 300, 300); gr.addColorStop(0, '#22c1c3'); gr.addColorStop(1, '#fdbb2d');
+  g.fillStyle = gr; g.fillRect(0, 0, 300, 300);
+  g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 10;
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(150, 150, 30 + i * 28, 0.3 * i, 0.3 * i + 3.5); g.stroke(); }
+  livelyCurrentTrack(JSON.stringify({ Title: 'Ondas de verano', Artist: 'Artista de ejemplo', AlbumTitle: 'Costa', Thumbnail: cv.toDataURL('image/png').split(',')[1] }));
+  let k = 0;
+  setInterval(() => { k++; livelyAudioListener(Array.from({ length: 128 }, (_, i) => Math.max(0, (Math.sin(i * 0.31 + k * 0.35) * 0.5 + 0.6) * Math.exp(-i / 45)))); }, 33);
+}
+</script>
+</body>
+</html>

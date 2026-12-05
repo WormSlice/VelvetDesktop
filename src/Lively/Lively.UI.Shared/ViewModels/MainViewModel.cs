@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common;
 using Lively.Common.Exceptions;
@@ -81,8 +81,9 @@ namespace Lively.UI.Shared.ViewModels
             galleryClient.LoggedIn += GalleryClient_LoggedIn;
             i18n.CultureChanged += I18n_CultureChanged;
 
-            // For SelectedItem: OpenHomeCommand() in NavigationView.Loaded since INavigator.Frame needs to be initialized.
-            MenuItems = new(GetPages());
+            // Initialize navigation pages separately for Home and Settings to ensure clean tab display
+            InitNavigationPages();
+            MenuItems = new(mainPages);
             WallpaperCount = desktopCore.Wallpapers.Count;
             IsUpdatedNotify = userSettings.Settings.IsUpdatedNotify;
             IsUpdateAvailable = appUpdater.Status == AppUpdateStatus.available;
@@ -93,7 +94,9 @@ namespace Lively.UI.Shared.ViewModels
             _ = GalleryInit();
 
             if (!desktopCore.IsCoreInitialized)
-                ShowError(new WorkerWException(i18n.GetString("LivelyExceptionWorkerWSetupFail")));
+            {
+                Logger.Warn("Desktop core is initializing or operating in fallback mode.");
+            }
         }
 
         [ObservableProperty]
@@ -193,6 +196,10 @@ namespace Lively.UI.Shared.ViewModels
         private void I18n_CultureChanged(object sender, string e)
         {
             SearchPlaceholderText = GetSearchPlaceholderText();
+            foreach (var item in mainPages)
+                item.Name = GetPageName(item.PageType);
+            foreach (var item in settingsPages)
+                item.Name = GetPageName(item.PageType);
             foreach (var item in MenuItems)
                 item.Name = GetPageName(item.PageType);
 
@@ -207,7 +214,11 @@ namespace Lively.UI.Shared.ViewModels
                 if (IsSettingsPage)
                     return;
 
-                MenuItems.First(x => x.PageType == ContentPageType.appupdate).IsAlert = IsUpdateAvailable;
+                var updateItem = MenuItems.FirstOrDefault(x => x.PageType == ContentPageType.appupdate);
+                if (updateItem != null)
+                {
+                    updateItem.IsAlert = IsUpdateAvailable;
+                }
             });
         }
 
@@ -217,6 +228,8 @@ namespace Lively.UI.Shared.ViewModels
             {
                 if (ex is WallpaperWebView2NotFoundException)
                     IsWebView2InstallNotify = true;
+                else if (ex is WorkerWException)
+                    Logger.Warn($"Ignored WorkerWException on modern Windows 11: {ex.Message}");
                 else
                     ShowError(ex);
             });
@@ -254,9 +267,13 @@ namespace Lively.UI.Shared.ViewModels
         private void Navigator_ContentPageChanged(object sender, Models.Enums.ContentPageType e)
         {
             // Update state
-            IsSettingsPage = e switch
+            var isSettings = e switch
             {
                 ContentPageType.library => false,
+                ContentPageType.widgets => false,
+                ContentPageType.mods => false,
+                ContentPageType.layers => false,
+                ContentPageType.island => false,
                 ContentPageType.gallery => false,
                 ContentPageType.appupdate => false,
                 ContentPageType.settingsGeneral => true,
@@ -264,8 +281,20 @@ namespace Lively.UI.Shared.ViewModels
                 ContentPageType.settingsWallpaper => true,
                 ContentPageType.settingsSystem => true,
                 ContentPageType.settingsScreensaver => true,
-                _ => throw new NotImplementedException(),
+                _ => false,
             };
+
+            if (isSettings != IsSettingsPage || MenuItems.Count == 0)
+            {
+                IsSettingsPage = isSettings;
+                var targetList = IsSettingsPage ? settingsPages : mainPages;
+                MenuItems.Clear();
+                foreach (var item in targetList)
+                {
+                    MenuItems.Add(item);
+                }
+            }
+
             // Update selection UI if navigation is called by code.
             if (SelectedMenuItem == null || SelectedMenuItem.PageType != e)
                 SelectedMenuItem = MenuItems.FirstOrDefault(x => x.PageType == e);
@@ -570,25 +599,30 @@ namespace Lively.UI.Shared.ViewModels
             await dialogService.ShowGalleryEditProfileDialogAsync();
         }
 
-        private MainNavigationItem[] GetPages()
+        private readonly List<MainNavigationItem> mainPages = [];
+        private readonly List<MainNavigationItem> settingsPages = [];
+
+        private void InitNavigationPages()
         {
-            return [
-                new() { Name = GetPageName(ContentPageType.library), Glyph = "\uE8A9", PageType = ContentPageType.library},
-                new() { Name = GetPageName(ContentPageType.gallery), Glyph = "\uE719", PageType = ContentPageType.gallery },
-                new()
-                {
-                    Name = GetPageName(ContentPageType.appupdate),
-                    Glyph = "\uE777",
-                    PageType = ContentPageType.appupdate,
-                    IsAlert = appUpdater.Status == AppUpdateStatus.available,
-                    Alert = 1
-                },
-                new() { Name = GetPageName(ContentPageType.settingsGeneral), PageType = ContentPageType.settingsGeneral },
-                new() { Name = GetPageName(ContentPageType.settingsPerformance), PageType = ContentPageType.settingsPerformance },
-                new() { Name = GetPageName(ContentPageType.settingsWallpaper), PageType = ContentPageType.settingsWallpaper },
-                new() { Name = GetPageName(ContentPageType.settingsScreensaver), PageType = ContentPageType.settingsScreensaver },
-                new() { Name = GetPageName(ContentPageType.settingsSystem), PageType = ContentPageType.settingsSystem }
-            ];
+            mainPages.Clear();
+            mainPages.Add(new() { Name = GetPageName(ContentPageType.library), Glyph = "\uE8A9", PageType = ContentPageType.library });
+            mainPages.Add(new() { Name = GetPageName(ContentPageType.widgets), Glyph = "\uF168", PageType = ContentPageType.widgets });
+            mainPages.Add(new() { Name = GetPageName(ContentPageType.island), Glyph = "\uEDA2", PageType = ContentPageType.island });
+            mainPages.Add(new() { Name = GetPageName(ContentPageType.layers), Glyph = "\uE81E", PageType = ContentPageType.layers });
+            mainPages.Add(new() { Name = GetPageName(ContentPageType.mods), Glyph = "\uEA86", PageType = ContentPageType.mods });
+
+            settingsPages.Clear();
+            // From the everyday options to the rarely touched ones.
+            settingsPages.Add(new() { Name = GetPageName(ContentPageType.settingsGeneral), Glyph = "\uE713", PageType = ContentPageType.settingsGeneral,
+                Description = "Inicio con Windows, apariencia de la app, idioma, sonido y carpeta de fondos." });
+            settingsPages.Add(new() { Name = GetPageName(ContentPageType.settingsWallpaper), Glyph = "\uE91B", PageType = ContentPageType.settingsWallpaper,
+                Description = "C\u00F3mo se ajustan y responden tus fondos, y con qu\u00E9 se reproducen v\u00EDdeos, webs y GIF." });
+            settingsPages.Add(new() { Name = GetPageName(ContentPageType.settingsPerformance), Glyph = "\uEC4A", PageType = ContentPageType.settingsPerformance,
+                Description = "Cu\u00E1ndo pausar los fondos para ahorrar bater\u00EDa y recursos mientras juegas o trabajas." });
+            settingsPages.Add(new() { Name = GetPageName(ContentPageType.settingsScreensaver), Glyph = "\uE708", PageType = ContentPageType.settingsScreensaver,
+                Description = "Usa tus fondos animados como salvapantallas cuando el equipo est\u00E1 inactivo." });
+            settingsPages.Add(new() { Name = GetPageName(ContentPageType.settingsSystem), Glyph = "\uE90F", PageType = ContentPageType.settingsSystem,
+                Description = "Opciones avanzadas y herramientas de diagn\u00F3stico." });
         }
 
         private string GetSearchPlaceholderText() => i18n.GetString("SearchBox/PlaceholderText");
@@ -597,14 +631,18 @@ namespace Lively.UI.Shared.ViewModels
         {
             return pageType switch
             {
-                ContentPageType.library => i18n.GetString("TitleLibrary"),
-                ContentPageType.gallery => i18n.GetString("TitleGallery"),
-                ContentPageType.appupdate => i18n.GetString("TitleUpdates"),
-                ContentPageType.settingsGeneral => i18n.GetString("TitleGeneral"),
-                ContentPageType.settingsPerformance => i18n.GetString("TitlePerformance"),
-                ContentPageType.settingsWallpaper => i18n.GetString("TitleWallpaper/Content"),
-                ContentPageType.settingsScreensaver => i18n.GetString("TitleScreensaver/Content"),
-                ContentPageType.settingsSystem => i18n.GetString("System/Text"),
+                ContentPageType.library => "Fondos & Galería",
+                ContentPageType.widgets => "Widgets",
+                ContentPageType.layers => "Capas de personalización",
+                ContentPageType.island => "Isla dinámica",
+                ContentPageType.mods => "Mods",
+                ContentPageType.gallery => "Explorar Online",
+                ContentPageType.appupdate => "Actualizaciones",
+                ContentPageType.settingsGeneral => "General",
+                ContentPageType.settingsPerformance => "Rendimiento y batería",
+                ContentPageType.settingsWallpaper => "Fondos de pantalla",
+                ContentPageType.settingsScreensaver => "Salvapantallas",
+                ContentPageType.settingsSystem => "Avanzado",
                 _ => throw new NotImplementedException(),
             };
         }

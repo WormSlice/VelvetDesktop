@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Lively.Common.Helpers.Pinvoke;
 
 namespace Lively.Common.Helpers.Shell
@@ -20,12 +20,42 @@ namespace Lively.Common.Helpers.Shell
                 NativeMethods.SendMessage(GetDesktopSHELLDLL_DefView(), (int)NativeMethods.WM.COMMAND, (IntPtr)0x7402, IntPtr.Zero);
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr OpenDesktop(string lpszDesktop, uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetThreadDesktop(IntPtr hDesktop);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern bool CloseDesktop(IntPtr hDesktop);
+
         /// <summary>
         /// Retrieve Program manager.
         /// </summary>
         public static IntPtr GetProgman()
         {
-            return NativeMethods.FindWindow("Progman", null);
+            var p = NativeMethods.FindWindow("Progman", null);
+            if (p != IntPtr.Zero) return p;
+
+            try
+            {
+                IntPtr hDesk = OpenInputDesktop(0, false, 0x01FF);
+                if (hDesk == IntPtr.Zero)
+                {
+                    hDesk = OpenDesktop("Default", 0, false, 0x01FF);
+                }
+                if (hDesk != IntPtr.Zero)
+                {
+                    SetThreadDesktop(hDesk);
+                    p = NativeMethods.FindWindow("Progman", null);
+                    CloseDesktop(hDesk);
+                }
+            }
+            catch { }
+            return p;
         }
 
         /// <summary>

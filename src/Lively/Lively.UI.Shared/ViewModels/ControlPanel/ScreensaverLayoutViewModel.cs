@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common;
 using Lively.Common.Factories;
@@ -26,6 +26,8 @@ namespace Lively.UI.Shared.ViewModels
         private readonly IDispatcherService dispatcher;
         private readonly IWallpaperLibraryFactory wallpaperLibraryFactory;
         private readonly LibraryViewModel libraryVm;
+        private readonly IDialogService dialogService;
+        private readonly ICommandsClient commandsClient;
 
         private readonly List<ScreenSaverLayoutModel> screenSaverLayout;
 
@@ -34,7 +36,9 @@ namespace Lively.UI.Shared.ViewModels
             IDisplayManagerClient displayManager,
             IWallpaperLibraryFactory wallpaperLibraryFactory,
             IDispatcherService dispatcher,
-            LibraryViewModel libraryVm)
+            LibraryViewModel libraryVm,
+            IDialogService dialogService,
+            ICommandsClient commandsClient)
         {
             this.wallpaperLibraryFactory = wallpaperLibraryFactory;
             this.displayManager = displayManager;
@@ -42,6 +46,8 @@ namespace Lively.UI.Shared.ViewModels
             this.desktopCore = desktopCore;
             this.libraryVm = libraryVm;
             this.dispatcher = dispatcher;
+            this.dialogService = dialogService;
+            this.commandsClient = commandsClient;
 
             SelectedScreensaverArrangementIndex = (int)userSettings.Settings.ScreensaverArragement;
             SelectedScreensaverTypeIndex = (int)userSettings.Settings.ScreensaverType;
@@ -71,6 +77,18 @@ namespace Lively.UI.Shared.ViewModels
         private void OpenSettings()
         {
             IsShowSettings = true;
+        }
+
+        [RelayCommand]
+        private async Task OpenScreensaverEditor()
+        {
+            await dialogService.ShowScreensaverEditorDialogAsync();
+        }
+
+        [RelayCommand]
+        private async Task TestScreensaver()
+        {
+            await commandsClient.ShowScreensaver(false);
         }
 
         /// <summary>

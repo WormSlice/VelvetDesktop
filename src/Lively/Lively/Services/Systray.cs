@@ -1,4 +1,4 @@
-﻿using Lively.Common;
+using Lively.Common;
 using Lively.Common.Factories;
 using Lively.Common.Helpers;
 using Lively.Common.Services;
@@ -69,7 +69,7 @@ namespace Lively.Services
             notifyIcon.DoubleClick += (s, args) => runner.ShowUI();
             notifyIcon.ContextMenuStrip = new ContextMenuStrip();
             notifyIcon.Icon = appIcon;
-            notifyIcon.Text = "Lively Wallpaper";
+            notifyIcon.Text = "Velvet Desktop";
             notifyIcon.Visible = userSettings.Settings.SysTrayIcon;
             var toolStripColor = Color.FromArgb(55, 55, 55);
             notifyIcon.ContextMenuStrip = new ContextMenuStrip
@@ -115,18 +115,7 @@ namespace Lively.Services
             notifyIcon.ContextMenuStrip.Items.Add(customiseWallpaperMenu);
             trayMenuItems[TrayMenuItem.customiseWallpaper] = customiseWallpaperMenu;
 
-            // Update check, only create on installer build.
-            if (!PackageUtil.IsRunningAsPackaged)
-            {
-                var updateTrayMenu = new ToolStripMenuItem(GetMenuItemString(TrayMenuItem.updateApp), null)
-                {
-                    Enabled = false
-                };
-                updateTrayMenu.Click += (s, e) => runner.ShowAppUpdatePage();
-                notifyIcon.ContextMenuStrip.Items.Add(CreateToolStripSeparator(toolStripColor));
-                notifyIcon.ContextMenuStrip.Items.Add(updateTrayMenu);
-                trayMenuItems[TrayMenuItem.updateApp] = updateTrayMenu;
-            }
+            // No "update" entry: Velvet Desktop does not use Lively's update channel.
 
             var reportBugTrayMenu = new ToolStripMenuItem(GetMenuItemString(TrayMenuItem.reportBug), Properties.Icons.icons8_website_bug_96);
             reportBugTrayMenu.Click += (s, e) => windowService.ShowDiagnosticWindow();

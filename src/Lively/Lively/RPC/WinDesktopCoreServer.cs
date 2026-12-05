@@ -1,4 +1,4 @@
-﻿using Google.Protobuf.WellKnownTypes;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Lively.Common;
 using Lively.Common.Exceptions;
@@ -66,7 +66,7 @@ namespace Lively.RPC
             {
                 BaseDirectory = AppDomain.CurrentDomain.BaseDirectory,
                 AssemblyVersion = Assembly.GetExecutingAssembly().GetName().Version.ToString(),
-                IsCoreInitialized = desktopCore.DesktopWorkerW != IntPtr.Zero,
+                IsCoreInitialized = desktopCore.DesktopWorkerW != IntPtr.Zero || desktopCore.Progman != IntPtr.Zero,
             });
         }
 

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common.Helpers;
 using Lively.Common.Services;
@@ -6,6 +6,7 @@ using Lively.Grpc.Client;
 using Lively.Models;
 using Lively.Models.Enums;
 using System.Diagnostics;
+using System.Threading.Tasks;
 
 namespace Lively.UI.Shared.ViewModels
 {
@@ -13,25 +14,47 @@ namespace Lively.UI.Shared.ViewModels
     {
         private readonly IUserSettingsClient userSettings;
         private readonly IDispatcherService dispatcher;
+        private readonly IDialogService dialogService;
+        private readonly ICommandsClient commandsClient;
 
-        public SettingsScreensaverViewModel(IUserSettingsClient userSettings, IDispatcherService dispatcher)
+        public SettingsScreensaverViewModel(IUserSettingsClient userSettings,
+            IDispatcherService dispatcher,
+            IDialogService dialogService,
+            ICommandsClient commandsClient)
         {
             this.userSettings = userSettings;
             this.dispatcher = dispatcher;
+            this.dialogService = dialogService;
+            this.commandsClient = commandsClient;
 
             IsFadeIn = userSettings.Settings.ScreensaverFadeIn;
             IsLockOnResume = userSettings.Settings.ScreensaverLockOnResume;
+            IsScreensaverRainmeterEnabled = userSettings.Settings.ScreensaverRainmeterEnabled;
             Volume = userSettings.Settings.ScreensaverGlobalVolume;
             SelectedScreensaverWaitIndex = (int)userSettings.Settings.ScreensaverIdleDelay;
             // Comply with 10.1.5 Software Distribution
             // Ref: https://learn.microsoft.com/en-us/windows/apps/publish/store-policies
             // Latest version has built-in screensaver idle check, do not prompt user.
             IsScreensaverPluginNotify = false;
-            //IsScreensaverPluginNotify = !PackageUtil.IsRunningAsPackaged && !ScreensaverUtil.IsScreensaverSelected("Lively");
         }
 
         [ObservableProperty]
         private bool isScreensaverPluginNotify;
+
+        private bool _isScreensaverRainmeterEnabled;
+        public bool IsScreensaverRainmeterEnabled
+        {
+            get => _isScreensaverRainmeterEnabled;
+            set
+            {
+                if (userSettings.Settings.ScreensaverRainmeterEnabled != value)
+                {
+                    userSettings.Settings.ScreensaverRainmeterEnabled = value;
+                    UpdateSettingsConfigFile();
+                }
+                SetProperty(ref _isScreensaverRainmeterEnabled, value);
+            }
+        }
 
         private bool _isLockOnResume;
         public bool IsLockOnResume
@@ -91,6 +114,18 @@ namespace Lively.UI.Shared.ViewModels
                 }
                 SetProperty(ref _selectedScreensaverWaitIndex, value);
             }
+        }
+
+        [RelayCommand]
+        private async Task OpenScreensaverEditor()
+        {
+            await dialogService.ShowScreensaverEditorDialogAsync();
+        }
+
+        [RelayCommand]
+        private async Task TestScreensaver()
+        {
+            await commandsClient.ShowScreensaver(false);
         }
 
         [RelayCommand]

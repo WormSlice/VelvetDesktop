@@ -145,6 +145,17 @@ namespace Lively.Services
 
                     IsRunning = false;
                     CloseScreensavers();
+                    if (userSettings.Settings.ScreensaverRainmeterEnabled)
+                    {
+                        try
+                        {
+                            RainmeterUtil.EnsureSkinsOnDesktop();
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.Warn($"Failed to ensure Rainmeter skins on desktop: {ex.Message}");
+                        }
+                    }
                     Stopped?.Invoke(this, EventArgs.Empty);
                 }
                 finally

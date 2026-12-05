@@ -1,4 +1,4 @@
-﻿using Lively.Common.Helpers.Pinvoke;
+using Lively.Common.Helpers.Pinvoke;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -320,6 +320,14 @@ namespace Lively.Common.Helpers
         {
             long currentExStyle = NativeMethods.GetWindowLongPtr(hwnd, (int)NativeMethods.GWL.GWL_EXSTYLE).ToInt64();
             long newExStyle = currentExStyle | exStyleToAdd;
+
+            NativeMethods.SetWindowLongPtr(new HandleRef(null, hwnd), (int)NativeMethods.GWL.GWL_EXSTYLE, (IntPtr)newExStyle);
+        }
+
+        public static void RemoveWindowExStyle(IntPtr hwnd, long exStyleToRemove)
+        {
+            long currentExStyle = NativeMethods.GetWindowLongPtr(hwnd, (int)NativeMethods.GWL.GWL_EXSTYLE).ToInt64();
+            long newExStyle = currentExStyle & ~exStyleToRemove;
 
             NativeMethods.SetWindowLongPtr(new HandleRef(null, hwnd), (int)NativeMethods.GWL.GWL_EXSTYLE, (IntPtr)newExStyle);
         }

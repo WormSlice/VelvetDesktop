@@ -1,0 +1,665 @@
+:root {
+    --radius: 22px;
+    --text: rgba(255, 255, 255, 0.95);
+    --text-dim: rgba(255, 255, 255, 0.62);
+    --hover: rgba(255, 255, 255, 0.10);
+    --active: rgba(255, 255, 255, 0.16);
+    --accent: #60cdff;
+    --icon: 40px;
+    --tile: 92px;
+    --pad: 26px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 13px;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: default;
+}
+
+/* macOS mode: the host shows the window over a capture of the screen behind it and the glass blurs it,
+   so rounded corners stay smooth and nothing turns into a grey rectangle when the window loses focus. */
+body.behind { background: var(--behind) 0 0 / var(--bw) var(--bh) no-repeat; }
+body.behind .menu { -webkit-backdrop-filter: var(--lg, blur(30px)) saturate(1.6) brightness(1.1); backdrop-filter: var(--lg, blur(30px)) saturate(1.6) brightness(1.1); }
+body.behind.theme-launchpad .search { -webkit-backdrop-filter: var(--lg, blur(8px)) saturate(1.6) brightness(1.1); backdrop-filter: var(--lg, blur(8px)) saturate(1.6) brightness(1.1); }
+/* Launchpad: a blurred, slightly dimmed copy of the whole screen behind the grid. Oversized so the blur
+   does not darken toward the screen edges. */
+body.behind.theme-launchpad .menu { -webkit-backdrop-filter: none; backdrop-filter: none; isolation: isolate; }
+body.behind.theme-launchpad .menu::before {
+    content: "";
+    position: fixed;
+    inset: -60px;
+    z-index: -1;
+    background: var(--behind) 60px 60px / var(--bw) var(--bh) no-repeat;
+    filter: blur(44px) saturate(160%) brightness(0.82);
+    pointer-events: none;
+    animation: lp-blur-in 240ms ease-out;
+}
+@keyframes lp-blur-in { from { filter: blur(0) saturate(100%) brightness(1); } }
+
+.hidden { display: none !important; }
+
+/* ---------- Shell ---------- */
+.menu {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+}
+
+.menu.open {
+    opacity: 1;
+    transform: none;
+    transition: opacity 160ms ease-out, transform 220ms cubic-bezier(0.2, 0.9, 0.25, 1.05);
+}
+
+.glass-sheen { display: none; }
+
+/* ---------- Search ---------- */
+.search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: var(--pad) var(--pad) 18px;
+    padding: 0 16px;
+    height: 40px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-bottom-color: var(--accent);
+}
+
+.search svg { width: 16px; height: 16px; fill: var(--text-dim); flex: none; }
+
+.search input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.search input::placeholder { color: var(--text-dim); }
+
+/* ---------- Body / panes ---------- */
+.body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 0 calc(var(--pad) - 8px);
+}
+
+.pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0 8px 12px;
+}
+
+.pane::-webkit-scrollbar { width: 6px; }
+.pane::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 3px; }
+
+#all, #results { display: none; }
+body.view-all #home { display: none; }
+body.view-all #all { display: flex; }
+body.searching #home, body.searching #all { display: none !important; }
+body.searching #results { display: flex; }
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 8px 10px;
+    min-height: 26px;
+}
+
+h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.chip {
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    font-size: 12px;
+}
+
+.chip:hover { background: var(--hover); }
+
+section + section { margin-top: 14px; }
+
+/* ---------- Pinned grid ---------- */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+    gap: 2px;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 12px 4px 10px;
+    border-radius: 8px;
+    min-width: 0;
+}
+
+.tile:hover, .row:hover, .rec:hover { background: var(--hover); }
+.tile:active, .row:active, .rec:active { background: var(--active); }
+
+.tile span {
+    max-width: 100%;
+    font-size: 12px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ico {
+    width: var(--icon);
+    height: var(--icon);
+    flex: none;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.ico.letter {
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(96, 205, 255, 0.55), rgba(140, 110, 255, 0.55));
+    font-weight: 700;
+    font-size: calc(var(--icon) * 0.45);
+}
+
+/* ---------- Recommended ---------- */
+.reclist {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+}
+
+.rec {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    min-width: 0;
+    text-align: left;
+}
+
+.rec .ico { --icon: 32px; }
+.rec .meta { min-width: 0; display: flex; flex-direction: column; }
+.rec .name, .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec .when { font-size: 11px; color: var(--text-dim); }
+.empty { padding: 10px; color: var(--text-dim); }
+
+/* ---------- App lists ---------- */
+.applist { display: flex; flex-direction: column; gap: 1px; }
+
+.letter-head {
+    margin: 10px 10px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    text-align: left;
+    min-width: 0;
+}
+
+.row .ico { --icon: 28px; }
+.row.selected { background: var(--active); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ---------- Footer ---------- */
+footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px calc(var(--pad) + 4px);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+}
+
+.user:hover, .icon-btn:hover { background: var(--hover); }
+
+.avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    background: linear-gradient(135deg, #60cdff, #8c6eff);
+}
+
+.actions { position: relative; display: flex; gap: 4px; }
+
+.icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+}
+
+.icon-btn svg { width: 17px; height: 17px; fill: var(--text); }
+
+.popup {
+    position: fixed;
+    z-index: 20;
+    min-width: 180px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 10px;
+    background: rgba(40, 40, 46, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.popup button { padding: 8px 12px; border-radius: 6px; text-align: left; }
+.popup button:hover { background: var(--hover); }
+
+#powerMenu { position: absolute; right: 0; bottom: 46px; }
+
+/* =========================================================
+   Shared look of the Windows-style templates (not Launchpad / Spotlight):
+   Windows 11 proportions — 6-column pinned grid, pill search, quiet section headers,
+   the account picture in the footer.
+   ========================================================= */
+body:not(.theme-launchpad):not(.theme-spotlight) {
+    --hover: rgba(255, 255, 255, 0.07);
+    --active: rgba(255, 255, 255, 0.04);
+    --icon: 32px;
+    --pad: 28px;
+}
+body:not(.theme-launchpad):not(.theme-spotlight) .search {
+    height: 38px;
+    margin: var(--pad) var(--pad) 22px;
+    border-radius: 19px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 120ms, box-shadow 120ms;
+}
+body:not(.theme-launchpad):not(.theme-spotlight) .search:focus-within {
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 -2px 0 var(--accent);
+}
+body:not(.theme-launchpad):not(.theme-spotlight) header { margin: 0 10px 8px 12px; }
+body:not(.theme-launchpad):not(.theme-spotlight) h2 { font-size: 14px; font-weight: 600; letter-spacing: 0.1px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+body:not(.theme-launchpad):not(.theme-spotlight) section + section { margin-top: 18px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+body:not(.theme-launchpad):not(.theme-spotlight) .tile { height: 84px; justify-content: center; gap: 8px; padding: 8px 4px; border-radius: 6px; transition: background 100ms; }
+body:not(.theme-launchpad):not(.theme-spotlight) .tile span { font-size: 12px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .tile:active .ico { transform: scale(0.92); }
+body:not(.theme-launchpad):not(.theme-spotlight) .ico { transition: transform 100ms; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); }
+body:not(.theme-launchpad):not(.theme-spotlight) .ico.letter {
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow: none;
+    font-weight: 600;
+}
+body:not(.theme-launchpad):not(.theme-spotlight) .rec { padding: 8px 12px; border-radius: 6px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .rec .when { margin-top: 1px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .letter-head { color: var(--text); opacity: 0.9; margin: 14px 12px 4px; }
+
+/* Footer: account picture and name on the left, settings and power on the right. */
+body:not(.theme-launchpad):not(.theme-spotlight) footer {
+    min-height: 64px;
+    padding: 0 calc(var(--pad) + 4px) 0 calc(var(--pad) - 4px);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.14);
+}
+.avatar { overflow: hidden; }
+.avatar.photo { background: center / cover no-repeat; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); color: transparent; }
+body:not(.theme-launchpad):not(.theme-spotlight) .avatar:not(.photo) {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+    font-weight: 600;
+    font-size: 14px;
+}
+body:not(.theme-launchpad):not(.theme-spotlight) .user { gap: 12px; padding: 6px 12px 6px 8px; border-radius: 6px; font-size: 13px; }
+body:not(.theme-launchpad):not(.theme-spotlight) .icon-btn { width: 40px; height: 40px; border-radius: 6px; }
+
+/* =========================================================
+   Template 1: LiquidGlass2 — clear Liquid Glass sheet (the lens comes from liquidglass.js)
+   ========================================================= */
+body.theme-liquidglass2.theme-liquidglass2 { --radius: 26px; --hover: rgba(255, 255, 255, 0.14); --active: rgba(255, 255, 255, 0.08); }
+body.theme-liquidglass2.theme-liquidglass2 .menu {
+    background: rgba(255, 255, 255, 0.04);
+    border: 0;
+    box-shadow:
+        inset 0 0 24px rgba(255, 255, 255, 0.08);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+/* Outside the glass windows (no capture behind it) a frosted fallback keeps it readable. */
+body.theme-liquidglass2.theme-liquidglass2:not(.behind) .menu {
+    background: rgba(30, 30, 36, 0.42);
+    -webkit-backdrop-filter: blur(40px) saturate(1.6);
+    backdrop-filter: blur(40px) saturate(1.6);
+}
+body.theme-liquidglass2.theme-liquidglass2 .glass-sheen {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(90% 50% at 20% 0%, rgba(255, 255, 255, 0.14), transparent 60%);
+}
+body.theme-liquidglass2.theme-liquidglass2 .search {
+    background: rgba(255, 255, 255, 0.14);
+    border: 0;
+    box-shadow: none;
+}
+body.theme-liquidglass2.theme-liquidglass2 .chip { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.18); }
+body.theme-liquidglass2.theme-liquidglass2 .tile:hover, body.theme-liquidglass2.theme-liquidglass2 .row:hover, body.theme-liquidglass2.theme-liquidglass2 .rec:hover {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+}
+body.theme-liquidglass2.theme-liquidglass2 footer { background: rgba(255, 255, 255, 0.05); border-top-color: rgba(255, 255, 255, 0.14); }
+
+/* =========================================================
+   Template 2: TranslucentStartMenu — Windows 11 acrylic
+   ========================================================= */
+body.theme-translucent.theme-translucent { --radius: 8px; }
+body.theme-translucent.theme-translucent .menu {
+    background: rgba(36, 36, 38, 0.80);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(60px) saturate(1.25);
+    backdrop-filter: blur(60px) saturate(1.25);
+}
+body.theme-translucent.theme-translucent .search { border-radius: 19px; background: rgba(255, 255, 255, 0.05); }
+
+/* =========================================================
+   Template 3: SideBySide — pinned and recommended | every app, A to Z
+   ========================================================= */
+body.theme-sidebyside.theme-sidebyside { --radius: 8px; }
+body.theme-sidebyside.theme-sidebyside .menu {
+    background: rgba(32, 32, 34, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(60px) saturate(1.25);
+    backdrop-filter: blur(60px) saturate(1.25);
+}
+body.theme-sidebyside.theme-sidebyside .body { gap: 0; padding: 0 12px; }
+body.theme-sidebyside.theme-sidebyside #home { flex: 1.5; padding-right: 16px; }
+body.theme-sidebyside.theme-sidebyside .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.theme-sidebyside.theme-sidebyside #all {
+    display: flex;
+    flex: 1;
+    margin-bottom: 12px;
+    padding: 4px 6px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+body.theme-sidebyside.theme-sidebyside #all header { margin-top: 8px; }
+body.theme-sidebyside.theme-sidebyside #allBtn, body.theme-sidebyside.theme-sidebyside #backBtn { display: none; }
+body.theme-sidebyside.theme-sidebyside.view-all #home { display: flex; }
+body.theme-sidebyside.theme-sidebyside .reclist { grid-template-columns: 1fr 1fr; }
+body.theme-sidebyside.theme-sidebyside .letter-head { color: var(--accent); opacity: 1; }
+
+/* =========================================================
+   Template 4: OnlySearch — a floating search bar with your top apps
+   ========================================================= */
+body.theme-onlysearch.theme-onlysearch { --radius: 28px; --pad: 20px; }
+body.theme-onlysearch.theme-onlysearch .menu {
+    background: rgba(28, 28, 34, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(50px) saturate(1.5);
+    backdrop-filter: blur(50px) saturate(1.5);
+}
+body.theme-onlysearch.theme-onlysearch .search {
+    height: 54px;
+    margin-bottom: 14px;
+    border-radius: 27px;
+    padding: 0 22px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+body.theme-onlysearch.theme-onlysearch .search svg { width: 19px; height: 19px; }
+body.theme-onlysearch.theme-onlysearch .search input { font-size: 17px; }
+body.theme-onlysearch.theme-onlysearch #recSec, body.theme-onlysearch.theme-onlysearch #allBtn, body.theme-onlysearch.theme-onlysearch footer { display: none; }
+body.theme-onlysearch.theme-onlysearch #pinnedSec header h2 { font-size: 12px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+
+#launchpad { display: none; }
+
+/* =========================================================
+   macOS Tahoe: shared tiles and light/dark text
+   ========================================================= */
+/* Windows icons without MacTahoe artwork: a Liquid Glass squircle (light rim, inner glow). */
+.mac-tile {
+    display: grid;
+    place-items: center;
+    border-radius: 23%;
+    background:
+        radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55) 60%),
+        rgba(255, 255, 255, 0.5);
+    box-shadow:
+        inset 0 -2px 6px rgba(0, 0, 0, 0.06),
+        0 3px 10px rgba(0, 0, 0, 0.18);
+    filter: none;
+}
+.mac-tile > .ico { width: 62% !important; height: 62% !important; filter: none; }
+body.dark .mac-tile {
+    background: radial-gradient(120% 90% at 30% 0%, rgba(90, 90, 98, 0.85), rgba(40, 40, 46, 0.7) 60%), rgba(40, 40, 46, 0.6);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   Template: Launchpad — full-screen app grid
+   ========================================================= */
+body.theme-launchpad { --radius: 0px; }
+/* Liquid Glass over the desktop: the native acrylic blurs the wallpaper, this adds light and depth. */
+body.theme-launchpad .menu {
+    border-radius: 0;
+    background:
+        radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, 0.22), transparent 60%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+}
+body.theme-launchpad.dark .menu {
+    background:
+        radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, 0.10), transparent 60%),
+        linear-gradient(180deg, rgba(10, 10, 14, 0.30), rgba(10, 10, 14, 0.40));
+}
+body.theme-launchpad .glass-sheen {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.07) 45%, transparent 55%);
+}
+body.theme-launchpad #home, body.theme-launchpad #all, body.theme-launchpad #results, body.theme-launchpad footer { display: none !important; }
+body.theme-launchpad #launchpad { display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+body.theme-launchpad .search {
+    align-self: center;
+    width: 280px;
+    height: 36px;
+    margin: 42px auto 10px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.14));
+    border: 0;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+body.theme-launchpad .search svg { fill: rgba(255, 255, 255, 0.85); }
+body.theme-launchpad .search input { color: #fff; }
+body.theme-launchpad .search input::placeholder { color: rgba(255, 255, 255, 0.75); }
+body.theme-launchpad .search input { font-size: 13px; text-align: center; }
+.lp-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 7), 132px);
+    grid-auto-rows: 132px;
+    gap: 18px 18px;
+    justify-content: center;
+    animation: lp-in 220ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes lp-in { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+.lp-app { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding-top: 6px; border-radius: 16px; }
+.lp-app .ico { width: 84px; height: 84px; --icon: 84px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3)); }
+.lp-app span {
+    max-width: 128px;
+    font-size: 12.5px;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.lp-app:active .ico { filter: brightness(0.7); }
+.lp-dots { display: flex; gap: 9px; margin-top: 26px; }
+.lp-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+.lp-dot.on { background: rgba(255, 255, 255, 0.95); }
+
+/* =========================================================
+   Template: Spotlight — floating search with results
+   ========================================================= */
+body.theme-spotlight { --radius: 24px; --pad: 0px; }
+body.theme-spotlight .menu {
+    background:
+        radial-gradient(140% 120% at 15% -30%, rgba(255, 255, 255, 0.55), transparent 55%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.50));
+    color: #1d1d1f;
+    border: 0;
+    box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.18);
+    --text: #1d1d1f;
+    --text-dim: rgba(29, 29, 31, 0.6);
+    --hover: rgba(0, 0, 0, 0.06);
+    --active: rgba(10, 124, 255, 0.9);
+}
+body.theme-spotlight.dark .menu {
+    background:
+        radial-gradient(140% 120% at 15% -30%, rgba(255, 255, 255, 0.14), transparent 55%),
+        linear-gradient(180deg, rgba(56, 56, 62, 0.62), rgba(28, 28, 32, 0.55));
+    color: #f5f5f7;
+    box-shadow: none;
+    --text: #f5f5f7;
+    --text-dim: rgba(245, 245, 247, 0.6);
+    --hover: rgba(255, 255, 255, 0.08);
+}
+body.theme-spotlight .search {
+    height: 62px;
+    margin: 0;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+body.theme-spotlight .search svg { width: 22px; height: 22px; fill: var(--text-dim); }
+body.theme-spotlight .search input { font-size: 22px; font-weight: 300; color: var(--text); }
+body.theme-spotlight #home, body.theme-spotlight #all, body.theme-spotlight footer, body.theme-spotlight .glass-sheen { display: none !important; }
+body.theme-spotlight .body { padding: 0 10px 10px; border-top: 1px solid rgba(128, 128, 128, 0.22); }
+body.theme-spotlight:not(.searching) .body { display: none; }
+body.theme-spotlight .row { padding: 7px 12px; border-radius: 8px; }
+body.theme-spotlight .row .ico { --icon: 32px; }
+body.theme-spotlight .row.selected { background: var(--active); color: #fff; box-shadow: none; }
+body.theme-spotlight header { margin: 10px 12px 6px; }
+body.theme-spotlight h2 { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+
+/* Tahoe light/dark for the regular templates (Launchpad text stays white on the blurred desktop). */
+body.tahoe:not(.dark):not(.theme-launchpad):not(.theme-spotlight) .menu { --text: #1d1d1f; --text-dim: rgba(29, 29, 31, 0.6); color: #1d1d1f; background: rgba(246, 246, 248, 0.6); }
+
+/* ---------- Compact option ---------- */
+body.compact { --icon: 30px; --tile: 74px; --pad: 18px; font-size: 12px; }
+body.compact .tile { padding: 8px 2px 6px; gap: 5px; }
+body.compact .search { height: 34px; margin-bottom: 12px; }
+body.compact footer { padding: 8px calc(var(--pad) + 4px); }
+body.compact .avatar { width: 26px; height: 26px; }
+body.compact .rec { padding: 5px 8px; }
+body.compact.theme-onlysearch .search { height: 44px; }
+
+/* =========================================================
+   Velvet Desktop launcher: one solid sheet in the palette colour (no glass, no outline), Segoe UI, the coral
+   accent on the search caret and the selection; opens with a short lift
+   ========================================================= */
+body.theme-desk { --accent: var(--acc); --radius: 18px; }
+body.theme-desk .menu {
+    color: var(--txt);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --text: var(--txt);
+    --text-dim: var(--sub);
+    --hover: rgba(255, 255, 255, 0.07);
+    --active: var(--acc);
+    background: var(--base) !important;
+    border: 0 !important;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.theme-desk.pal-blanco .menu { --hover: rgba(0, 0, 0, 0.05); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18) !important; }
+body.theme-desk .glass-sheen { display: none !important; }
+body.theme-desk .menu * { text-shadow: none !important; }
+body.theme-desk .menu::before, body.theme-desk .menu::after { display: none !important; }
+body.theme-desk .search { border-radius: 12px; background: var(--surface); border: 0; box-shadow: none; }
+body.theme-desk .search:focus-within { box-shadow: inset 0 0 0 1.5px var(--acc); }
+body.theme-desk .search input { font-family: inherit; color: var(--txt); caret-color: var(--acc); }
+body.theme-desk .search svg { fill: var(--sub); color: var(--sub); }
+body.theme-desk h2, body.theme-desk .section-title { color: var(--sub); font-weight: 600; letter-spacing: 0; }
+body.theme-desk .tile, body.theme-desk .row, body.theme-desk .rec { border-radius: 12px; transition: background-color 120ms ease; }
+body.theme-desk .tile:hover, body.theme-desk .row:hover, body.theme-desk .rec:hover { background: var(--hover); }
+body.theme-desk .row.selected { background: color-mix(in srgb, var(--acc) 20%, transparent); color: var(--txt); box-shadow: none; }
+body.theme-desk footer { background: var(--mantle); border-top: 0; }
+body.theme-desk .chip { background: var(--surface); border: 0; box-shadow: none; color: var(--txt); }
+body.theme-desk .chip:hover { background: var(--overlay); }
+body.theme-desk .menu.open { animation: desk-open 220ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+@keyframes desk-open {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+}

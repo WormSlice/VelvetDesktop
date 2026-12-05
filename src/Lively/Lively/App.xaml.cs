@@ -1,4 +1,4 @@
-﻿using CommandLine;
+using CommandLine;
 using GrpcDotNetNamedPipes;
 using Lively.Commandline;
 using Lively.Common;
@@ -41,7 +41,6 @@ namespace Lively
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
         private readonly NamedPipeServer grpcServer;
-        private int updateNotifyAmt = 1;
         private static Mutex mutex;
 
         private readonly IServiceProvider _serviceProvider;
@@ -70,10 +69,16 @@ namespace Lively
                     {
                         // If another instance is running, communicate with it and then exit.
                         var client = new CommandsService.CommandsServiceClient(new NamedPipeChannel(".", Constants.SingleInstance.GrpcPipeServerName));
-                        var request = new AutomationCommandRequest();
-                        // If no argument assume user opened via icon and show interface.
-                        request.Args.AddRange(commandArgs.Length != 0 ? commandArgs : ["--showApp", "true"]);
-                        _ = client.AutomationCommandAsync(request);
+                        if (commandArgs.Length == 0 || commandArgs.Any(a => a.Equals("--showApp", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            client.ShowUI(new Google.Protobuf.WellKnownTypes.Empty());
+                        }
+                        else
+                        {
+                            var request = new AutomationCommandRequest();
+                            request.Args.AddRange(commandArgs);
+                            client.AutomationCommand(request);
+                        }
                     }
                     catch (Exception e)
                     {
@@ -92,6 +97,7 @@ namespace Lively
             }
             // Call release on same thread.
             this.Exit += (_, _) => ReleaseMutex();
+            this.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             // Parse commands (if any) before configuring services
             if (commandArgs.Length != 0)
             {
@@ -122,6 +128,7 @@ namespace Lively
                 Services.GetRequiredService<RawInputMsgWindow>().Show();
                 Services.GetRequiredService<IPlayback>().Start();
                 Services.GetRequiredService<ISystray>();
+                Services.GetRequiredService<IDesktopWidgetsHostService>().Start();
             }
             catch (Exception ex)
             {
@@ -178,8 +185,8 @@ namespace Lively
                 Services.GetRequiredService<IDesktopCore>().RestoreWallpaper();
             }
 
-            // First run setup wizard show.
-            if (userSettings.Settings.IsFirstRun)
+            // First run setup wizard show, or showApp requested on startup.
+            if (userSettings.Settings.IsFirstRun || commandArgs.Any(a => a.Equals("--showApp", StringComparison.OrdinalIgnoreCase)))
                 Services.GetRequiredService<IRunnerService>().ShowUI();
 
             if (userSettings.Settings.SystemTaskbarTheme != TaskbarTheme.none)
@@ -211,10 +218,8 @@ namespace Lively
                 }
             };
 
-            var appUpdater = Services.GetRequiredService<IAppUpdaterService>();
-            appUpdater.UpdateChecked += AppUpdateChecked;
-            _ = appUpdater.CheckUpdate(30 * 1000);
-            appUpdater.Start();
+            // No update checks: the updater looks at Lively's GitHub releases, which are not Velvet Desktop's.
+            // Velvet Desktop is updated by installing its own setup.
         }
 
         private IServiceProvider ConfigureServices()
@@ -231,7 +236,7 @@ namespace Lively
                 .AddSingleton<IRunnerService, RunnerService>()
                 .AddSingleton<ISystray, Systray>()
                 .AddSingleton<IAppUpdaterService, GithubUpdaterService>()
-                .AddSingleton<ITransparentTbService, TranslucentTBService>()
+                .AddSingleton<ITransparentTbService, TaskbarThemeService>()
                 .AddSingleton<RawInputMsgWindow>()
                 .AddSingleton<WndProcMsgWindow>()
                 .AddSingleton<WinDesktopCoreServer>()
@@ -241,6 +246,7 @@ namespace Lively
                 .AddSingleton<AppUpdateServer>()
                 .AddSingleton<IResourceService, ResourceService>()
                 .AddSingleton<IWindowService, WindowService>()
+                .AddSingleton<IDesktopWidgetsHostService, DesktopWidgetsHostService>()
                 // Transient
                 .AddTransient<AppInitializer>()
                 .AddTransient<LibraryPreviewViewModel>()
@@ -315,25 +321,6 @@ namespace Lively
             }
             Logger.Info($"Theme changed: {theme}");
             currentTheme = theme;
-        }
-
-        private void AppUpdateChecked(object sender, AppUpdaterEventArgs e)
-        {
-            _ = Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Background, new ThreadStart(delegate
-            {
-                Logger.Info($"AppUpdate status: {e.UpdateStatus}");
-                if (e.UpdateStatus != AppUpdateStatus.available || updateNotifyAmt <= 0)
-                    return;
-
-                updateNotifyAmt--;
-                // If interface is visible then skip (shown in-app instead.)
-                if (!Services.GetRequiredService<IRunnerService>().IsVisibleUI)
-                {
-                    Services.GetRequiredService<ISystray>().ShowBalloonNotification(4000,
-                        "Lively Wallpaper",
-                        Lively.Properties.Resources.TextUpdateAvailable);
-                }
-            }));
         }
 
         private void SetupUnhandledExceptionLogging()

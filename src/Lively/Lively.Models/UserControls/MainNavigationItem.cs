@@ -11,6 +11,10 @@ namespace Lively.Models.UserControls
         [ObservableProperty]
         private string glyph;
 
+        /// <summary>One line under the page title (settings pages).</summary>
+        [ObservableProperty]
+        private string description;
+
         [ObservableProperty]
         private bool isAlert;
 

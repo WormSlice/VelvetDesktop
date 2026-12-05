@@ -215,13 +215,13 @@
 Ажурирања ће бити честа и могу садржати грешке!</value>
   </data>
   <data name="HideSysTray.Description" xml:space="preserve">
-    <value>Видљивост иконица системске траке. Lively ће наставити да ради са скривеном иконицом</value>
+    <value>Видљивост иконица системске траке. Velvet Desktop ће наставити да ради са скривеном иконицом</value>
   </data>
   <data name="HideSysTray.Header" xml:space="preserve">
     <value>Икона у позадини система</value>
   </data>
   <data name="Language.Description" xml:space="preserve">
-    <value>Lively ће се рестартовати како би промене језика добила ефекат</value>
+    <value>Velvet Desktop ће се рестартовати како би промене језика добила ефекат</value>
   </data>
   <data name="Language.Header" xml:space="preserve">
     <value>Језик</value>
@@ -344,7 +344,7 @@ https://github.com/rocksdanister/lively/releases</value>
     <value>Сачувај у датотеци</value>
   </data>
   <data name="TextFeatureMissing" xml:space="preserve">
-    <value>Неке функције нису доступне у овој верзији Lively програма</value>
+    <value>Неке функције нису доступне у овој верзији Velvet Desktop програма</value>
   </data>
   <data name="TextFileNotFound" xml:space="preserve">
     <value>Фајл није пронађен</value>
@@ -698,7 +698,7 @@ https://github.com/rocksdanister/lively/releases</value>
     <value>Апликација је у Фуллсцреену</value>
   </data>
   <data name="TitleAppName" xml:space="preserve">
-    <value>Ливелy позадина</value>
+    <value>Velvet Desktop</value>
   </data>
   <data name="AppRules.Header" xml:space="preserve">
     <value>Правила апликације</value>

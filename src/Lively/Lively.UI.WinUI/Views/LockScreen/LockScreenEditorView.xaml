@@ -27,17 +27,26 @@
             <Grid Grid.Row="0" Margin="0,0,0,14">
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <FontIcon Glyph="&#xE7B7;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                    <TextBlock Text="VISTA PREVIA EN VIVO DE BLOQUEO" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+                    <TextBlock Text="VISTA PREVIA — SALVAPANTALLAS &amp; WIDGETS" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
                     <Border Background="#2010B981" BorderBrush="#4010B981" BorderThickness="1" CornerRadius="4" Padding="6,2">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <Ellipse Width="6" Height="6" Fill="#10B981" VerticalAlignment="Center" />
                             <TextBlock Text="EN VIVO" FontSize="11" FontWeight="SemiBold" Foreground="#10B981" />
                         </StackPanel>
                     </Border>
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,2">
+                        <TextBlock x:Name="WallpaperTitleText" Text="Cargando fondo activo..." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Border>
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                     <TextBlock x:Name="CanvasResolutionText" Text="1920 × 1080 (16:9)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource AccentButtonStyle}" Click="TestScreensaver_Click" ToolTipService.ToolTip="Iniciar el salvapantallas a pantalla completa inmediatamente">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE768;" FontSize="13" />
+                            <TextBlock Text="Probar Salvapantallas" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -50,8 +59,15 @@
                 <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <!-- Virtual 1920x1080 Canvas matching exact target lock screen resolution -->
                     <Grid Width="1920" Height="1080" Background="#0F172A">
-                        <!-- Wallpaper Background -->
-                        <Image x:Name="WallpaperImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <!-- Wallpaper Background Host (Video + Snapshot Image) -->
+                        <Grid x:Name="WallpaperHost" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <MediaPlayerElement x:Name="WallpaperMediaPlayer"
+                                                Stretch="UniformToFill"
+                                                AutoPlay="True"
+                                                AreTransportControlsEnabled="False"
+                                                Visibility="Collapsed" />
+                            <Image x:Name="WallpaperImage" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
 
                         <!-- Blend Filter Layers -->
                         <!-- 1. Acrylic Blur Scrim -->
@@ -63,11 +79,11 @@
                             <Border BorderBrush="#AA000000" BorderThickness="140" CornerRadius="20" />
                         </Grid>
 
-                        <!-- Simulated Windows Lock Screen Status Header -->
+                        <!-- Simulated Status Header -->
                         <Grid Margin="50,40,50,0" VerticalAlignment="Top" Height="40">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xE72E;" FontSize="18" Foreground="#80FFFFFF" />
-                                <TextBlock Text="Windows Bloqueado" FontSize="14" Foreground="#80FFFFFF" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <FontIcon Glyph="&#xE7F4;" FontSize="18" Foreground="#A0FFFFFF" />
+                                <TextBlock Text="Salvapantallas de Lively Activo • Reproducción de Fondo" FontSize="14" Foreground="#A0FFFFFF" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE701;" FontSize="16" Foreground="#80FFFFFF" /> <!-- Wifi -->
@@ -270,8 +286,8 @@
                 <!-- Inspector Header -->
                 <Grid Grid.Row="0" Padding="20,18" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                     <StackPanel Spacing="4">
-                        <TextBlock Text="PERSONALIZACIÓN &amp; WIDGETS" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" CharacterSpacing="50" />
-                        <TextBlock Text="Widgets Rainmeter" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="CONFIGURACIÓN &amp; WIDGETS" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" CharacterSpacing="50" />
+                        <TextBlock Text="Salvapantallas &amp; Rainmeter" FontSize="18" FontWeight="SemiBold" />
                     </StackPanel>
                 </Grid>
 
@@ -279,9 +295,39 @@
                 <ScrollViewer Grid.Row="1" Padding="20,16">
                     <StackPanel Spacing="20">
 
+                        <!-- RAINMETER COMPATIBILITY EXPANDER -->
+                        <controls:SettingsExpander Header="Compatibilidad Rainmeter"
+                                                  Description="Mostrar widgets sobre el salvapantallas"
+                                                  IsExpanded="True">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE74C;" />
+                            </controls:SettingsExpander.HeaderIcon>
+                            <ToggleSwitch x:Name="RainmeterScreensaverToggle"
+                                          Toggled="RainmeterScreensaverToggle_Toggled"
+                                          IsOn="True" />
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard Header="Estado del Sistema">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Ellipse x:Name="RainmeterStatusDot" Width="8" Height="8" Fill="#10B981" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="RainmeterStatusText" Text="Detectado &amp; En Ejecución" FontSize="12" FontWeight="SemiBold" Foreground="#10B981" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                                <controls:SettingsCard Header="Skins Activos Detectados"
+                                                       Description="Skins que se mantendrán sobre el salvapantallas">
+                                    <TextBlock x:Name="ActiveSkinsListText" Text="Canopy\Clock, Canopy\Dock, Canopy\Visualizer" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" MaxWidth="180" HorizontalAlignment="Right" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard Header="Acciones Rápidas">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Content="Abrir Rainmeter" Click="OpenRainmeter_Click" />
+                                        <Button Content="Recargar" Click="ReloadRainmeter_Click" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
+
                         <!-- PRESETS QUICK SELECTOR -->
                         <StackPanel Spacing="8">
-                            <TextBlock Text="PRESETS DE ESTILO" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" CharacterSpacing="50" />
+                            <TextBlock Text="PRESETS DE ESTILO INTEGRADOS" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" CharacterSpacing="50" />
                             <ComboBox x:Name="PresetCombo" HorizontalAlignment="Stretch" SelectionChanged="Preset_SelectionChanged">
                                 <ComboBoxItem Content="Mond (Minimalista &amp; Elegante)" />
                                 <ComboBoxItem Content="Illustro (Hardware &amp; HUD)" />

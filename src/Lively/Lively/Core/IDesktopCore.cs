@@ -10,6 +10,7 @@ namespace Lively.Core
     public interface IDesktopCore : IDisposable
     {
         IntPtr DesktopWorkerW { get; }
+        IntPtr Progman { get; }
         /// <summary>
         /// Running wallpapers.
         /// </summary>

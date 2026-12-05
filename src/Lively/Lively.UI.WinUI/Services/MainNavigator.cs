@@ -1,4 +1,4 @@
-﻿using Lively.Common.Services;
+using Lively.Common.Services;
 using Lively.Models.Enums;
 using Lively.UI.WinUI.Views.Pages;
 using Lively.UI.WinUI.Views.Pages.Gallery;
@@ -37,11 +37,17 @@ namespace Lively.UI.WinUI.Services
             InternalNavigateTo(CurrentPage.Value, new EntranceNavigationTransitionInfo());
         }
 
+        private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
         private void InternalNavigateTo(ContentPageType contentPage, NavigationTransitionInfo transition, object navArgs = null)
         {
             Type pageType = contentPage switch
             {
                 ContentPageType.library => typeof(LibraryView),
+                ContentPageType.widgets => typeof(WidgetsView),
+                ContentPageType.mods => typeof(ModsView),
+                ContentPageType.layers => typeof(ModsView),
+                ContentPageType.island => typeof(IslandView),
                 ContentPageType.gallery => typeof(GalleryView),
                 ContentPageType.appupdate => typeof(AppUpdateView),
                 ContentPageType.settingsGeneral => typeof(SettingsGeneralView),
@@ -54,10 +60,22 @@ namespace Lively.UI.WinUI.Services
 
             if (Frame is Frame f)
             {
-                f.Navigate(pageType, navArgs, transition);
-
-                CurrentPage = contentPage;
-                ContentPageChanged?.Invoke(this, contentPage);
+                try
+                {
+                    // ModsView shows either the mods or the customization layers: it tells them apart by the page type.
+                    bool navigated = f.Navigate(pageType, navArgs ?? contentPage, transition);
+                    Logger.Info($"Navigated to {contentPage} ({pageType.Name}): {navigated}");
+                    CurrentPage = contentPage;
+                    ContentPageChanged?.Invoke(this, contentPage);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex, $"Failed to navigate to {contentPage} ({pageType.Name})");
+                }
+            }
+            else
+            {
+                Logger.Warn($"Frame is null or not a Frame: {Frame?.GetType().Name ?? "null"}");
             }
         }
     }
