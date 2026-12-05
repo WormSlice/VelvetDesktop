@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Velvet Desktop island (promo)</title>
+    <link rel="stylesheet" href="../../../website/public/island-demo/island.css">
+</head>
+<body>
+    <!-- Pods beside the island (app drawers, song lists, photos); under it, so new ones slide out from it. -->
+    <div id="pods"></div>
+    <div id="frame">
+    <i class="shoulder l"></i><i class="shoulder r"></i><i class="fillet l"></i><i class="fillet r"></i>
+    <div id="island" class="st-idle">
+        <!-- Resting: the time, and a dot when something is playing. -->
+        <div class="view v-idle"><span class="clock" id="tIdle"></span></div>
+
+        <!-- Something is playing: the cover on the left, the beat on the right. -->
+        <div class="view v-mini">
+            <div class="art" id="artMini"></div>
+            <div class="eq" id="eqMini"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <!-- Player (hover while music plays). -->
+        <div class="view v-player">
+            <div class="pl-top">
+                <div class="art big" id="artBig"></div>
+                <div class="pl-meta"><b id="plTitle"></b><span id="plArtist"></span></div>
+                <div class="eq big" id="eqBig"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="pl-bar"><span id="plPos">0:00</span><div class="track"><i id="plFill"></i></div><span id="plDur">0:00</span></div>
+            <div class="pl-ctl">
+                <button data-op="prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zm3.5 7L19 5v14z"/></svg></button>
+                <button data-op="playpause" class="play" title="Reproducir / pausa"><svg id="plPlayIco" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+                <button data-op="next" title="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+                <button data-op="stop" title="Detener"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></button>
+            </div>
+        </div>
+
+        <!-- Home (hover with nothing playing): time, date and quick actions. -->
+        <div class="view v-home">
+            <div class="hm-left"><div class="hm-time" id="tHome"></div><div class="hm-date" id="dHome"></div></div>
+            <div class="hm-actions">
+                <button data-quick="screenshot" title="Recortar pantalla"><svg viewBox="0 0 24 24"><path d="M4 4h5v2H6v3H4zm11 0h5v5h-2V6h-3zM4 15h2v3h3v2H4zm14 0h2v5h-5v-2h3zM9 9h6v6H9z"/></svg></button>
+                <button data-quick="assistant" title="Asistente IA"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg></button>
+                <button data-quick="calc" title="Calculadora"><svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 3v4h10V5zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm-8 4v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2z"/></svg></button>
+                <button data-quick="settings" title="Configuración"><svg viewBox="0 0 24 24"><path d="M10.5 2h3l.5 2.6 1.5.7 2.2-1.5 2.1 2.1-1.5 2.2.7 1.5 2.6.5v3l-2.6.5-.7 1.5 1.5 2.2-2.1 2.1-2.2-1.5-1.5.7-.5 2.6h-3l-.5-2.6-1.5-.7-2.2 1.5-2.1-2.1 1.5-2.2-.7-1.5L2 13.5v-3l2.6-.5.7-1.5-1.5-2.2 2.1-2.1 2.2 1.5 1.5-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></button>
+                <button data-quick="lock" title="Bloquear"><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3z"/></svg></button>
+            </div>
+        </div>
+
+        <!-- A notification. -->
+        <div class="view v-notify">
+            <div class="nt-icon" id="ntIcon"></div>
+            <div class="nt-text"><div class="nt-app" id="ntApp"></div><b id="ntTitle"></b><span id="ntBody"></span></div>
+        </div>
+
+        <!-- Volume / charging. -->
+        <div class="view v-osd">
+            <div class="osd-ico" id="osdIco"></div>
+            <div class="osd-label" id="osdLabel"></div>
+            <div class="osd-track"><i id="osdFill"></i></div>
+        </div>
+    </div>
+    </div>
+    <script src="../../../website/public/island-demo/island.js"></script>
+<script>
+// The app's island fed with sample data for the promo images. Hash: #art=<cover url>&photo=<url>&state=player|mini|home|notify
+(() => {
+  const o = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  const songs = ['Mañana tranquila', 'Paseo de otoño', 'Lago en calma', 'Café de las siete'].map(name => ({ name, url: '' }));
+  const pods = o.pods === '0' ? [] : [
+    { id: 'music', side: 'left', type: 'music', title: 'Mi música', songs },
+    { id: 'photo', side: 'right', type: 'photo', title: 'Viaje', photo: o.photo || o.art }
+  ];
+  onHostMessage({ data: { action: 'pods', state: { joined: o.joined === '1', theme: o.theme || 'negro', color: o.color || '#e0673f', pods } } });
+  onHostMessage({ data: { action: 'media', state: { Title: 'Mañana tranquila', Artist: 'Estudio en casa', Playing: true, Position: 82, Duration: 214, Art: o.art || '' } } });
+  if (o.state === 'player') { hover = true; render(); }
+  // Late, so it is still on screen when the headless render takes its picture.
+  if (o.state === 'notify') setTimeout(() => onHostMessage({ data: { action: 'notify', state: { app: 'Velvet Desktop', title: 'Fondo aplicado', body: 'Duna 45 ya está en tu escritorio.', icon: '../../VelvetDesktop.png' } } }), 4500);
+  if (o.open) setTimeout(() => { const p = pods.length && Function('return pods')().find(q => q.id === o.open); if (p) setOpen(p, true); }, 300);
+})();
+</script>
+</body>
+</html>
