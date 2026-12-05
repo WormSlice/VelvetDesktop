@@ -42,6 +42,7 @@ $matter = Lib "wallpaperly-photo-matterhorn" "thumbnail.jpg"
 $player = "state=player&art=" + [uri]::EscapeDataString($dune) + "&photo=" + [uri]::EscapeDataString($maligne)
 $mini = "state=mini&art=" + [uri]::EscapeDataString($dune) + "&photo=" + [uri]::EscapeDataString($matter)
 $notify = "state=notify&art=" + [uri]::EscapeDataString($dune)
+$white = "state=mini&theme=blanco&art=" + [uri]::EscapeDataString((Lib "wallpaperly-photo-sakura-rails" "thumbnail.jpg")) + "&photo=" + [uri]::EscapeDataString((Lib "wallpaperly-line-art"))
 
 # name, size, wallpaper, widgets [key, x, y, scale, {props}], island, credit
 $scenes = @(
@@ -61,7 +62,14 @@ $scenes = @(
     @{ n = "ad-island"; w = 1080; h = 1080; wall = Lib "wallpaperly-photo-dune45"; island = $player; credit = "Foto: Giles Laurent, CC BY-SA 4.0"
        widgets = '[["magazine",70,330,1]]' },
     @{ n = "story"; w = 1080; h = 1920; wall = Lib "wallpaperly-photo-matterhorn"; island = $player; credit = "Foto: Roy Egloff, CC BY-SA 4.0"
-       widgets = '[["hyprlock",120,200,1.3],["vinyl",120,560,1],["papercard",120,780,1],["calmweather",350,780,1,{"CityName":"Zermatt"}]]' }
+       widgets = '[["hyprlock",120,200,1.3],["vinyl",120,560,1],["papercard",120,780,1],["calmweather",350,780,1,{"CityName":"Zermatt"}]]' },
+    # Ink style: the app's "Tinta" widget theme and a white island over the light «Línea» wallpaper (original art).
+    @{ n = "tinta"; w = 1920; h = 1080; wall = Lib "wallpaperly-line-art"; island = $white; credit = ""
+       widgets = '[["spacedday",640,150,1,{"VisualTheme":"Tinta"}],["tategaki",1640,40,1,{"VisualTheme":"Tinta"}],["quote",40,800,1,{"VisualTheme":"Tinta"}]]' },
+    @{ n = "ad-tinta"; w = 1080; h = 1080; wall = Lib "wallpaperly-line-art"; island = $white; credit = ""; extra = "&pos=78%25"
+       widgets = '[["spacedday",60,170,0.85,{"VisualTheme":"Tinta"}],["tategaki",800,40,0.95,{"VisualTheme":"Tinta"}],["quote",50,560,0.9,{"VisualTheme":"Tinta"}]]' },
+    @{ n = "story-tinta"; w = 1080; h = 1920; wall = Lib "wallpaperly-line-art"; island = $white; credit = ""; extra = "&pos=68%25"
+       widgets = '[["spacedday",110,250,1,{"VisualTheme":"Tinta"}],["tategaki",790,60,1,{"VisualTheme":"Tinta"}],["quote",70,740,1,{"VisualTheme":"Tinta"}]]' }
 )
 
 # The koi pond is an animated web wallpaper of the app: take one frame of it.
@@ -71,7 +79,7 @@ foreach ($s in $scenes) {
     if ($Only -and $s.n -notlike $Only) { continue }
     Write-Host ">> $($s.n)"
     $img = Scene $s.n $s.w $s.h $s.wall $s.widgets $s.island ($s.extra + "")
-    if ($s.n -like "ad-*" -or $s.n -eq "story") {
+    if ($s.n -like "ad-*" -or $s.n -like "story*") {
         $hash = "img=" + [uri]::EscapeDataString((Url $img)) + "&credit=" + [uri]::EscapeDataString($s.credit) + "&kind=" + $s.n
         Shot ((Url "$src\ad.html") + "#" + $hash) "$root\resources\promo\$($s.n).png" $s.w $s.h
     } else {

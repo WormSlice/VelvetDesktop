@@ -46,6 +46,10 @@ Más de 50 diseños que se colocan directamente sobre tu fondo: hora en palabras
 
 <img alt="Widgets de Velvet Desktop sobre el lago Maligne: hora en palabras, vinilo, relojes del mundo, frase del día, previsión del tiempo y fecha" src="resources/readme/widgets.jpg" width="100%">
 
+Con el tema «Tinta», los widgets se vuelven de tinta negra para fondos claros, como el fondo «Línea» que se incluye con la app:
+
+<img alt="Estilo tinta: fecha espaciada, fecha vertical en japonés y una frase sobre el fondo Línea, con la isla en blanco" src="resources/readme/tinta.jpg" width="100%">
+
 ### Isla dinámica
 
 Lo que suena, tus avisos y el volumen, siempre a la vista en el borde superior. A sus lados, cuadritos con tu música, tus apps o una foto.
