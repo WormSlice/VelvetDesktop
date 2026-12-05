@@ -1,4 +1,4 @@
-﻿using Lively.Common.Helpers;
+using Lively.Common.Helpers;
 using Lively.Models.Enums;
 using System;
 using System.IO;
@@ -56,6 +56,8 @@ namespace Lively.Common
             public static string VlcPath { get; } = Path.Combine(VlcDir, "vlc.exe");
             public static string LibVlcDir { get; } = Path.Combine("plugins", "libvlc");
             public static string LibVlcPath { get; } = Path.Combine(LibVlcDir, "Lively.Player.Vlc.exe");
+            public static string RainmeterDir { get; } = Path.Combine("plugins", "rainmeter");
+            public static string RainmeterPath { get; } = Path.Combine(RainmeterDir, "Rainmeter.exe");
             //public static string LibVlcExtDir { get; } = Path.Combine("plugins", "libVLCPlayer");
             //public static string LibVlcExtPath { get; } = Path.Combine(LibVlcExtDir, "libVLCPlayer.exe");
             //public static string LibMpvExtDir { get; } = Path.Combine("plugins", "libMPVPlayer");

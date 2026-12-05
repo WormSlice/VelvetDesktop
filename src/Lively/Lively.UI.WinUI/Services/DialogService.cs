@@ -522,5 +522,7 @@ namespace Lively.UI.WinUI.Services
             editor.Activate();
             return Task.CompletedTask;
         }
+
+        public Task ShowScreensaverEditorDialogAsync() => ShowLockScreenEditorDialogAsync();
     }
 }

@@ -300,6 +300,37 @@
             </GridView.ItemsPanel>
         </GridView>
 
+        <!--  Empty library: say what to do instead of showing a blank page  -->
+        <StackPanel
+            x:Name="EmptyPanel"
+            MaxWidth="380"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="10"
+            Visibility="Collapsed">
+            <FontIcon
+                FontSize="44"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="&#xE91B;" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="Aún no tienes fondos" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="Agrega un video, una imagen, un GIF o una página web. También puedes arrastrar archivos aquí."
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+            <Button
+                Margin="0,6,0,0"
+                HorizontalAlignment="Center"
+                Click="EmptyAdd_Click"
+                Content="Agregar fondo"
+                Style="{StaticResource AccentButtonStyle}" />
+        </StackPanel>
+
         <Grid
             x:Name="AddFilePanel"
             Background="{ThemeResource DragAcrylicBrush}"

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Velvet Desktop Control Center</title>
+    <link rel="stylesheet" href="https://macos.wallpaperly/liquidglass.css">
+    <link rel="stylesheet" href="cc.css">
+</head>
+<body class="t-glass l-grid a-rise">
+    <main id="panel" class="panel">
+        <section class="block toggles" id="toggles"></section>
+        <section class="block sliders">
+            <div class="slider-row"><button class="sl-ico" id="brightIco" aria-label="Brillo">&#xE706;</button><div class="track" id="bright" data-op="brightness" role="slider" aria-label="Brillo"><div class="fill"></div></div></div>
+            <div class="slider-row"><button class="sl-ico" id="volIco" aria-label="Volumen">&#xE767;</button><div class="track" id="vol" data-op="volume" role="slider" aria-label="Volumen"><div class="fill"></div></div></div>
+        </section>
+        <section class="block media" id="media">
+            <div class="art" id="art"></div>
+            <div class="meta"><b id="title">No se está reproduciendo nada</b><small id="artist"></small></div>
+            <div class="ctl">
+                <button id="prev" aria-label="Anterior">&#xE892;</button>
+                <button id="play" aria-label="Reproducir o pausar">&#xE768;</button>
+                <button id="next" aria-label="Siguiente">&#xE893;</button>
+            </div>
+        </section>
+        <footer class="block foot">
+            <span id="battery"></span>
+            <button id="gear" aria-label="Configuración">&#xE713;</button>
+        </footer>
+    </main>
+    <script src="https://macos.wallpaperly/liquidglass.js"></script>
+    <script src="cc.js"></script>
+</body>
+</html>

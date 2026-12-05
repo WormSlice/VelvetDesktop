@@ -1,0 +1,59 @@
+TÉRMINOS Y CONDICIONES DE USO DE VELVET DESKTOP
+QCS. Versión 1.0, diciembre de 2026
+
+Lee estos términos antes de instalar Velvet Desktop. Al marcar «Acepto el acuerdo» e instalar o usar el programa, aceptas estos términos. Si no estás de acuerdo, no instales ni uses Velvet Desktop.
+
+1. QUIÉN OFRECE VELVET DESKTOP
+Velvet Desktop es un programa para personalizar el escritorio de Windows (fondos animados, widgets, la isla dinámica, capas de personalización y mods), publicado y mantenido por Quark Cloud Studios («Quark Cloud Studios», «nosotros»).
+
+2. LICENCIA DEL SOFTWARE
+2.1. Lively Wallpaper está basado en Lively Wallpaper, de rocksdanister y sus colaboradores, que se distribuye bajo la Licencia Pública General de GNU, versión 3 (GPLv3). Lively Wallpaper, como obra derivada, se distribuye también bajo la GPLv3.
+2.2. La GPLv3 te permite usar, estudiar, modificar y redistribuir Velvet Desktop según sus condiciones. Su texto completo se instala junto al programa, en el archivo LICENSE.txt, y también está en https://www.gnu.org/licenses/gpl-3.0.html.
+2.3. Nada en estos términos limita ni sustituye los derechos que te da la GPLv3. Si alguna cláusula de este documento entrara en conflicto con la GPLv3 respecto al software, prevalece la GPLv3.
+2.4. Código fuente: Quark Cloud Studios pone a disposición el código fuente correspondiente de cada versión de Velvet Desktop que distribuye, públicamente en https://github.com/WormSlice/VelvetDesktop, junto con cada versión publicada.
+
+3. MARCAS
+El nombre «Velvet Desktop», su logotipo (el zorro con la flor) y el nombre «Quark Cloud Studios» identifican a Quark Cloud Studios y no se licencian bajo la GPLv3: si redistribuyes una versión modificada, debes usar otro nombre y otro logotipo. «Lively Wallpaper» pertenece a sus autores. WhatsApp es una marca de WhatsApp LLC; Windows es una marca de Microsoft Corporation. Velvet Desktop no está afiliado, patrocinado ni respaldado por ellos.
+
+4. USO PERMITIDO
+4.1. Puedes usar Velvet Desktop en tus equipos con fines personales o profesionales.
+4.2. No debes usarlo para infringir la ley ni los derechos de otras personas. Eres responsable de los fondos, imágenes, vídeos, música y demás contenido que añadas o uses con Velvet Desktop, y de tener derecho a usarlo.
+
+5. FUNCIONES QUE CAMBIAN WINDOWS
+Algunas funciones modifican la apariencia o el comportamiento de Windows mientras están activas: por ejemplo, ocultar o sustituir la barra de tareas, cambiar la pantalla de bloqueo, mostrar la isla dinámica sobre otras ventanas, pausar fondos o iniciarse con Windows. Puedes desactivarlas en cualquier momento desde el programa. Velvet Desktop no inyecta código en otros programas ni en los procesos del sistema.
+
+6. PRIVACIDAD Y DATOS
+6.1. Velvet Desktop funciona en tu equipo. Tus ajustes, fondos y widgets se guardan localmente (en la carpeta de datos de la aplicación de tu usuario de Windows).
+6.2. Cuando lo permites, Velvet Desktop lee en tu equipo lo que se está reproduciendo, las notificaciones de Windows y el volumen o la batería, para mostrarlos en la isla dinámica y en los widgets. Esa información no sale de tu equipo ni se envía a QCS.
+6.3. Quark Cloud Studios no recopila datos personales, no muestra publicidad y no incluye telemetría ni analíticas de uso.
+6.4. Velvet Desktop solo se conecta a internet para las funciones que tú usas: la galería de fondos en línea, el clima (Open-Meteo, con la ubicación que indiques), WhatsApp Web y la comprobación de actualizaciones. Esas conexiones se rigen por las condiciones y políticas de privacidad de cada servicio.
+
+7. WHATSAPP Y OTROS SERVICIOS DE TERCEROS
+7.1. El cuadrito de WhatsApp de la isla dinámica muestra WhatsApp Web, el servicio oficial de WhatsApp. Para usarlo vinculas tu cuenta como dispositivo (código QR) y aceptas las condiciones de WhatsApp. La sesión se guarda solo en tu equipo; Quark Cloud Studios no tiene acceso a tus mensajes, contactos ni a tu cuenta. Puedes desvincular el dispositivo cuando quieras desde la app de WhatsApp de tu teléfono.
+7.2. Los servicios de terceros pueden cambiar, limitarse o dejar de estar disponibles sin que Quark Cloud Studios pueda evitarlo.
+
+8. COMPONENTES INCLUIDOS
+El instalador incluye los componentes necesarios para que Velvet Desktop funcione en cualquier equipo con Windows 10 (1903 o posterior) u 11 de 64 bits: el entorno .NET y el SDK de aplicaciones de Windows integrados en el programa, el reproductor mpv y el Visual C++ Redistributable de Microsoft. Si tu equipo no tiene Microsoft Edge WebView2 Runtime, el instalador lo obtiene del sitio de Microsoft. Cada componente conserva su propia licencia.
+
+9. SIN GARANTÍA
+Velvet Desktop se ofrece «tal cual», sin garantía de ningún tipo, expresa o implícita, incluidas las de comerciabilidad o idoneidad para un fin concreto, en la medida en que lo permita la ley aplicable (véanse también las secciones 15 y 16 de la GPLv3).
+
+10. LIMITACIÓN DE RESPONSABILIDAD
+En la medida en que lo permita la ley aplicable, Quark Cloud Studios no será responsable de daños directos, indirectos, incidentales o consecuentes, ni de pérdidas de datos, derivados del uso o de la imposibilidad de usar Velvet Desktop. Nada en estos términos excluye la responsabilidad que la ley no permita excluir ni limita los derechos que te reconozca como consumidor.
+
+11. ACTUALIZACIONES
+Quark Cloud Studios puede publicar nuevas versiones con mejoras o correcciones. Instalarlas es decisión tuya.
+
+12. DESINSTALACIÓN
+Puedes desinstalar Velvet Desktop en cualquier momento desde Configuración de Windows › Aplicaciones. Al desinstalarlo, se te preguntará si quieres borrar también tus fondos, widgets y ajustes.
+
+13. CAMBIOS EN ESTOS TÉRMINOS
+Quark Cloud Studios puede actualizar estos términos. La versión vigente se mostrará al instalar o actualizar Velvet Desktop; si no estás de acuerdo con una versión nueva, puedes dejar de usar el programa.
+
+14. LEY APLICABLE
+Estos términos se rigen por la legislación aplicable en el lugar de residencia de Quark Cloud Studios, sin perjuicio de las normas imperativas de protección al consumidor de tu país de residencia.
+
+15. CONTACTO
+Para dudas sobre estos términos, solicitar el código fuente o informar de un problema, contacta con Quark Cloud Studios a través de sus canales oficiales.
+
+© 2026 QCS. Velvet Desktop se distribuye bajo la GPLv3.

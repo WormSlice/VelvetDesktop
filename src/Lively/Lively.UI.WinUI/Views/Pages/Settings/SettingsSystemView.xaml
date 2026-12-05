@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Lively.UI.WinUI.Views.Pages.Settings.SettingsSystemView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -17,13 +17,17 @@
 
     <Grid>
         <ScrollViewer>
-            <StackPanel Margin="10,30,10,5" Spacing="{StaticResource SettingGroupControlSpacing}">
+            <!--  One star column capped at 1100: full width up to that, always left-aligned under the title.
+                 (A centered MaxWidth panel made the General page grow wider than the window.)  -->
+            <Grid Margin="60,6,24,28">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="1100" />
+                </Grid.ColumnDefinitions>
+            <StackPanel Spacing="{StaticResource SettingGroupControlSpacing}">
                 <!--  Appearance and Behaviour  -->
                 <StackPanel Visibility="{Binding IsTaskbarThemeSupported, Converter={StaticResource VisibilityConverter}, Mode=OneTime}">
                     <TextBlock
-                        x:Uid="AppearanceBehaviour"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="AppearanceBehaviour" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsCard x:Uid="TaskbarTheme">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE771;" />
@@ -45,7 +49,7 @@
                         IsOpen="True"
                         Severity="Error">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/issues/1569" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/issues/1569">
+                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -77,9 +81,7 @@
                 <!--  Developer  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="DeveloperGroup"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="DeveloperGroup" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsCard
                         x:Uid="Debug"
                         Command="{Binding ShowDebugCommand}"
@@ -98,35 +100,11 @@
                         </controls:SettingsCard.HeaderIcon>
                     </controls:SettingsCard>
 
-                    <Grid CornerRadius="5" Visibility="{Binding IsWinStore, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
-                        <!--  Swtich to Stable channel  -->
-                        <Grid Background="#2525ff00" Visibility="{Binding IsBetaBuild, Converter={StaticResource VisibilityConverter}, Mode=OneWay}">
-                            <controls:SettingsCard
-                                x:Uid="SwitchReleaseBranchStable"
-                                Background="Transparent"
-                                Command="{Binding SwitchReleaseChannelCommand}"
-                                IsClickEnabled="True">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE90f;" />
-                                </controls:SettingsCard.HeaderIcon>
-                            </controls:SettingsCard>
-                        </Grid>
-                        <!--  Switch to Beta channel  -->
-                        <Grid Background="#25ffff00" Visibility="{Binding IsBetaBuild, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
-                            <controls:SettingsCard
-                                x:Uid="SwitchReleaseBranchBeta"
-                                Background="Transparent"
-                                Command="{Binding SwitchReleaseChannelCommand}"
-                                IsClickEnabled="True">
-                                <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xE90f;" />
-                                </controls:SettingsCard.HeaderIcon>
-                            </controls:SettingsCard>
-                        </Grid>
-                    </Grid>
+                    <!--  Release channel switch removed: it downloaded Lively's own stable/beta builds, not Velvet Desktop's  -->
                 </StackPanel>
 
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

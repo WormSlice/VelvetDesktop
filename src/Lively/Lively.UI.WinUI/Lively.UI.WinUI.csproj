@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
@@ -111,6 +111,8 @@
     <None Remove="Views\Pages\TrayMenuHelp.xaml" />
     <None Remove="Views\Pages\WallpaperLayoutCustomiseView.xaml" />
     <None Remove="Views\Pages\WallpaperLayoutView.xaml" />
+    <None Remove="Views\Pages\WidgetsView.xaml" />
+    <None Remove="Views\Pages\ModsView.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -181,6 +183,18 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Update="Assets\icon-lively-48.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Update="Assets\VelvetDesktop.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Update="Assets\Presets\*.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Update="Assets\Layers\*.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Update="Assets\WidgetPreviews\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Update="Assets\icons8-artificial-intelligence-100.png">
@@ -373,6 +387,12 @@
   </ItemGroup>
   <ItemGroup>
     <Page Update="Views\Pages\AddWallpaperView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Views\Pages\WidgetsView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Views\Pages\ModsView.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>

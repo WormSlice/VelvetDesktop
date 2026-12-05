@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Estanque koi</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b2a26}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Realistic koi pond seen from above (WebGL2).
+// - Pebble bed and sky/tree reflection are rendered once into textures by a shader.
+// - Koi are drawn every frame with Canvas 2D (colour and pattern only) into a smaller layer; the shader gives them
+//   volume from the blurred alpha (mipmaps), lights them, casts their shadow on the bed and refracts them.
+// - The water surface is a height field on the CPU (quarter resolution) plus procedural wind wavelets.
+// Mouse: moving makes a wake and startles nearby fish; a click drops food the koi swim up to eat.
+const FPS = 30, CELL = 4, FS = 0.6, DAMP = 0.984;
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+const fishCv = document.createElement('canvas'), fctx = fishCv.getContext('2d');
+const padCv = document.createElement('canvas'), pctx = padCv.getContext('2d');
+let W, H, K = 1, GW, GH, cur, prev, ripBytes, fish = [], pellets = [], seed = 7, time = 0;
+let progBed, progMain, texBed, texSky, texFish, texPad, texRip, fbo, vao, U = {};
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + (b - a) * rnd();
+const mouse = { x: -1e4, y: -1e4, vx: 0, vy: 0, last: 0 };
+
+const VS = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const COMMON = `#version 300 es
+precision highp float;
+uniform vec2 res;
+out vec4 o;
+float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 h2(vec2 p){ float n = h1(p); return vec2(n, h1(p + n * 19.19)); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h1(i), h1(i + vec2(1, 0)), u.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), u.x), u.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return s; }
+`;
+
+// Pass 1 (once): mode 0 = pebble bed (rgb) + depth (a); mode 1 = sky and tree canopy seen in the water.
+const FS_BED = COMMON + `
+uniform int mode;
+// Rounded, elliptical pebbles on a jittered grid; returns the dome height (0 = gap) and the pebble id.
+float pebble(vec2 p, out vec2 id){
+  vec2 n = floor(p), f = fract(p); float best = 0.0; id = vec2(-1.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+    vec2 g = vec2(i, j), c = n + g;
+    vec2 r = g + 0.2 + 0.6 * h2(c) - f;
+    float a = h1(c + 7.0) * 6.283, asp = 1.0 + h1(c + 3.0) * 0.8;
+    r = mat2(cos(a), -sin(a), sin(a), cos(a)) * r; r.y *= asp;
+    float rad = 0.42 + 0.3 * h1(c + 11.0);
+    float h = 1.0 - dot(r, r) / (rad * rad);
+    if (h > best){ best = h; id = c; }
+  }
+  return best > 0.0 ? pow(best, 0.55) : 0.0;
+}
+float bedHeight(vec2 P, out vec2 idA, out vec2 idB, out float hA, out float hB){
+  hA = pebble(P / 31.0, idA);
+  hB = pebble(P / 13.0 + 31.7, idB);
+  return max(hA, hB * 0.42) + 0.04 * vnoise(P * 0.35);
+}
+vec3 stoneColour(vec2 id){
+  float k = h1(id + 0.5), v = h1(id + 9.3);
+  vec3 c = mix(vec3(0.46, 0.43, 0.38), vec3(0.31, 0.29, 0.27), v);
+  if (k < 0.18) c = vec3(0.22, 0.23, 0.24) * (0.8 + 0.4 * v);       // dark slate
+  else if (k < 0.34) c = vec3(0.56, 0.43, 0.32) * (0.85 + 0.3 * v);  // rusty
+  else if (k > 0.94) c = vec3(0.74, 0.71, 0.65);                      // quartz
+  return c;
+}
+void main(){
+  vec2 P = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y), uv = P / res;
+  if (mode == 1){
+    vec3 sky = mix(vec3(0.62, 0.70, 0.76), vec3(0.36, 0.48, 0.58), uv.y * 0.7 + uv.x * 0.3);
+    float edge = max(0.0, 0.42 - uv.x) * 2.6 + max(0.0, uv.y - 0.62) * 2.2 + max(0.0, uv.x - 0.8) * 2.0 * (1.0 - uv.y) + max(0.0, 0.18 - uv.y) * 1.5;
+    float f = fbm(uv * vec2(4.5, 3.0) + 2.0);
+    float leaves = smoothstep(0.5, 0.85, f * 0.8 + edge * 0.7);
+    float detail = fbm(uv * 38.0);
+    leaves *= smoothstep(0.25, 0.55, detail + leaves * 0.35);
+    vec3 canopy = mix(vec3(0.03, 0.06, 0.03), vec3(0.10, 0.16, 0.07), detail);
+    o = vec4(mix(sky, canopy, leaves), 1.0);
+    return;
+  }
+  vec2 ia, ib; float ha, hb, d = 1.0;
+  float h0 = bedHeight(P, ia, ib, ha, hb);
+  vec2 t1, t2; float q1, q2;
+  float hx = bedHeight(P + vec2(d, 0.0), t1, t2, q1, q2), hy = bedHeight(P + vec2(0.0, d), t1, t2, q1, q2);
+  vec3 n = normalize(vec3(-(hx - h0) * 9.0, -(hy - h0) * 9.0, 1.0));
+  vec3 silt = vec3(0.27, 0.24, 0.19) * (0.75 + 0.5 * fbm(P * 0.06));
+  vec3 col = silt;
+  if (hb > 0.0) col = stoneColour(ib + 100.0) * 0.9;
+  if (ha > 0.0) col = stoneColour(ia);
+  col *= 0.82 + 0.36 * vnoise(P * 0.7 + ia * 13.0);        // grain
+  float moss = smoothstep(0.42, 0.78, fbm(P * 0.0045 + 5.0));
+  col = mix(col, vec3(0.17, 0.21, 0.10) * (0.75 + 0.5 * vnoise(P * 0.25)), moss * 0.75 * (0.45 + 0.55 * h0));
+  vec3 L = normalize(vec3(-0.45, -0.55, 0.75));
+  float dif = clamp(dot(n, L), 0.0, 1.0);
+  float ao = 0.45 + 0.55 * smoothstep(0.0, 0.35, h0);
+  col *= (0.42 + 0.62 * dif) * ao;
+  float depth = clamp(0.25 + 0.65 * fbm(uv * vec2(2.4, 1.5) + 1.3) + 0.2 * (uv.x + uv.y) - 0.25, 0.0, 1.0);
+  o = vec4(col, depth);
+}`;
+
+// Pass 2 (every frame): bed + caustics + shadows, water colour, koi, sky reflection, sun glints, lily pads.
+const FS_MAIN = COMMON + `
+uniform sampler2D bedT, skyT, fishT, padT, ripT;
+uniform vec2 fishRes;
+uniform float time;
+vec2 fboUV(vec2 P){ return vec2(P.x, res.y - P.y) / res; }
+float causLayer(vec2 p, float t){
+  vec2 n = floor(p), f = fract(p); float f1 = 9.0, f2 = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+    vec2 g = vec2(i, j), c = n + g, h = h2(c);
+    vec2 r = g + 0.5 + 0.42 * sin(t * (0.5 + 0.5 * h) + 6.283 * h) - f;
+    float d = dot(r, r);
+    if (d < f1){ f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+  }
+  return 1.0 - smoothstep(0.0, 0.2, sqrt(f2) - sqrt(f1));
+}
+float caustics(vec2 P, float t){
+  vec2 p = P / 62.0;
+  p += 0.3 * vec2(sin(p.y * 1.3 + t * 0.6), cos(p.x * 1.1 - t * 0.5));
+  float a = causLayer(p, t * 0.9), b = causLayer(p * 1.41 + 4.1, t * 1.15);
+  return a * b * 1.4 + (a + b) * 0.12;
+}
+vec2 wind(vec2 P, float t){
+  vec2 q = P * 0.011 + vec2(t * 0.13, t * 0.08);
+  float n0 = vnoise(q), nx = vnoise(q + vec2(0.35, 0.0)), ny = vnoise(q + vec2(0.0, 0.35));
+  vec2 q2 = P * 0.035 - vec2(t * 0.3, t * 0.21);
+  float m0 = vnoise(q2), mx = vnoise(q2 + vec2(0.35, 0.0)), my = vnoise(q2 + vec2(0.0, 0.35));
+  return vec2(nx - n0, ny - n0) * 0.07 + vec2(mx - m0, my - m0) * 0.035;
+}
+float fishH(vec2 uv){ return textureLod(fishT, uv, 1.0).a * 0.25 + textureLod(fishT, uv, 2.0).a * 0.4 + textureLod(fishT, uv, 3.0).a * 0.35; }
+void main(){
+  vec2 P = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y), uv = P / res;
+  vec4 rp = texture(ripT, uv);
+  vec2 rs = (rp.rg - 0.5) * 1.6, ws = wind(P, time);
+  vec2 slope = rs + ws;
+  vec3 N = normalize(vec3(-(ws + rs * 0.35), 1.0));
+  vec3 L = normalize(vec3(-0.45, -0.55, 0.75));
+  vec3 deep = vec3(0.02, 0.066, 0.045);
+
+  // Bed, refracted more where the water is deeper.
+  float depth = texture(bedT, fboUV(P + slope * 40.0)).a;
+  vec2 bP = P + slope * (28.0 + 55.0 * depth);
+  vec3 col = texture(bedT, fboUV(bP)).rgb;
+  vec2 off = vec2(16.0, 22.0) * (0.7 + depth);
+  float fs = textureLod(fishT, (bP - off) / res, 2.6).a;
+  float ps = textureLod(padT, (bP - off * 1.3) / res, 4.0).a;
+  float sh = clamp(fs * 0.8 + ps * 0.8, 0.0, 0.88);
+  float c = caustics(bP, time) * (1.15 - depth * 0.75) * (1.0 - sh);
+  col = col * (1.0 - sh) + vec3(0.92, 1.0, 0.82) * c * (col * 0.9 + 0.08);
+  float wd = 0.7 + 1.7 * depth;
+  vec3 ab = exp(-vec3(1.35, 0.72, 1.05) * wd);
+  col = col * ab + deep * (1.0 - ab.g);
+  col *= 1.0 + clamp(dot(rs, vec2(-0.55, -0.75)) * 1.6, -0.35, 0.45);
+
+  // Koi: volume from the blurred alpha, lit like a wet body, a little water above them.
+  vec2 fuv = (P + slope * 12.0) / res;
+  vec4 f = texture(fishT, fuv);
+  if (f.a > 0.003){
+    vec2 px = 2.0 / fishRes;
+    float hx = fishH(fuv + vec2(px.x, 0.0)) - fishH(fuv - vec2(px.x, 0.0));
+    float hy = fishH(fuv + vec2(0.0, px.y)) - fishH(fuv - vec2(0.0, px.y));
+    vec3 fn = normalize(vec3(-hx * 4.5, -hy * 4.5, 1.0));
+    vec3 base = f.rgb / f.a;
+    float dif = max(dot(fn, L), 0.0);
+    vec3 fc = base * (0.42 + 0.78 * dif);
+    float spec = pow(max(dot(normalize(L + vec3(0.0, 0.0, 1.0)), fn), 0.0), 38.0);
+    fc += spec * 0.5 * smoothstep(0.7, 1.0, f.a);
+    fc = fc * exp(-vec3(0.5, 0.16, 0.22) * 0.55) + deep * 0.12;
+    col = mix(col, fc, f.a);
+  }
+
+  // Surface: sky and tree canopy reflection, then sun glints on the wavelets and ripples.
+  vec3 sky = texture(skyT, fboUV(P + slope * 140.0)).rgb;
+  col += sky * 0.1 * (1.0 - col);
+  vec3 Hs = normalize(vec3(0.18, -0.14, 1.0) + vec3(0.0, 0.0, 1.0));
+  float glint = pow(max(dot(N, Hs), 0.0), 1400.0);
+  float spot = exp(-dot(uv - vec2(0.68, 0.3), uv - vec2(0.68, 0.3)) * 7.0);
+  col += vec3(1.0, 0.97, 0.88) * glint * (0.12 + 1.6 * spot);
+
+  // Lily pads float on top and bob with the ripples.
+  vec4 pd = texture(padT, (P + slope * 3.0) / res);
+  col = col * (1.0 - pd.a) + pd.rgb * (0.92 + 0.25 * max(dot(N, L), 0.0));
+  col *= 1.0 - 0.38 * pow(length(uv - 0.5) * 1.2, 2.4);
+  o = vec4(col, 1.0);
+}`;
+
+function compile(fsSrc) {
+  const mk = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+function makeTex(w, h, mip) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+function renderOnce(tex, mode) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(progBed);
+  gl.uniform2f(gl.getUniformLocation(progBed, 'res'), W, H);
+  gl.uniform1i(gl.getUniformLocation(progBed, 'mode'), mode);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+// ---------- Lily pads, flowers and duckweed (drawn once) ----------
+function drawPad(g, x, y, r, rot) {
+  g.save(); g.translate(x, y); g.rotate(rot);
+  const notch = R(0.12, 0.22), s1 = R(0, 6), s2 = R(0, 6);
+  const outline = () => {
+    g.beginPath(); g.moveTo(0, 0);
+    for (let a = notch; a <= 6.283 - notch + 1e-3; a += 0.05) {
+      const rr = r * (1 + 0.025 * Math.sin(a * 5 + s1) + 0.012 * Math.sin(a * 13 + s2));
+      g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.closePath();
+  };
+  outline();
+  g.strokeStyle = 'rgba(0,15,5,0.4)'; g.lineWidth = 4; g.stroke();
+  const base = g.createRadialGradient(-r * 0.1, -r * 0.1, 0, 0, 0, r);
+  const hue = R(-8, 8);
+  base.addColorStop(0, `hsl(${88 + hue},34%,30%)`);
+  base.addColorStop(0.55, `hsl(${96 + hue},38%,22%)`);
+  base.addColorStop(1, `hsl(${92 + hue},34%,19%)`);
+  g.fillStyle = base; g.fill();
+  g.save(); g.clip();
+  for (let k = 0; k < 60; k++) {
+    const a = R(0, 6.28), d = Math.sqrt(rnd()) * r, s = R(0.08, 0.22) * r;
+    g.fillStyle = rnd() < 0.5 ? `rgba(150,180,90,${R(0.04, 0.09)})` : `rgba(10,30,10,${R(0.05, 0.12)})`;
+    g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, s, s * R(0.5, 1), a, 0, 6.283); g.fill();
+  }
+  // Veins from the centre.
+  g.lineCap = 'round';
+  for (let k = 0; k < 22; k++) {
+    const a = notch + (k + 0.5) / 22 * (6.283 - notch * 2), bend = R(-0.08, 0.08);
+    g.strokeStyle = `rgba(180,215,120,${R(0.05, 0.11)})`; g.lineWidth = r * 0.01;
+    g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(Math.cos(a + bend) * r * 0.5, Math.sin(a + bend) * r * 0.5, Math.cos(a) * r, Math.sin(a) * r); g.stroke();
+  }
+  // Waxy sheen and a few blemishes.
+  const sheen = g.createRadialGradient(-r * 0.4, -r * 0.45, 0, -r * 0.4, -r * 0.45, r * 0.9);
+  sheen.addColorStop(0, 'rgba(255,255,240,0.13)'); sheen.addColorStop(1, 'rgba(255,255,240,0)');
+  g.fillStyle = sheen; g.fillRect(-r, -r, r * 2, r * 2);
+  for (let k = 0; k < 5; k++) {
+    const a = R(0, 6.28), d = R(0.3, 0.9) * r;
+    g.fillStyle = `rgba(${R(140, 180) | 0},${R(120, 150) | 0},40,${R(0.15, 0.35)})`;
+    g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, R(2, 6), R(1.5, 4), a, 0, 6.283); g.fill();
+  }
+  g.restore();
+  // Upturned edge: a sliver of the reddish underside, a light rim, then a dark wet outline.
+  outline();
+  g.strokeStyle = 'rgba(120,45,40,0.55)'; g.lineWidth = r * 0.05; g.stroke();
+  g.strokeStyle = 'rgba(205,235,160,0.35)'; g.lineWidth = 1; g.stroke();
+  // Water beads.
+  for (let k = 0; k < 3; k++) {
+    const a = R(0, 6.28), d = R(0.2, 0.7) * r, br = R(1.6, 3.4);
+    const bx = Math.cos(a) * d, by = Math.sin(a) * d;
+    g.fillStyle = 'rgba(10,40,10,0.35)'; g.beginPath(); g.arc(bx + 0.8, by + 0.8, br, 0, 6.283); g.fill();
+    g.fillStyle = 'rgba(200,240,190,0.45)'; g.beginPath(); g.arc(bx, by, br, 0, 6.283); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(bx - br * 0.35, by - br * 0.35, br * 0.35, 0, 6.283); g.fill();
+  }
+  g.restore();
+}
+
+function petal(g, len, wid, c0, c1) {
+  const gr = g.createLinearGradient(0, 0, len, 0);
+  gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(0, 0);
+  g.quadraticCurveTo(len * 0.45, -wid, len, 0);
+  g.quadraticCurveTo(len * 0.45, wid, 0, 0);
+  g.fill();
+  g.strokeStyle = 'rgba(160,60,110,0.25)'; g.lineWidth = 0.8; g.stroke();
+}
+
+function drawFlower(g, x, y, r) {
+  g.save(); g.translate(x, y);
+  g.shadowColor = 'rgba(0,20,10,0.45)'; g.shadowBlur = r * 0.25; g.shadowOffsetX = r * 0.08; g.shadowOffsetY = r * 0.1;
+  const rings = [[11, 1.0, 0.24, '#e9a7c4', '#fff6fb'], [10, 0.78, 0.22, '#e27aa8', '#ffe6f1'], [8, 0.55, 0.2, '#d4558f', '#ffc9df']];
+  rings.forEach(([n, l, w, c0, c1], k) => {
+    for (let i = 0; i < n; i++) {
+      g.save(); g.rotate(i / n * 6.283 + k * 0.3 + R(-0.06, 0.06));
+      petal(g, r * l, r * w, c0, c1); g.restore();
+    }
+    if (k === 0) g.shadowColor = 'transparent';
+  });
+  const cgr = g.createRadialGradient(0, 0, 0, 0, 0, r * 0.2);
+  cgr.addColorStop(0, '#fff2a0'); cgr.addColorStop(1, '#e0a020');
+  g.fillStyle = cgr; g.beginPath(); g.arc(0, 0, r * 0.2, 0, 6.283); g.fill();
+  g.fillStyle = '#c47a12';
+  for (let i = 0; i < 26; i++) { const a = R(0, 6.28), d = R(0.05, 0.19) * r; g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.018, 0, 6.283); g.fill(); }
+  g.restore();
+}
+
+function drawDuckweed(g, x, y, spread, n) {
+  for (let i = 0; i < n; i++) {
+    const a = R(0, 6.28), d = Math.pow(rnd(), 0.6) * spread, s = R(2.2, 4.2) * (H / 1080);
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.7;
+    g.fillStyle = 'rgba(20,50,10,0.5)'; g.beginPath(); g.ellipse(px + 0.6, py + 0.6, s, s * 0.72, a, 0, 6.283); g.fill();
+    g.fillStyle = `hsl(${R(80, 95)},${R(35, 48)}%,${R(30, 40)}%)`; g.beginPath(); g.ellipse(px, py, s, s * 0.72, a, 0, 6.283); g.fill();
+  }
+}
+
+function buildPads() {
+  padCv.width = W; padCv.height = H;
+  pctx.clearRect(0, 0, W, H);
+  const S = H / 1080;
+  const pads = [[0.07, 0.15, 92], [0.17, 0.08, 60], [0.13, 0.3, 54], [0.04, 0.42, 40], [0.9, 0.12, 100], [0.8, 0.06, 56],
+    [0.95, 0.32, 62], [0.86, 0.86, 88], [0.76, 0.94, 58], [0.95, 0.66, 46], [0.1, 0.86, 76], [0.22, 0.95, 48]];
+  drawDuckweed(pctx, W * 0.12, H * 0.2, 170 * S, 90);
+  drawDuckweed(pctx, W * 0.88, H * 0.9, 150 * S, 70);
+  drawDuckweed(pctx, W * 0.93, H * 0.2, 120 * S, 50);
+  for (const [x, y, r] of pads) drawPad(pctx, x * W, y * H, r * S, R(0, 6.28));
+  drawFlower(pctx, W * 0.1, H * 0.16, 54 * S);
+  drawFlower(pctx, W * 0.875, H * 0.85, 46 * S);
+  drawFlower(pctx, W * 0.915, H * 0.13, 38 * S);
+  gl.bindTexture(gl.TEXTURE_2D, texPad);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, padCv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+// ---------- Koi ----------
+// Varieties: base colour, fin colour and pattern patches [t along body, side -1..1, radius (fraction of length), colour].
+const RED = '#d8391b', RED2 = '#cf3018', WHITE = '#f3eee4', BLACK = '#17150f';
+function patches(kind) {
+  const p = [];
+  const cluster = (t0, t1, col, n, side = 0.55) => {
+    const t = R(t0, t1), s = R(-side, side);
+    for (let i = 0; i < n; i++) p.push([t + R(-0.07, 0.07), s + R(-0.35, 0.35), R(0.05, 0.085), col]);
+  };
+  if (kind === 'kohaku' || kind === 'sanke') {
+    p.push([0.06, 0, 0.075, RED], [0.1, R(-0.2, 0.2), 0.06, RED]);
+    cluster(0.25, 0.38, RED, 5); cluster(0.45, 0.6, RED2, 5, 0.7); if (rnd() < 0.7) cluster(0.66, 0.78, RED, 3);
+    if (kind === 'sanke') for (let i = 0; i < 6; i++) p.push([R(0.25, 0.8), R(-0.8, 0.8), R(0.015, 0.032), BLACK]);
+  } else if (kind === 'tancho') {
+    p.push([0.08, 0, 0.065, '#d4301a']);
+  } else if (kind === 'showa') {
+    p.push([0.05, 0, 0.07, RED]); cluster(0.2, 0.35, RED, 4); cluster(0.45, 0.6, WHITE, 4, 0.8); cluster(0.62, 0.75, RED2, 3);
+  } else if (kind === 'asagi') {
+    for (let t = 0.15; t < 0.8; t += 0.07) { p.push([t, 0.95, 0.05, '#de5a24'], [t, -0.95, 0.05, '#de5a24']); }
+    p.push([0.06, 0, 0.06, '#c9d4dc']);
+  }
+  return p;
+}
+const KINDS = [
+  ['kohaku', WHITE, 'rgba(250,246,240,'], ['sanke', WHITE, 'rgba(250,246,240,'], ['tancho', WHITE, 'rgba(250,246,240,'],
+  ['ogon', '#efb135', 'rgba(250,200,90,'], ['showa', BLACK, 'rgba(60,55,50,'], ['asagi', '#7d93a6', 'rgba(170,190,205,'],
+  ['chagoi', '#93653a', 'rgba(170,125,80,'], ['orenji', '#ec6a22', 'rgba(250,150,90,'], ['kohaku', WHITE, 'rgba(250,246,240,']
+];
+
+function makeFish(i) {
+  const [kind, body, fin] = KINDS[i % KINDS.length];
+  const len = R(150, 235) * (H / 1080), n = 14;
+  const f = { kind, body, fin, len, n, seg: len * 0.78 / (n - 1), pat: patches(kind), a: R(0, 6.28), v: 0, turn: 0, wander: 0,
+    ph: R(0, 6.28), scare: 0, target: null, react: 0, pts: [] };
+  const x = R(0.2, 0.8) * W, y = R(0.2, 0.8) * H;
+  for (let k = 0; k < n; k++) f.pts.push([x - Math.cos(f.a) * f.seg * k, y - Math.sin(f.a) * f.seg * k]);
+  return f;
+}
+
+function width(t) {
+  // Half-width along the body (head 0 .. tail base 1), relative to the widest point: blunt head, plump middle.
+  if (t < 0.3) return 0.6 + 0.4 * Math.sin(t / 0.3 * Math.PI / 2);
+  return 0.15 + 0.85 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * (t - 0.3) / 0.7), 0.85);
+}
+
+function updateFish(f, dt, idx) {
+  const head = f.pts[0], len = f.len;
+  let desired = f.a, speed = len * (0.22 + 0.1 * Math.sin(time * 0.3 + idx));
+  // Wander.
+  f.wander += (R(-1, 1) * 1.6 - f.wander) * dt * 0.5;
+  desired += f.wander * dt * 2.5;
+  // Food.
+  if (f.target && !pellets.includes(f.target)) f.target = null;
+  if (!f.target && pellets.length && f.react <= 0) {
+    let best = null, bd = Math.hypot(W, H) * 0.45;
+    for (const p of pellets) { const d = Math.hypot(p.x - head[0], p.y - head[1]); if (d < bd) { bd = d; best = p; } }
+    if (best) { f.target = best; f.react = R(0.2, 1.0); }
+  }
+  if (f.react > 0) f.react -= dt;
+  if (f.target && f.react <= 0) {
+    const dx = f.target.x - head[0], dy = f.target.y - head[1], d = Math.hypot(dx, dy);
+    desired = Math.atan2(dy, dx); speed = len * (d > len ? 0.85 : 0.45);
+    if (d < len * 0.1) { eat(f.target); f.target = null; }
+  }
+  // Stay in the pond, keep apart.
+  const m = Math.min(W, H) * 0.1;
+  let ax = 0, ay = 0;
+  if (head[0] < m) ax += (m - head[0]) / m; if (head[0] > W - m) ax -= (head[0] - W + m) / m;
+  if (head[1] < m) ay += (m - head[1]) / m; if (head[1] > H - m) ay -= (head[1] - H + m) / m;
+  for (const o of fish) if (o !== f) {
+    const dx = head[0] - o.pts[0][0], dy = head[1] - o.pts[0][1], d = Math.hypot(dx, dy);
+    if (d < len * 0.9 && d > 0) { ax += dx / d * (1 - d / (len * 0.9)) * 0.8; ay += dy / d * (1 - d / (len * 0.9)) * 0.8; }
+  }
+  // Startled by a fast mouse close by.
+  const md = Math.hypot(mouse.x - head[0], mouse.y - head[1]), ms = Math.hypot(mouse.vx, mouse.vy);
+  if (md < len * 1.3 && ms > 900 * (H / 1080)) f.scare = 1.2;
+  if (f.scare > 0) {
+    f.scare -= dt; f.target = null;
+    ax += (head[0] - mouse.x) / (md + 1) * 2.5; ay += (head[1] - mouse.y) / (md + 1) * 2.5; speed = len * 1.6;
+  }
+  if (ax || ay) desired = Math.atan2(Math.sin(desired) + ay * 1.5, Math.cos(desired) + ax * 1.5);
+  let da = Math.atan2(Math.sin(desired - f.a), Math.cos(desired - f.a));
+  const maxTurn = (f.scare > 0 ? 3.2 : 1.3) * dt;
+  f.a += Math.max(-maxTurn, Math.min(maxTurn, da));
+  f.turn = da;
+  f.v += (speed - f.v) * Math.min(1, dt * (f.scare > 0 ? 4 : 1.2));
+  head[0] += Math.cos(f.a) * f.v * dt; head[1] += Math.sin(f.a) * f.v * dt;
+  // Body follows the head like a chain.
+  for (let k = 1; k < f.n; k++) {
+    const p = f.pts[k], q = f.pts[k - 1], dx = p[0] - q[0], dy = p[1] - q[1], d = Math.hypot(dx, dy) || 1;
+    p[0] = q[0] + dx / d * f.seg; p[1] = q[1] + dy / d * f.seg;
+  }
+  f.ph += dt * (2.2 + f.v / len * 5.5);
+}
+
+function drawFish(g, f) {
+  const n = f.n, len = f.len, hw = len * 0.125, amp = len * 0.035 * (0.6 + Math.min(1.5, f.v / len));
+  const P = [], A = [];
+  for (let k = 0; k < n; k++) {
+    const p = f.pts[k], q = f.pts[Math.max(0, k - 1)], r = f.pts[Math.min(n - 1, k + 1)];
+    const a = Math.atan2(q[1] - r[1], q[0] - r[0]), t = k / (n - 1);
+    const w = Math.sin(f.ph - t * 4.2) * amp * Math.pow(t, 1.6);
+    P.push([p[0] - Math.sin(a) * w, p[1] + Math.cos(a) * w]); A.push(a);
+  }
+  const side = (k, s) => { const t = k / (n - 1), w = width(t) * hw * s; return [P[k][0] - Math.sin(A[k]) * w, P[k][1] + Math.cos(A[k]) * w]; };
+  const at = (t, s) => {
+    const x = t * (n - 1), k = Math.min(n - 2, Math.floor(x)), u = x - k;
+    const a = A[k] + Math.atan2(Math.sin(A[k + 1] - A[k]), Math.cos(A[k + 1] - A[k])) * u;
+    const cx = P[k][0] + (P[k + 1][0] - P[k][0]) * u, cy = P[k][1] + (P[k + 1][1] - P[k][1]) * u, w = width(t) * hw * s;
+    return [cx - Math.sin(a) * w, cy + Math.cos(a) * w, a];
+  };
+  const finFill = (x0, y0, x1, y1, a0, a1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, f.fin + a0 + ')'); gr.addColorStop(1, f.fin + a1 + ')'); return gr; };
+  const rays = (cx, cy, pts) => { g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = Math.max(0.6, len * 0.004); for (const [x, y] of pts) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); } };
+
+  // Tail fin: a soft forked fan that lags behind the body wave.
+  {
+    const [bx, by] = P[n - 1], a = A[n - 1] + Math.PI + Math.sin(f.ph - 5.2) * 0.38 + f.turn * 0.25, T = len * 0.3, wp = width(1) * hw;
+    const ca = Math.cos(a), sa = Math.sin(a), L = (x, y) => [bx + ca * x - sa * y, by + sa * x + ca * y];
+    const lag = Math.sin(f.ph - 5.9) * T * 0.12;
+    const up = L(T, T * 0.5 + lag), notch = L(T * 0.6, lag * 0.5), lo = L(T, -T * 0.5 + lag);
+    g.fillStyle = finFill(bx, by, ...L(T, 0), 0.7, 0.14);
+    g.beginPath(); g.moveTo(...L(0, wp));
+    g.quadraticCurveTo(...L(T * 0.45, T * 0.42), ...up);
+    g.quadraticCurveTo(...L(T * 0.78, T * 0.18), ...notch);
+    g.quadraticCurveTo(...L(T * 0.78, -T * 0.18), ...lo);
+    g.quadraticCurveTo(...L(T * 0.45, -T * 0.42), ...L(0, -wp));
+    g.closePath(); g.fill();
+    rays(bx, by, [up, L(T * 0.9, T * 0.28 + lag), L(T * 0.7, T * 0.1), notch, L(T * 0.7, -T * 0.1), L(T * 0.9, -T * 0.28 + lag), lo]);
+  }
+  // Pectoral and pelvic fins.
+  const fin = (t, s, l, w, ang) => {
+    const [x, y, a] = at(t, s * 0.92), fa = a + Math.PI - s * ang;
+    const tx = x + Math.cos(fa) * l, ty = y + Math.sin(fa) * l;
+    g.save(); g.translate(x, y); g.rotate(fa);
+    g.fillStyle = finFill(0, 0, l, 0, 0.7, 0.18);
+    g.beginPath(); g.moveTo(0, -w * 0.3);
+    g.quadraticCurveTo(l * 0.5, -w * 1.1, l, -w * 0.15);
+    g.quadraticCurveTo(l * 1.05, w * 0.5, l * 0.6, w * 0.7);
+    g.quadraticCurveTo(l * 0.25, w * 0.6, 0, w * 0.3);
+    g.closePath(); g.fill();
+    g.restore();
+    rays(x, y, [[tx, ty]]);
+  };
+  const flap = Math.sin(f.ph * 0.45) * 0.22;
+  fin(0.2, 1, len * 0.2, len * 0.075, 1.0 + flap + Math.max(0, f.turn) * 0.6);
+  fin(0.2, -1, len * 0.2, len * 0.075, 1.0 - flap + Math.max(0, -f.turn) * 0.6);
+  fin(0.55, 1, len * 0.09, len * 0.035, 0.7);
+  fin(0.55, -1, len * 0.09, len * 0.035, 0.7);
+
+  // Body outline: left side to the head, a blunt rounded snout, right side back.
+  const body = new Path2D();
+  const Ls = [], Rs = [];
+  for (let k = 0; k < n; k++) { Ls.push(side(k, 1)); Rs.push(side(k, -1)); }
+  body.moveTo(...Ls[n - 1]);
+  for (let k = n - 2; k > 0; k--) body.quadraticCurveTo(...Ls[k], (Ls[k][0] + Ls[k - 1][0]) / 2, (Ls[k][1] + Ls[k - 1][1]) / 2);
+  body.lineTo(...Ls[0]);
+  body.ellipse(P[0][0], P[0][1], hw * 0.75, width(0) * hw, A[0], Math.PI / 2, -Math.PI / 2, true);
+  for (let k = 1; k < n - 1; k++) body.quadraticCurveTo(...Rs[k], (Rs[k][0] + Rs[k + 1][0]) / 2, (Rs[k][1] + Rs[k + 1][1]) / 2);
+  body.lineTo(...Rs[n - 1]);
+  body.closePath();
+  g.fillStyle = f.body; g.fill(body);
+  g.save(); g.clip(body);
+  for (const [t, s, r, col] of f.pat) {
+    const [x, y, a] = at(Math.max(0, Math.min(1, t)), s), rr = r * len;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+    gr.addColorStop(0, col); gr.addColorStop(0.8, col); gr.addColorStop(1, col + '00');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr * 1.25, rr, a, 0, 6.283); g.fill();
+  }
+  if (f.kind === 'ogon' || f.kind === 'orenji') {
+    // Metallic koi: a bright stripe along the back.
+    g.strokeStyle = 'rgba(255,240,190,0.18)'; g.lineWidth = hw * 0.35; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(...at(0.05, 0)); for (let t = 0.1; t <= 0.85; t += 0.05) g.lineTo(...at(t, 0)); g.stroke();
+  }
+  // Darker flanks, so the back reads as the top of a rounded body.
+  g.lineWidth = hw * 0.45; g.strokeStyle = 'rgba(0,0,0,0.12)'; g.stroke(body);
+  g.restore();
+  // Dorsal fin: a thin translucent ridge on the back.
+  g.strokeStyle = f.fin + '0.45)'; g.lineWidth = len * 0.022; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(...at(0.3, 0)); for (let t = 0.34; t <= 0.72; t += 0.04) { const [x, y] = at(t, Math.sin(f.ph - t * 4) * 0.08); g.lineTo(x, y); } g.stroke();
+  // Eyes on the sides of the head.
+  for (const s of [1, -1]) {
+    const [x, y] = at(0.035, s * 0.78);
+    g.fillStyle = '#1a1612'; g.beginPath(); g.arc(x, y, len * 0.013, 0, 6.283); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(x - len * 0.004, y - len * 0.004, len * 0.004, 0, 6.283); g.fill();
+  }
+}
+
+// ---------- Water ----------
+function disturb(x, y, radius, strength) {
+  const gx = x / CELL, gy = y / CELL, r = Math.max(1.5, radius / CELL);
+  for (let j = Math.max(1, Math.floor(gy - r)); j <= Math.min(GH - 2, Math.ceil(gy + r)); j++)
+    for (let i = Math.max(1, Math.floor(gx - r)); i <= Math.min(GW - 2, Math.ceil(gx + r)); i++) {
+      const d = Math.hypot(i - gx, j - gy);
+      if (d < r) cur[j * GW + i] += strength * (0.5 + 0.5 * Math.cos(Math.PI * d / r));
+    }
+}
+function rippleStep() {
+  const a = cur, b = prev;
+  for (let y = 1; y < GH - 1; y++) {
+    let i = y * GW + 1;
+    for (let x = 1; x < GW - 1; x++, i++) b[i] = ((a[i - 1] + a[i + 1] + a[i - GW] + a[i + GW]) * 0.5 - b[i]) * DAMP;
+  }
+  prev = a; cur = b;
+}
+function packRipples() {
+  const d = ripBytes;
+  for (let y = 1; y < GH - 1; y++) {
+    let i = y * GW + 1;
+    for (let x = 1; x < GW - 1; x++, i++) {
+      const j = i * 4;
+      d[j] = Math.max(0, Math.min(255, 128 + (cur[i + 1] - cur[i - 1]) * 40));
+      d[j + 1] = Math.max(0, Math.min(255, 128 + (cur[i + GW] - cur[i - GW]) * 40));
+      d[j + 2] = Math.max(0, Math.min(255, 128 + cur[i] * 30));
+    }
+  }
+}
+
+function dropFood(x, y) {
+  disturb(x, y, 26 * (H / 1080), 2.2);
+  for (let i = 0; i < 3; i++) pellets.push({ x: x + R(-14, 14), y: y + R(-14, 14), life: 25 });
+}
+function eat(p) {
+  pellets.splice(pellets.indexOf(p), 1);
+  disturb(p.x, p.y, 30 * (H / 1080), 1.8);
+}
+
+// ---------- Setup and loop ----------
+function resize() {
+  K = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+  W = cv.width = Math.max(2, Math.round(innerWidth * K));
+  H = cv.height = Math.max(2, Math.round(innerHeight * K));
+  GW = Math.ceil(W / CELL); GH = Math.ceil(H / CELL);
+  cur = new Float32Array(GW * GH); prev = new Float32Array(GW * GH);
+  ripBytes = new Uint8Array(GW * GH * 4).fill(128);
+  for (let i = 3; i < ripBytes.length; i += 4) ripBytes[i] = 255;
+  fishCv.width = Math.round(W * FS); fishCv.height = Math.round(H * FS);
+  for (const t of [texBed, texSky, texFish, texPad, texRip]) if (t) gl.deleteTexture(t);
+  texBed = makeTex(W, H, false); texSky = makeTex(W, H, false);
+  texFish = makeTex(fishCv.width, fishCv.height, true); texPad = makeTex(W, H, true); texRip = makeTex(GW, GH, false);
+  renderOnce(texBed, 0); renderOnce(texSky, 1);
+  seed = 7; buildPads();
+  seed = 99; fish = []; for (let i = 0; i < 9; i++) fish.push(makeFish(i));
+}
+
+function frame(dt) {
+  time += dt;
+  for (const f of fish) updateFish(f, dt, fish.indexOf(f));
+  mouse.vx *= 0.8; mouse.vy *= 0.8;
+  // Now and then a drop or an insect touches the surface.
+  if (rnd() < dt * 0.35) disturb(R(0.1, 0.9) * W, R(0.1, 0.9) * H, R(6, 12) * (H / 1080), R(0.6, 1.2));
+  for (let i = pellets.length - 1; i >= 0; i--) if ((pellets[i].life -= dt) <= 0) pellets.splice(i, 1);
+  rippleStep(); rippleStep(); packRipples();
+
+  fctx.setTransform(1, 0, 0, 1, 0, 0);
+  fctx.clearRect(0, 0, fishCv.width, fishCv.height);
+  fctx.setTransform(FS, 0, 0, FS, 0, 0);
+  for (const p of pellets) {
+    fctx.fillStyle = '#6b4a24'; fctx.beginPath(); fctx.arc(p.x, p.y, 4 * (H / 1080), 0, 6.283); fctx.fill();
+  }
+  for (const f of fish) drawFish(fctx, f);
+
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.bindTexture(gl.TEXTURE_2D, texFish);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, fishCv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.bindTexture(gl.TEXTURE_2D, texRip);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, ripBytes);
+
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(progMain);
+  gl.uniform2f(U.res, W, H); gl.uniform2f(U.fishRes, fishCv.width, fishCv.height); gl.uniform1f(U.time, time);
+  [texBed, texSky, texFish, texPad, texRip].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+  gl.activeTexture(gl.TEXTURE0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function start() {
+  if (!gl) return;
+  progBed = compile(FS_BED); progMain = compile(FS_MAIN);
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  fbo = gl.createFramebuffer();
+  gl.useProgram(progMain);
+  ['bedT', 'skyT', 'fishT', 'padT', 'ripT'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(progMain, n), i));
+  for (const n of ['res', 'fishRes', 'time']) U[n] = gl.getUniformLocation(progMain, n);
+  resize();
+  // Let the fish settle into natural poses before the first frame.
+  for (let i = 0; i < 90; i++) { time += 1 / 30; for (const f of fish) updateFish(f, 1 / 30, fish.indexOf(f)); }
+  if (location.hash === '#demo') {
+    dropFood(W * 0.45, H * 0.5);
+    for (let i = 0; i < 3; i++) disturb(W * (0.3 + i * 0.18), H * (0.4 + i * 0.12), 22, 2.5);
+    for (let i = 0; i < 16; i++) rippleStep();
+  }
+  let last = performance.now(), acc = 0;
+  const loop = now => {
+    requestAnimationFrame(loop);
+    acc += now - last; last = now;
+    if (acc < 1000 / FPS - 2) return;
+    const dt = Math.min(0.1, acc / 1000); acc = 0;
+    frame(dt);
+  };
+  requestAnimationFrame(loop);
+}
+
+addEventListener('mousemove', e => {
+  const x = e.clientX * K, y = e.clientY * K, now = performance.now();
+  if (mouse.x > -1e3) {
+    const dts = Math.max(0.008, (now - mouse.last) / 1000);
+    mouse.vx = (x - mouse.x) / dts; mouse.vy = (y - mouse.y) / dts;
+    const d = Math.hypot(x - mouse.x, y - mouse.y);
+    if (d > 6) disturb(x, y, 10 * (H / 1080), Math.min(1.2, d * 0.03));
+  }
+  mouse.x = x; mouse.y = y; mouse.last = now;
+});
+addEventListener('mousedown', e => dropFood(e.clientX * K, e.clientY * K));
+let rt = 0;
+addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 200); });
+start();
+</script>
+</body>
+</html>

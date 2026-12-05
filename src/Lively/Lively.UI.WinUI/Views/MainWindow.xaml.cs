@@ -1,8 +1,9 @@
-﻿using Lively.Common.Helpers.Pinvoke;
+using Lively.Common.Helpers.Pinvoke;
 using Lively.Common.Services;
 using Lively.Grpc.Client;
 using Lively.Models;
 using Lively.Models.Enums;
+using Lively.Models.UserControls;
 using Lively.UI.Shared.ViewModels;
 using Lively.UI.WinUI.Extensions;
 using Lively.UI.WinUI.Views.Pages;
@@ -76,7 +77,24 @@ namespace Lively.UI.WinUI
             }
 
             desktopCore.WallpaperChanged += DesktopCore_WallpaperChanged;
+            mainVm.PropertyChanged += (s, e) =>
+            {
+                // Deferred: switching the NavigationView layout while it is still handling the selection crashes WinUI.
+                if (e.PropertyName is nameof(MainViewModel.IsSettingsPage) or nameof(MainViewModel.SelectedMenuItem))
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ApplySettingsLayout(mainVm));
+            };
             _ = StdInListener();
+        }
+
+        /// <summary>
+        /// The side bar is always there (our layout, not Lively's top tabs); in settings it lists the sections and
+        /// each page shows its title and what it is for.
+        /// </summary>
+        private void ApplySettingsLayout(MainViewModel mainVm)
+        {
+            bool settings = mainVm.IsSettingsPage;
+            navView.AlwaysShowHeader = settings;
+            navView.Header = settings ? mainVm.SelectedMenuItem : null;
         }
 
         private void DesktopCore_WallpaperChanged(object sender, EventArgs e)
@@ -87,6 +105,61 @@ namespace Lively.UI.WinUI
                 if (userSettings.Settings.WallpaperArrangement != WallpaperArrangement.duplicate || desktopCore.Wallpapers.Count < 2)
                     activeWallpaperOffsetAnimation.Start();
             });
+        }
+
+        private void navView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+        {
+            if (args.InvokedItemContainer is NavigationViewItem nvi)
+            {
+                if (nvi.Tag is ContentPageType pageType)
+                {
+                    navigator.NavigateTo(pageType);
+                    return;
+                }
+                if (nvi.DataContext is MainNavigationItem navItem)
+                {
+                    navigator.NavigateTo(navItem.PageType);
+                    return;
+                }
+            }
+
+            if (args.InvokedItem is MainNavigationItem item)
+            {
+                navigator.NavigateTo(item.PageType);
+                return;
+            }
+
+            if (args.InvokedItem is string name)
+            {
+                var mainVm = Root.DataContext as MainViewModel;
+                var found = mainVm?.MenuItems.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (found != null)
+                {
+                    navigator.NavigateTo(found.PageType);
+                }
+            }
+        }
+
+        private void navView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+        {
+            if (args.SelectedItemContainer is NavigationViewItem nvi)
+            {
+                if (nvi.Tag is ContentPageType pageType)
+                {
+                    navigator.NavigateTo(pageType);
+                    return;
+                }
+                if (nvi.DataContext is MainNavigationItem navItem)
+                {
+                    navigator.NavigateTo(navItem.PageType);
+                    return;
+                }
+            }
+
+            if (args.SelectedItem is MainNavigationItem item)
+            {
+                navigator.NavigateTo(item.PageType);
+            }
         }
 
         // This is actually WindowClosing, called before window closed.
@@ -173,7 +246,9 @@ namespace Lively.UI.WinUI
                                 if (args[1].Equals("SHOW", StringComparison.OrdinalIgnoreCase))
                                 {
                                     contentFrame.Visibility = Visibility.Visible; //undo drop resource usage.
-                                    NativeMethods.ShowWindow(this.GetWindowHandleEx(), (uint)NativeMethods.SHOWWINDOW.SW_SHOW);
+                                    var hwnd = this.GetWindowHandleEx();
+                                    NativeMethods.ShowWindow(hwnd, (uint)NativeMethods.SHOWWINDOW.SW_SHOWNORMAL);
+                                    NativeMethods.SetForegroundWindow(hwnd);
                                 }
                             }
                             else if (args[0].Equals("LM", StringComparison.OrdinalIgnoreCase))

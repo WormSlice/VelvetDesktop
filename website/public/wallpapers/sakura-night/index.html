@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sakura nocturno</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#140f30}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Anime-style night: full moon, mountains over a lake, a cherry tree and falling petals the mouse blows away.
+// Canvas 2D, 30 fps, at most 1920 px wide; the static scene is drawn once and reused.
+const FPS = 30;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+let W, H, S, scene, tree, petals = [], stars = [], seed;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + (b - a) * rnd();
+const mouse = { x: -9999, y: -9999, vx: 0, vy: 0, t: 0 };
+
+function noise1(x, k) {
+  let v = 0, a = 1, n = 0;
+  for (let o = 0; o < 5; o++) { v += a * Math.sin(x * (o + 1) * 1.7 + k * (o + 3.1) + Math.sin(x * 0.7 * (o + 1) + k)); n += a; a *= 0.55; }
+  return v / n;
+}
+
+function buildScene() {
+  scene = document.createElement('canvas');
+  scene.width = W; scene.height = H;
+  const g = scene.getContext('2d');
+  const horizon = H * 0.74;
+  const sky = g.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#0a0d2b');
+  sky.addColorStop(0.5, '#241c52');
+  sky.addColorStop(0.85, '#5b3b78');
+  sky.addColorStop(1, '#8a5a8e');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, horizon);
+  // Moon and its halo.
+  const mx = W * 0.68, my = H * 0.24, mr = 95 * S;
+  const halo = g.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 5);
+  halo.addColorStop(0, 'rgba(255,225,240,0.45)');
+  halo.addColorStop(0.3, 'rgba(220,170,230,0.15)');
+  halo.addColorStop(1, 'rgba(200,150,220,0)');
+  g.fillStyle = halo;
+  g.fillRect(0, 0, W, horizon);
+  const disc = g.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+  disc.addColorStop(0, '#fffaf0');
+  disc.addColorStop(1, '#f6dfe6');
+  g.fillStyle = disc;
+  g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(200,170,190,0.13)';
+  [[-0.3, -0.1, 0.22], [0.25, 0.2, 0.16], [0.05, -0.4, 0.1], [-0.15, 0.35, 0.12]].forEach(([dx, dy, r]) => {
+    g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, r * mr, 0, Math.PI * 2); g.fill();
+  });
+  // Mountain layers, lighter with distance.
+  [['#3b2a62', 0.62, 0.11, 1.1, 3], ['#2a1e4b', 0.67, 0.08, 1.9, 7], ['#1b1436', 0.71, 0.05, 3.2, 11]].forEach(([col, base, amp, fr, k]) => {
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(0, horizon);
+    for (let x = 0; x <= W; x += 6) g.lineTo(x, H * (base - amp * (0.5 + 0.5 * noise1(x / W * fr * 3, k))));
+    g.lineTo(W, horizon); g.fill();
+  });
+  // Lake reflecting the sky, darker toward the viewer.
+  const lake = g.createLinearGradient(0, horizon, 0, H);
+  lake.addColorStop(0, '#4b3270');
+  lake.addColorStop(0.3, '#231a47');
+  lake.addColorStop(1, '#0b0a20');
+  g.fillStyle = lake;
+  g.fillRect(0, horizon, W, H - horizon);
+  // Far shore line.
+  g.fillStyle = '#120d28';
+  g.fillRect(0, horizon - 2 * S, W, 4 * S);
+}
+
+// The tree: recursive branches from the bottom-left corner, blossom clusters on the thin ends.
+function buildTree() {
+  tree = document.createElement('canvas');
+  tree.width = W; tree.height = H;
+  const g = tree.getContext('2d');
+  const blossoms = [];
+  g.lineCap = 'round';
+  function branch(x, y, a, len, wd, d) {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    const mx = (x + x2) / 2 + Math.cos(a + 1.57) * len * R(-0.12, 0.12), my = (y + y2) / 2 + Math.sin(a + 1.57) * len * R(-0.12, 0.12);
+    g.strokeStyle = d > 5 ? '#1a0f22' : '#25142c';
+    g.lineWidth = wd;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, x2, y2); g.stroke();
+    if (d <= 2 && rnd() < 0.85 && y2 < H * 0.95) blossoms.push([x2, y2, d]);
+    if (d === 0) return;
+    const n = d > 6 ? 2 : (rnd() < 0.6 ? 2 : 3);
+    for (let i = 0; i < n; i++) {
+      const spread = R(0.25, 0.6) * (i - (n - 1) / 2) * 1.6;
+      branch(x2, y2, a + spread + R(-0.15, 0.15) + 0.06, len * R(0.68, 0.8), wd * 0.68, d - 1);
+    }
+  }
+  branch(-60 * S, H + 40 * S, -1.05, 330 * S, 70 * S, 9);
+  branch(-80 * S, H * 0.35, -0.22, 260 * S, 46 * S, 8);
+  const cols = ['#f7a8c8', '#e58ab4', '#ffc9de', '#d27aa6', '#ffd9e8', '#b9628f'];
+  for (const [x, y, d] of blossoms) {
+    const n = 4 + d * 3, spread = (12 + d * 9) * S;
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * spread;
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.8;
+      g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      g.globalAlpha = R(0.55, 0.9);
+      g.beginPath(); g.arc(px, py, R(3.5, 8) * S, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+  // Moonlight on the blossoms facing the moon.
+  g.globalCompositeOperation = 'source-atop';
+  const lit = g.createRadialGradient(W * 0.68, H * 0.24, 0, W * 0.68, H * 0.24, W * 0.75);
+  lit.addColorStop(0, 'rgba(255,240,250,0.35)');
+  lit.addColorStop(1, 'rgba(255,240,250,0)');
+  g.fillStyle = lit;
+  g.fillRect(0, 0, W, H);
+}
+
+function makePetal(anywhere) {
+  const z = R(0.4, 1.4);
+  return { x: anywhere ? R(-0.1, 1.1) * W : R(-0.3, 0.6) * W, y: anywhere ? R(-0.1, 1) * H : R(-0.15, -0.02) * H, z,
+           vx: 0, vy: 0, a: R(0, 6.28), spin: R(-2, 2), flip: R(0, 6.28), fs: R(1.5, 3.5), col: rnd() < 0.5 ? '#ffc6dd' : '#ffe0ec' };
+}
+
+function build() {
+  seed = 7331;
+  buildScene();
+  buildTree();
+  stars = [];
+  for (let i = 0; i < 220; i++) stars.push({ x: rnd() * W, y: Math.pow(rnd(), 1.5) * H * 0.6, r: R(0.6, 1.8) * S, ph: rnd() * 6.28, f: R(0.5, 2) });
+  petals = [];
+  for (let i = 0; i < 150; i++) petals.push(makePetal(true));
+}
+
+function resize() {
+  const k = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+  W = c.width = Math.max(1, Math.round(innerWidth * k));
+  H = c.height = Math.max(1, Math.round(innerHeight * k));
+  S = H / 1080;
+  c.k = k;
+  build();
+}
+
+function drawReflection(t) {
+  // Moon path on the lake: short shimmering strokes.
+  const mx = W * 0.68, horizon = H * 0.74;
+  for (let i = 0; i < 46; i++) {
+    const v = i / 46, y = horizon + 8 * S + v * v * (H - horizon) * 0.9;
+    const wob = Math.sin(t * 1.3 + i * 1.7) * (8 + v * 30) * S;
+    const w = (30 + v * 160) * S * (0.6 + 0.4 * Math.sin(t * 0.9 + i * 2.3));
+    ctx.fillStyle = `rgba(255,214,236,${0.55 - v * 0.4})`;
+    ctx.fillRect(mx - w / 2 + wob, y, w, (1.5 + v * 3) * S);
+  }
+}
+
+function drawPetal(p) {
+  const s = 7 * S * p.z;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.a);
+  ctx.scale(1, Math.abs(Math.cos(p.flip)) * 0.8 + 0.2);
+  ctx.globalAlpha = Math.min(1, 0.35 + p.z * 0.5);
+  ctx.fillStyle = p.col;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.bezierCurveTo(s * 0.9, -s * 0.7, s * 0.8, s * 0.6, 0, s);
+  ctx.bezierCurveTo(-s * 0.8, s * 0.6, -s * 0.9, -s * 0.7, 0, -s);
+  ctx.fill();
+  ctx.restore();
+}
+
+let prevT = 0;
+function frame(t) {
+  const dt = Math.min(0.1, t - prevT); prevT = t;
+  ctx.drawImage(scene, 0, 0);
+  for (const s of stars) {
+    ctx.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.f + s.ph));
+    ctx.fillStyle = '#fff4fb';
+    ctx.fillRect(s.x, s.y, s.r, s.r);
+  }
+  ctx.globalAlpha = 1;
+  drawReflection(t);
+  ctx.drawImage(tree, 0, 0);
+  const wind = (40 + 30 * Math.sin(t * 0.25) + 25 * Math.max(0, Math.sin(t * 0.11))) * S;
+  const fresh = t - mouse.t < 0.25;
+  for (let i = 0; i < petals.length; i++) {
+    const p = petals[i];
+    let ax = (wind * p.z - p.vx) * 0.8, ay = (45 * S * p.z - p.vy) * 0.8;
+    if (fresh) {
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy, rad = 170 * S;
+      if (d2 < rad * rad) {
+        const d = Math.sqrt(d2) + 1, f = (1 - d / rad) * 2600 * S;
+        ax += dx / d * f + mouse.vx * 2.5; ay += dy / d * f + mouse.vy * 2.5;
+        p.spin += R(-4, 4) * dt * 10;
+      }
+    }
+    p.vx += ax * dt; p.vy += ay * dt;
+    p.x += (p.vx + Math.sin(t * 0.8 + p.flip) * 20 * S) * dt;
+    p.y += p.vy * dt;
+    p.a += p.spin * dt; p.flip += p.fs * dt;
+    if (p.y > H + 20 || p.x > W + 40 || p.x < -W * 0.4 || p.y < -H * 0.5) petals[i] = makePetal(false);
+    drawPetal(p);
+  }
+}
+
+addEventListener('mousemove', e => {
+  const k = c.k || 1, x = e.clientX * k, y = e.clientY * k, now = (performance.now() - start) / 1000;
+  const dtm = Math.max(0.016, now - mouse.t);
+  if (now - mouse.t < 0.5) { mouse.vx = (x - mouse.x) / dtm * 0.2; mouse.vy = (y - mouse.y) / dtm * 0.2; }
+  mouse.x = x; mouse.y = y; mouse.t = now;
+});
+addEventListener('resize', resize);
+resize();
+const start = performance.now() - 9000;
+let last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  frame((now - start) / 1000);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

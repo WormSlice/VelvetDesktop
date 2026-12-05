@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Neón arcade</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0a0418}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 r;
+uniform float t;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(vec2(i, 0.0)), hash(vec2(i + 1.0, 0.0)), f); }
+// smoothstep that also accepts reversed edges.
+float ss(float a, float b, float x) { float k = clamp((x - a) / (b - a), 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / r;
+  float ar = r.x / r.y;
+  vec2 p = vec2((uv.x - 0.5) * ar, uv.y);
+  float hz = 0.36;
+  vec3 col;
+
+  if (uv.y > hz) {
+    float k = (uv.y - hz) / (1.0 - hz);
+    col = mix(vec3(1.0, 0.36, 0.52), vec3(0.42, 0.10, 0.52), ss(0.0, 0.35, k));
+    col = mix(col, vec3(0.05, 0.02, 0.14), ss(0.3, 0.95, k));
+    // Stars.
+    vec2 g = floor(p * 140.0), f = fract(p * 140.0) - 0.5;
+    float s = hash(g);
+    if (s > 0.986) col += vec3(0.9, 0.85, 1.0) * ss(0.3, 0.0, length(f)) * ss(0.35, 0.8, k) * (0.55 + 0.45 * sin(t * 2.0 + s * 80.0));
+    // Striped sun.
+    vec2 sc = vec2(0.0, hz + 0.25);
+    float R = 0.23, d = length(p - sc);
+    vec3 sun = mix(vec3(1.0, 0.93, 0.35), vec3(1.0, 0.22, 0.58), ss(sc.y + R, sc.y - R, uv.y));
+    float below = sc.y - uv.y;
+    float gap = below > 0.0 ? ss(0.0, R, below) * 0.55 : 0.0;
+    float stripe = step(gap, fract(below * 26.0 + t * 0.35));
+    col += vec3(1.0, 0.3, 0.6) * exp(-max(d - R, 0.0) * 7.0) * 0.45;
+    col = mix(col, sun, ss(R + 0.003, R - 0.003, d) * stripe);
+    // Mountains, taller at the sides so the sun shows, with a neon rim and contour lines.
+    float m = hz + 0.012 + (0.05 + 0.13 * ss(0.12, 0.85, abs(p.x))) * (0.55 * noise(p.x * 9.0 + 3.0) + 0.45 * noise(p.x * 21.0));
+    if (uv.y < m) {
+      float depth = m - uv.y;
+      col = mix(vec3(0.10, 0.02, 0.18), vec3(0.03, 0.0, 0.08), ss(0.0, 0.08, depth));
+      col += vec3(1.0, 0.25, 0.75) * 0.25 * ss(0.35, 0.5, abs(fract(depth * 70.0) - 0.5)) * ss(0.12, 0.0, depth);
+    }
+    col += vec3(0.25, 0.95, 1.0) * exp(-abs(uv.y - m) * r.y * 0.6) * 0.9;
+  } else {
+    // Perspective grid running toward the viewer.
+    float dy = hz - uv.y;
+    float z = 1.0 / dy;
+    float gx = p.x * z * 1.1, gz = z * 0.9 + t * 1.4;
+    float fx = z * 1.1 / r.y, fy = 0.9 / (dy * dy) / r.y;
+    float lx = 1.0 - ss(fx * 0.7, fx * 2.4, 0.5 - abs(fract(gx) - 0.5));
+    float lz = 1.0 - ss(fy * 0.7, fy * 2.4, 0.5 - abs(fract(gz) - 0.5));
+    float fog = exp(-z * 0.035) * ss(1.2, 0.2, fy);
+    col = mix(vec3(0.05, 0.0, 0.12), vec3(0.35, 0.05, 0.35), ss(0.12, 0.0, dy));
+    col += vec3(1.0, 0.18, 0.78) * max(lx, lz) * fog * 1.3;
+    col += vec3(1.0, 0.35, 0.65) * exp(-dy * 30.0) * 0.55;
+    // Sun reflection.
+    col += vec3(1.0, 0.45, 0.4) * exp(-abs(p.x) * 6.0) * ss(0.2, 0.0, dy) * 0.25;
+  }
+  col *= 0.92 + 0.08 * sin(gl_FragCoord.y * 1.6);
+  col *= 1.0 - 0.35 * pow(length(uv - 0.5) * 1.25, 2.5);
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script>
+// Rendered at 3/4 resolution and 30 fps: the grid lines need more pixels than soft gradients do.
+const SCALE = 0.75, FPS = 30;
+const c = document.getElementById('c');
+const gl = c.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.0,1.0);}'));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+gl.bindAttribLocation(prog, 0, 'a');
+gl.linkProgram(prog);
+gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const uR = gl.getUniformLocation(prog, 'r'), uT = gl.getUniformLocation(prog, 't');
+function resize() {
+  c.width = Math.max(1, Math.round(innerWidth * devicePixelRatio * SCALE));
+  c.height = Math.max(1, Math.round(innerHeight * devicePixelRatio * SCALE));
+  gl.viewport(0, 0, c.width, c.height);
+}
+addEventListener('resize', resize);
+resize();
+const start = performance.now();
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  gl.uniform2f(uR, c.width, c.height);
+  gl.uniform1f(uT, (now - start) / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

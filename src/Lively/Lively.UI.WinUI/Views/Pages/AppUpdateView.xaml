@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Lively.UI.WinUI.Views.Pages.AppUpdateView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -64,7 +64,7 @@
                     <ScrollViewer MaxHeight="300">
                         <TextBlock Text="{Binding UpdateChangelogError, Mode=OneWay}" TextWrapping="Wrap" />
                     </ScrollViewer>
-                    <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/wiki/Common-Problems" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/wiki/Common-Problems">
+                    <HyperlinkButton NavigateUri="https://github.com/wallpaperly/wiki" ToolTipService.ToolTip="https://github.com/wallpaperly/wiki">
                         <HyperlinkButton.Content>
                             <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                         </HyperlinkButton.Content>

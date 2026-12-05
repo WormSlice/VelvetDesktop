@@ -1,0 +1,517 @@
+<Page
+    x:Class="Lively.UI.WinUI.Views.Pages.ModsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:customConverters="using:Lively.UI.WinUI.Helpers.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:Lively.Models"
+    xmlns:pages="using:Lively.UI.WinUI.Views.Pages"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <customConverters:BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    </Page.Resources>
+
+    <Grid Margin="24,12,24,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--  Header Section  -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock
+                    x:Name="TitleText"
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Text="Mods del Sistema" />
+                <TextBlock
+                    x:Name="SubtitleText"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Módulos de personalización para Windows 11 / 10. Modifica la barra de tareas, buscador de aplicaciones y efectos de ventana." />
+            </StackPanel>
+
+            <!--  Quick Actions  -->
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <!--  Live Liquid Glass: refracts what is behind in real time, but then Windows leaves those panels out of screen captures  -->
+                <ToggleSwitch
+                    x:Name="LiveGlassSwitch"
+                    MinWidth="0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Cristal en vivo"
+                    OffContent="Cristal en vivo"
+                    OnContent="Cristal en vivo"
+                    Toggled="LiveGlassSwitch_Toggled"
+                    ToolTipService.ToolTip="Activado: el Liquid Glass del Centro de Control, menús, búsqueda, menú de inicio y widgets muestra en vivo lo que hay detrás (un video, una página...), pero Windows los deja fuera de capturas y grabaciones de pantalla. Desactívalo para grabar: el cristal usará una imagen fija." />
+                <Button
+                    Command="{x:Bind ViewModel.RefreshCommand}"
+                    ToolTipService.ToolTip="Actualizar lista de mods">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                        <TextBlock Text="Actualizar" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  Tab Bar & Filters  -->
+        <Border
+            Grid.Row="1"
+            Margin="0,0,0,16"
+            Padding="0,0,0,12"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!--  Tabs  -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Click="TabMyMods_Click"
+                        Padding="12,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xEA86;" />
+                            <TextBlock x:Name="MyTabText" Text="Mis Mods" FontWeight="SemiBold" />
+                            <TextBlock
+                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.InstalledCount, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!--  Category Filter  -->
+                <StackPanel
+                    Grid.Column="2"
+                    Margin="16,0,0,0"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsModsSection, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Text="Categoría:" />
+                    <ComboBox
+                        MinWidth="140"
+                        ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.SelectedCategory, Mode=TwoWay}"
+                        SelectionChanged="CategoryFilter_SelectionChanged" />
+                </StackPanel>
+
+                <!--  Search Box  -->
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    Grid.Column="3"
+                    Width="190"
+                    Margin="12,0,0,0"
+                    PlaceholderText="Buscar mod..."
+                    QueryIcon="Find"
+                    Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay}" />
+            </Grid>
+        </Border>
+
+        <!--  Main Content Area  -->
+        <ScrollViewer x:Name="ModsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16">
+
+                <!--  LAYERS: big cards with a preview; a click opens the layer's detail page  -->
+                <ItemsControl
+                    ItemsSource="{x:Bind ViewModel.FilteredInstalledMods, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ShowLayers, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <toolkit:WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:DesktopModModel">
+                            <Button
+                                Width="420"
+                                Margin="6"
+                                Padding="0"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch"
+                                AutomationProperties.Name="{x:Bind Name}"
+                                Click="LayerCard_Click"
+                                CornerRadius="12">
+                                <StackPanel>
+                                    <Grid Height="236">
+                                        <Image Source="{x:Bind pages:ModsView.PreviewFor(Id)}" Stretch="UniformToFill" />
+                                        <Border
+                                            Margin="12"
+                                            Padding="10,4"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            Background="#E6FF6A45"
+                                            CornerRadius="10"
+                                            Visibility="{x:Bind IsEnabled, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="#1A0A05" Text="Activa" />
+                                        </Border>
+                                    </Grid>
+                                    <Grid Padding="16,12,16,14" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock FontSize="17" FontWeight="SemiBold" Text="{x:Bind Name}" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="{x:Bind Category}" />
+                                            <TextBlock
+                                                Margin="0,4,0,0"
+                                                FontSize="12.5"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                MaxLines="2"
+                                                Text="{x:Bind pages:ModsView.TaglineFor(Id)}"
+                                                TextTrimming="CharacterEllipsis"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                                            <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="Ver capa" />
+                                            <FontIcon FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Glyph="&#xE76C;" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!--  VIEW 1: Mis Mods del Sistema  -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.IsMyModsTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <!--  Installed Mods Grid  -->
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.FilteredInstalledMods, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsModsSection, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <!--  WrapPanel sizes each card to its own content; ItemsWrapGrid clipped taller cards to the first one's height.  -->
+                                <toolkit:WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:DesktopModModel">
+                                <Border
+                                    Width="320"
+                                    Margin="5"
+                                    Padding="12,10"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Grid RowSpacing="6">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <!--  Header: icon, name, category and toggle  -->
+                                        <Grid Grid.Row="0" ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                CornerRadius="6">
+                                                <FontIcon
+                                                    FontSize="15"
+                                                    Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    Glyph="{x:Bind IconGlyph}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Text="{x:Bind Name}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{x:Bind Category}" /><Run Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text=" &#x2022; " /><Run Foreground="{ThemeResource AccentFillColorDefaultBrush}" Text="{x:Bind Compatibility}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <ToggleSwitch
+                                                Grid.Column="2"
+                                                MinWidth="0"
+                                                Margin="0,0,-12,0"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind Name}"
+                                                IsOn="{x:Bind IsEnabled, Mode=OneWay}"
+                                                OffContent=""
+                                                OnContent=""
+                                                Toggled="ModToggle_Toggled" />
+                                        </Grid>
+
+                                        <!--  Description: two lines, the whole text in the tooltip  -->
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            MaxLines="2"
+                                            Text="{x:Bind Description}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="Wrap"
+                                            ToolTipService.ToolTip="{x:Bind Description}" />
+
+                                        <!--  Theme, and the rest of the settings behind the options button  -->
+                                        <Grid Grid.Row="2" ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Plantilla"
+                                                ItemsSource="{x:Bind Themes}"
+                                                SelectedItem="{x:Bind SelectedTheme, Mode=TwoWay}"
+                                                SelectionChanged="ModTheme_SelectionChanged"
+                                                ToolTipService.ToolTip="Plantilla / tema visual"
+                                                Visibility="{x:Bind HasThemes, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <Button
+                                                Grid.Column="1"
+                                                AutomationProperties.Name="Opciones"
+                                                ToolTipService.ToolTip="Opciones"
+                                                Visibility="{x:Bind HasOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <FontIcon FontSize="14" Glyph="&#xE713;" />
+                                                <Button.Flyout>
+                                                    <Flyout Opening="OptionsFlyout_Opening" Placement="Bottom">
+                                                        <StackPanel Width="290" Spacing="6">
+                                                            <TextBlock
+                                                                Margin="0,0,0,4"
+                                                                FontWeight="SemiBold"
+                                                                Text="{x:Bind Name}" />
+                                                            <!--  Tahoe Specific Options  -->
+                                                            <StackPanel Spacing="2" Visibility="{x:Bind IsTahoeMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                <CheckBox
+                                                                    Content="Aplicar fondo de pantalla GlassOS (día / noche)"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind ApplyThemeWallpaper, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <CheckBox
+                                                                    Content="Cambiar también el modo claro/oscuro de Windows"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind SyncWindowsTheme, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <CheckBox
+                                                                    Content="Minimizar hacia el Dock (reinicia el Explorador al activar/desactivar)"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind MinimizeToDock, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                            </StackPanel>
+
+                                                            <!--  Velvet Desktop Options  -->
+                                                            <StackPanel Spacing="2" Visibility="{x:Bind IsDeskMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                <Grid Margin="0,0,0,4" ColumnSpacing="8">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Text="Color de acento:" />
+                                                                    <ComboBox
+                                                                        Grid.Column="1"
+                                                                        HorizontalAlignment="Stretch"
+                                                                        FontSize="12"
+                                                                        Loaded="AccentCombo_Loaded"
+                                                                        SelectionChanged="AccentCombo_SelectionChanged">
+                                                                        <x:String>Coral</x:String>
+                                                                        <x:String>Malva</x:String>
+                                                                        <x:String>Rosa</x:String>
+                                                                        <x:String>Rojo</x:String>
+                                                                        <x:String>Melocotón</x:String>
+                                                                        <x:String>Amarillo</x:String>
+                                                                        <x:String>Verde</x:String>
+                                                                        <x:String>Turquesa</x:String>
+                                                                        <x:String>Azul</x:String>
+                                                                    </ComboBox>
+                                                                </Grid>
+                                                                <CheckBox
+                                                                    Content="Mostrar la barra superior"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind ShowTopBar, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <CheckBox
+                                                                    Content="Aumentar los iconos del Dock al pasar el mouse"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind DockMagnify, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <CheckBox
+                                                                    Content="Cambiar también el modo claro/oscuro de Windows"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind SyncWindowsTheme, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <Grid Margin="0,6,0,0">
+                                                                    <TextBlock Text="Tamaño de los iconos del Dock:" FontSize="11" FontWeight="SemiBold" />
+                                                                    <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{ThemeResource AccentFillColorDefaultBrush}" FontWeight="SemiBold" Text="{x:Bind DockIconSize, Mode=OneWay}" />
+                                                                </Grid>
+                                                                <Slider Minimum="36" Maximum="64" StepFrequency="2" Value="{x:Bind DockIconSize, Mode=TwoWay}" ValueChanged="ModSlider_ValueChanged" />
+                                                            </StackPanel>
+
+                                                            <!--  Taskbar mod: edge, where the apps sit, and the clock's side  -->
+                                                            <StackPanel Spacing="6" Visibility="{x:Bind IsTaskbarMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                <ComboBox HorizontalAlignment="Stretch" FontSize="12" Header="Posición de la barra" Loaded="TaskbarEdge_Loaded" SelectionChanged="TaskbarEdge_Changed">
+                                                                    <x:String>Automática (la de Windows)</x:String>
+                                                                    <x:String>Abajo</x:String>
+                                                                    <x:String>Arriba</x:String>
+                                                                    <x:String>Izquierda</x:String>
+                                                                    <x:String>Derecha</x:String>
+                                                                </ComboBox>
+                                                                <ComboBox HorizontalAlignment="Stretch" FontSize="12" Header="Apps" Loaded="TaskbarAlign_Loaded" SelectionChanged="TaskbarAlign_Changed">
+                                                                    <x:String>Al centro</x:String>
+                                                                    <x:String>Al inicio (izquierda / arriba)</x:String>
+                                                                    <x:String>Al final (derecha / abajo)</x:String>
+                                                                </ComboBox>
+                                                                <CheckBox
+                                                                    Content="Reloj e iconos al inicio de la barra"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind TrayAtStart, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                            </StackPanel>
+
+                                                            <StackPanel Spacing="6" Visibility="{x:Bind HasBlurSlider, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                <StackPanel Spacing="2">
+                                                                    <Grid>
+                                                                        <TextBlock Text="Nivel de Desenfoque (Blur):" FontSize="11" FontWeight="SemiBold" />
+                                                                        <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{ThemeResource AccentFillColorDefaultBrush}" FontWeight="SemiBold" Text="{x:Bind GlassBlur, Mode=OneWay}" />
+                                                                    </Grid>
+                                                                    <Slider Minimum="1" Maximum="100" StepFrequency="1" Value="{x:Bind GlassBlur, Mode=TwoWay}" ValueChanged="ModSlider_ValueChanged" />
+                                                                </StackPanel>
+                                                            </StackPanel>
+
+                                                            <!--  Start Menu Specific Options  -->
+                                                            <StackPanel Spacing="2" Visibility="{x:Bind IsStartMenuMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                <CheckBox
+                                                                    Content="Ocultar sección de recomendados y recientes"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind HideRecommended, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                                <CheckBox
+                                                                    Content="Modo compacto para búsquedas rápidas"
+                                                                    FontSize="11"
+                                                                    IsChecked="{x:Bind IsCompactMode, Mode=TwoWay}"
+                                                                    Click="ModOption_Changed" />
+                                                            </StackPanel>
+
+                                                            <!--  Invisible Borders Option  -->
+                                                            <CheckBox
+                                                                Content="Aplicar a ventanas y diálogos del sistema"
+                                                                FontSize="11"
+                                                                IsChecked="{x:Bind SpecialWindows, Mode=TwoWay}"
+                                                                Click="ModOption_Changed"
+                                                                Visibility="{x:Bind IsBordersMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                                            <!--  Autohide Option  -->
+                                                            <CheckBox
+                                                                Content="Reaparecer iconos al pasar el ratón"
+                                                                FontSize="11"
+                                                                IsChecked="{x:Bind ClickThrough, Mode=TwoWay}"
+                                                                Click="ModOption_Changed"
+                                                                Visibility="{x:Bind IsAutohideMod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                        </StackPanel>
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!--  Layer detail: what the layer brings, its pieces with switches, and turning it on  -->
+        <ScrollViewer
+            x:Name="LayerDetail"
+            Grid.Row="0"
+            Grid.RowSpan="3"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="Collapsed">
+            <StackPanel MaxWidth="1100" Padding="0,0,0,24" Spacing="18">
+                <Button Background="Transparent" BorderThickness="0" Click="LayerBack_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="12" Glyph="&#xE72B;" />
+                        <TextBlock Text="Capas de personalización" />
+                    </StackPanel>
+                </Button>
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <Border CornerRadius="14">
+                        <Image x:Name="DetailImage" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="10">
+                        <TextBlock x:Name="DetailCategory" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock x:Name="DetailName" FontSize="28" FontWeight="SemiBold" />
+                        <TextBlock x:Name="DetailTagline" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <ComboBox
+                            x:Name="DetailTheme"
+                            MinWidth="220"
+                            Header="Tema"
+                            SelectionChanged="DetailTheme_SelectionChanged" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="DetailToggle" MinWidth="160" Click="DetailToggle_Click" Style="{ThemeResource AccentButtonStyle}" />
+                            <Button x:Name="DetailHut" Click="DetailHut_Click" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="13" Glyph="&#xE8A7;" />
+                                    <TextBlock Text="Elegir fondo en DesktopHut" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="DetailStatus" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Qué cambia" />
+                        <StackPanel x:Name="DetailChanges" Spacing="8" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Qué incluye" />
+                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Apaga lo que no quieras de esta capa." TextWrapping="Wrap" />
+                        <StackPanel x:Name="DetailParts" Spacing="6" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock
+                    x:Name="DetailCredit"
+                    FontSize="11.5"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="Los fondos de DesktopHut son de sus autores y de DesktopHut: se descargan desde su web, para uso personal. Las vistas previas son de Velvet Desktop."
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

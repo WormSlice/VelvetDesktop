@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Lively.UI.WinUI.Views.Pages.DepthEstimateWallpaperView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -139,7 +139,7 @@
         <!--  Error message  -->
         <StackPanel Margin="5" Visibility="{Binding ErrorText, Converter={StaticResource StringVisibilityConverter}, Mode=OneWay}">
             <TextBlock Foreground="Red" Text="{Binding ErrorText}" />
-            <HyperlinkButton Content="https://github.com/rocksdanister/lively/wiki/machine-learning" NavigateUri="https://github.com/rocksdanister/lively/wiki/machine-learning" />
+            <HyperlinkButton Content="https://github.com/wallpaperly/wiki" NavigateUri="https://github.com/wallpaperly/wiki" />
         </StackPanel>
 
         <!--  ref: https://github.com/huynhsontung/Screenbox/blob/main/Screenbox/Pages/PlayerPage.xaml  -->

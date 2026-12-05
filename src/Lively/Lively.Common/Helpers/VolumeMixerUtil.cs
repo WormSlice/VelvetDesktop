@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -54,6 +54,30 @@ namespace Lively.Common.Helpers
             Guid guid = Guid.Empty;
             volume.SetMute(mute, ref guid);
             Marshal.ReleaseComObject(volume);
+        }
+
+        public static float GetMasterPeakValue()
+        {
+            try
+            {
+                var deviceEnumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                if (deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out IMMDevice speakers) == 0 && speakers != null)
+                {
+                    Guid IID_IAudioMeterInformation = typeof(IAudioMeterInformation).GUID;
+                    if (speakers.Activate(ref IID_IAudioMeterInformation, 0, IntPtr.Zero, out object o) == 0 && o is IAudioMeterInformation meter)
+                    {
+                        meter.GetPeakValue(out float peak);
+                        Marshal.ReleaseComObject(meter);
+                        Marshal.ReleaseComObject(speakers);
+                        Marshal.ReleaseComObject(deviceEnumerator);
+                        return peak;
+                    }
+                    Marshal.ReleaseComObject(speakers);
+                }
+                Marshal.ReleaseComObject(deviceEnumerator);
+            }
+            catch { }
+            return 0f;
         }
 
         private static ISimpleAudioVolume GetVolumeObject(int pid)
@@ -227,5 +251,20 @@ namespace Lively.Common.Helpers
         [PreserveSig]
         int SetDuckingPreference(bool optOut);
     }
-    
+
+    [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioMeterInformation
+    {
+        [PreserveSig]
+        int GetPeakValue(out float pfPeak);
+
+        [PreserveSig]
+        int GetMeteringChannelCount(out uint pnChannelCount);
+
+        [PreserveSig]
+        int GetChannelsPeakValues(uint u32ChannelCount, [In] IntPtr afPeakValues);
+
+        [PreserveSig]
+        int QueryHardwareSupport(out uint pdwHardwareSupportMask);
+    }
 }

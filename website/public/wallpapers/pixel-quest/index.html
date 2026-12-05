@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aventura pixel</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Retro side-scroller: a little adventurer runs through parallax hills, jumps rocks and slimes and collects coins.
+// Drawn at 216 px tall and scaled up with hard pixels; day, sunset or night follows the clock.
+const FPS = 30, PH = 216, PERIOD = 512, SPEED = 46;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+let PW, GY, pal, palName, sky, far, hills, tile, clouds = [], stars = [];
+let seed = 99;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + (b - a) * rnd();
+
+const PALETTES = {
+  day: { sky: ['#3d8ef0', '#6db8ff', '#b8e3ff'], far: '#7b8fd8', farDark: '#6474c0', snow: '#eef4ff', hill: '#45a85e', hillTop: '#6fd07a', tree: '#226b3e', treeDark: '#185331', trunk: '#6b4430',
+         grass: '#5ccc58', grassTop: '#9cf07a', dirt: '#93603d', dirtDark: '#73492f', cloud: '#ffffff', cloudShade: '#cfe4ff', body: '#fff3a0', glow: 'rgba(255,250,200,0.25)' },
+  sunset: { sky: ['#2f2f7a', '#c8558f', '#ffb065'], far: '#6c4a8c', farDark: '#553a72', snow: '#ffc9b8', hill: '#55613f', hillTop: '#8a8a4a', tree: '#2e3f2c', treeDark: '#222f22', trunk: '#4b3024',
+            grass: '#7a8c3e', grassTop: '#c9b55a', dirt: '#7a4a35', dirtDark: '#5c3628', cloud: '#ffd2c2', cloudShade: '#e08aa0', body: '#ffd27a', glow: 'rgba(255,170,90,0.3)' },
+  night: { sky: ['#070b24', '#121a45', '#26336b'], far: '#26305e', farDark: '#1d254c', snow: '#9eabdc', hill: '#1d3c3c', hillTop: '#2c5a52', tree: '#11272a', treeDark: '#0b1c1f', trunk: '#2a2230',
+           grass: '#2a5a4a', grassTop: '#4a8a6a', dirt: '#3e2c33', dirtDark: '#2c1f26', cloud: '#5a6aa0', cloudShade: '#3e4c80', body: '#f4f1d8', glow: 'rgba(220,230,255,0.18)' },
+};
+
+function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function pickPalette() {
+  const h = new Date().getHours();
+  return (h >= 7 && h < 17) ? 'day' : ((h >= 17 && h < 20) || (h >= 5 && h < 7)) ? 'sunset' : 'night';
+}
+
+// Sky with Bayer-dithered bands, plus the sun or moon and stars, built once.
+function buildSky() {
+  sky = document.createElement('canvas');
+  sky.width = PW; sky.height = PH;
+  const g = sky.getContext('2d'), img = g.createImageData(PW, PH), d = img.data;
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const cols = pal.sky.map(hex), bands = 6;
+  for (let y = 0; y < PH; y++) {
+    const t = Math.min(1, y / (GY - 20)) * (cols.length - 1);
+    const i0 = Math.min(cols.length - 2, Math.floor(t));
+    const f = Math.round((t - i0) * bands) / bands;
+    for (let x = 0; x < PW; x++) {
+      const th = (bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      const fr = (t - i0) * bands % 1 > th ? Math.min(1, f + 1 / bands) : f;
+      const a = cols[i0], b = cols[i0 + 1], k = (y * PW + x) * 4;
+      d[k] = a[0] + (b[0] - a[0]) * fr; d[k + 1] = a[1] + (b[1] - a[1]) * fr; d[k + 2] = a[2] + (b[2] - a[2]) * fr; d[k + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const cx = palName === 'sunset' ? Math.round(PW * 0.7) : Math.round(PW * 0.78);
+  const cy = palName === 'sunset' ? GY - 52 : 34, r = palName === 'sunset' ? 20 : 11;
+  g.fillStyle = pal.glow;
+  disc(g, cx, cy, r + 8);
+  g.fillStyle = pal.body;
+  disc(g, cx, cy, r);
+  if (palName === 'night') { g.fillStyle = pal.sky[1]; disc(g, cx + 5, cy - 3, r - 2); }
+  if (palName === 'sunset') { g.fillStyle = pal.sky[2]; for (let k = 0; k < 4; k++) g.fillRect(cx - r, cy + 6 + k * 4, r * 2 + 1, 1 + (k >> 1)); }
+}
+function disc(g, cx, cy, r) { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } }
+
+function wrapDist(a, b) { const d = Math.abs(a - b) % PERIOD; return Math.min(d, PERIOD - d); }
+
+function buildFar() {
+  far = document.createElement('canvas');
+  far.width = PERIOD; far.height = PH;
+  const g = far.getContext('2d');
+  const peaks = [];
+  for (let i = 0; i < 9; i++) peaks.push({ x: i * PERIOD / 9 + R(-15, 15), h: R(46, 92), s: R(0.75, 1.15) });
+  for (let x = 0; x < PERIOD; x++) {
+    let best = 0, rising = true;
+    for (const p of peaks) {
+      const h = p.h - wrapDist(x, p.x) * p.s;
+      if (h > best) { best = h; rising = ((p.x - x + PERIOD * 1.5) % PERIOD) - PERIOD / 2 > 0; }
+    }
+    const top = Math.round(GY - 6 - best);
+    g.fillStyle = rising ? pal.far : pal.farDark;
+    g.fillRect(x, top, 1, PH - top);
+    if (best > 70) { g.fillStyle = pal.snow; g.fillRect(x, top, 1, Math.round((best - 70) * 0.5) + 2); }
+  }
+}
+
+function pine(g, x, base, h) {
+  g.fillStyle = pal.trunk;
+  g.fillRect(x - 1, base - 3, 2, 3);
+  const tiers = 3, th = Math.round((h - 3) / tiers) + 2;
+  for (let t = 0; t < tiers; t++) {
+    const top = base - 3 - (tiers - t) * (th - 2) - 2, maxW = Math.round(h * 0.45) - t * 2;
+    for (let y = 0; y < th; y++) {
+      const w = Math.max(1, Math.round(maxW * (y + 1) / th));
+      g.fillStyle = pal.tree;
+      g.fillRect(x - w, top + y, w, 1);
+      g.fillStyle = pal.treeDark;
+      g.fillRect(x, top + y, w, 1);
+    }
+  }
+}
+
+function buildHills() {
+  hills = document.createElement('canvas');
+  hills.width = PERIOD; hills.height = PH;
+  const g = hills.getContext('2d');
+  const hy = x => Math.round(GY - 26 - 10 * Math.sin(x / PERIOD * Math.PI * 4) - 6 * Math.sin(x / PERIOD * Math.PI * 10 + 1));
+  for (let x = 0; x < PERIOD; x++) {
+    const y = hy(x);
+    g.fillStyle = pal.hill; g.fillRect(x, y, 1, PH - y);
+    g.fillStyle = pal.hillTop; g.fillRect(x, y, 1, 2);
+  }
+  for (let x = 8; x < PERIOD - 8; x += Math.round(R(14, 34))) pine(g, x, hy(x) + 2, Math.round(R(14, 24)));
+}
+
+function buildTile() {
+  tile = document.createElement('canvas');
+  tile.width = 16; tile.height = 40;
+  const g = tile.getContext('2d');
+  g.fillStyle = pal.dirt; g.fillRect(0, 0, 16, 40);
+  g.fillStyle = pal.grass; g.fillRect(0, 0, 16, 5);
+  g.fillStyle = pal.grassTop; g.fillRect(0, 0, 16, 1);
+  g.fillRect(3, 0, 1, 2); g.fillRect(11, 0, 1, 3);
+  g.fillStyle = pal.grass; g.fillRect(6, 5, 2, 1); g.fillRect(13, 5, 1, 2);
+  g.fillStyle = pal.dirtDark;
+  [[2, 9], [9, 12], [5, 17], [13, 20], [1, 24], [8, 28], [12, 33], [4, 36]].forEach(([x, y]) => g.fillRect(x, y, 2, 1));
+  g.fillRect(0, 14, 16, 1);
+}
+
+function cloudSprite(w) {
+  const cv = document.createElement('canvas'), h = Math.round(w * 0.35);
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.fillStyle = pal.cloud;
+  g.fillRect(0, Math.round(h * 0.55), w, Math.round(h * 0.45));
+  g.fillRect(Math.round(w * 0.15), Math.round(h * 0.25), Math.round(w * 0.5), h);
+  g.fillRect(Math.round(w * 0.3), 0, Math.round(w * 0.3), h);
+  g.fillRect(Math.round(w * 0.55), Math.round(h * 0.3), Math.round(w * 0.3), h);
+  g.fillStyle = pal.cloudShade;
+  g.fillRect(0, h - 2, w, 2);
+  return cv;
+}
+
+function build() {
+  seed = 99;
+  palName = pickPalette();
+  pal = PALETTES[palName];
+  buildSky(); buildFar(); buildHills(); buildTile();
+  clouds = [];
+  for (let i = 0; i < 5; i++) clouds.push({ img: cloudSprite(Math.round(R(26, 52))), x: R(0, PW), y: Math.round(R(10, 70)), v: R(2, 5) });
+  stars = [];
+  if (palName === 'night') for (let i = 0; i < 70; i++) stars.push({ x: Math.round(R(0, PW)), y: Math.round(R(0, GY - 70)), ph: R(0, 6.28) });
+}
+
+function resize() {
+  PW = Math.max(200, Math.round(PH * innerWidth / Math.max(1, innerHeight)));
+  c.width = PW; c.height = PH;
+  GY = PH - 36;
+  build();
+}
+
+// Sprites: one character per pixel; '.' is empty.
+const COLORS = { K: '#1a1c2c', H: '#8b4a2b', S: '#f6c99b', W: '#ffffff', C: '#e43b44', B: '#3b6fd6', D: '#2a4fa8', L: '#333c57' };
+const TOP = [
+  '....KKKKK...',
+  '...KHHHHHK..',
+  '..KHHHHHHHK.',
+  '..KHHSSSSK..',
+  '..KHSSWKSK..',
+  '..KSSSSSSK..',
+  '...KKSSKK...',
+  '..KCKBBBK...',
+  '.KCCKBBBBK..',
+  '.KCKBDBBSK..',
+  '..K.KBBBBK..',
+  '...KKDDKK...'];
+const LEGS = {
+  run1: ['...KLK.KLK..', '..KLK...KLK.', '..KK.....KK.'],
+  run2: ['....KLKLK...', '....KLKLK...', '....KKKKK...'],
+  jump: ['..KLLKKLLK..', '..KKK..KKK..', '............'] };
+const SLIME = [
+  '...KKKK...',
+  '..KGGGGK..',
+  '.KGGGGGGK.',
+  '.KGWKGWKGK',
+  'KGGGGGGGGK',
+  'KGGGGGGGGK',
+  '.KKKKKKKK.'];
+const ROCK = [
+  '...KKKK...',
+  '..KQQQPK..',
+  '.KQQQQPPK.',
+  'KQQQQPPPPK',
+  'KPPPPPPPPK',
+  '.KKKKKKKK.'];
+Object.assign(COLORS, { G: '#4fd06a', Q: '#9aa0b4', P: '#6d7288' });
+function sprite(rows, x, y, flip) {
+  for (let j = 0; j < rows.length; j++) {
+    const row = rows[j];
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '.') continue;
+      ctx.fillStyle = COLORS[ch];
+      ctx.fillRect(x + (flip ? row.length - 1 - i : i), y + j, 1, 1);
+    }
+  }
+}
+
+const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
+               5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111', x: '000101010101000' };
+function text(str, x, y, col) {
+  for (const ch of str) {
+    const f = FONT[ch];
+    for (let i = 0; i < 15; i++) if (f[i] === '1') { ctx.fillStyle = col; ctx.fillRect(x + i % 3, y + Math.floor(i / 3), 1, 1); }
+    x += 4;
+  }
+}
+function coin(x, y, t) {
+  const w = [6, 4, 2, 4][Math.floor(t * 8) % 4];
+  const x0 = Math.round(x + (6 - w) / 2), y0 = Math.round(y);
+  ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x0, y0 + 1, w, 6); ctx.fillRect(x0 + (w > 2 ? 1 : 0), y0, Math.max(1, w - 2), 8);
+  ctx.fillStyle = '#f7d51d'; ctx.fillRect(x0 + (w > 2 ? 1 : 0), y0 + 1, Math.max(1, w - 2), 6);
+  if (w > 2) { ctx.fillStyle = '#fff7a8'; ctx.fillRect(x0 + 1, y0 + 2, 1, 3); }
+}
+
+// World state.
+const hero = { x: 0, y: 0, vy: 0, air: false };
+let things = [], sparks = [], score = 0, nextSpawn = 1.5, prevT = 0;
+
+function spawn() {
+  const x = PW + 12, kind = rnd() < 0.5 ? 'rock' : 'slime';
+  things.push({ kind, x, y: GY - (kind === 'rock' ? 6 : 7) });
+  // An arc of coins over the obstacle, or a row on the ground before it.
+  if (rnd() < 0.7) for (let i = -1; i <= 1; i++) things.push({ kind: 'coin', x: x + 2 + i * 10, y: GY - 34 + Math.abs(i) * 6 });
+  else for (let i = 0; i < 3; i++) things.push({ kind: 'coin', x: x - 46 + i * 10, y: GY - 12 });
+}
+
+function update(dt, t) {
+  nextSpawn -= dt;
+  if (nextSpawn <= 0) { spawn(); nextSpawn = R(2.2, 4.5); }
+  for (const th of things) th.x -= SPEED * dt * (th.kind === 'slime' ? 1.15 : 1);
+  hero.x = Math.round(PW * 0.28);
+  const ahead = things.find(th => th.kind !== 'coin' && th.x - hero.x > 4 && th.x - hero.x < 24);
+  if (ahead && !hero.air) { hero.vy = -150; hero.air = true; }
+  if (hero.air) {
+    hero.vy += 430 * dt; hero.y += hero.vy * dt;
+    if (hero.y >= 0) { hero.y = 0; hero.vy = 0; hero.air = false; }
+  }
+  const hx = hero.x, hy = GY - 15 + hero.y;
+  for (const th of things) {
+    if (th.kind === 'coin' && !th.got && th.x + 6 > hx + 2 && th.x < hx + 10 && th.y + 8 > hy && th.y < hy + 15) {
+      th.got = true; score = (score + 1) % 1000;
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; sparks.push({ x: th.x + 3, y: th.y + 4, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30, life: 0.4 }); }
+    }
+  }
+  things = things.filter(th => th.x > -20 && !th.got);
+  for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
+  sparks = sparks.filter(s => s.life > 0);
+}
+
+function frame(t) {
+  const dt = Math.min(0.1, t - prevT); prevT = t;
+  if (pickPalette() !== palName) build();
+  update(dt, t);
+  ctx.drawImage(sky, 0, 0);
+  for (const s of stars) if (Math.sin(t * 2 + s.ph) > -0.3) { ctx.fillStyle = Math.sin(t * 2 + s.ph) > 0.7 ? '#ffffff' : '#9fb0ff'; ctx.fillRect(s.x, s.y, 1, 1); }
+  for (const cl of clouds) { const w = cl.img.width; ctx.drawImage(cl.img, Math.round(((cl.x - t * cl.v) % (PW + w) + PW + w) % (PW + w) - w), cl.y); }
+  for (const [img, v] of [[far, 6], [hills, 15]]) {
+    const off = Math.round((t * v) % PERIOD);
+    for (let x = -off; x < PW; x += PERIOD) ctx.drawImage(img, x, 0);
+  }
+  const goff = Math.round((t * SPEED) % 16);
+  for (let x = -goff; x < PW; x += 16) ctx.drawImage(tile, x, GY);
+  for (const th of things) {
+    const x = Math.round(th.x), y = Math.round(th.y);
+    if (th.kind === 'coin') coin(x, y, t + th.x * 0.01);
+    else if (th.kind === 'rock') sprite(ROCK, x, y);
+    else sprite(Math.floor(t * 4) % 2 ? SLIME : [SLIME[0].replace(/./g, '.'), ...SLIME.slice(0, 6)].slice(0, 7), x, y);
+  }
+  const hy = Math.round(GY - 15 + hero.y);
+  sprite(TOP, hero.x, hy);
+  sprite(hero.air ? LEGS.jump : (Math.floor(t * 10) % 2 ? LEGS.run1 : LEGS.run2), hero.x, hy + 12);
+  for (const s of sparks) { ctx.fillStyle = '#fff7a8'; ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
+  // Score.
+  coin(6, 6, 0);
+  const sc = String(score).padStart(3, '0');
+  text('x' + sc, 15, 8, '#1a1c2c'); text('x' + sc, 14, 7, '#ffffff');
+}
+
+addEventListener('resize', resize);
+resize();
+// Run the world for a few seconds first, so it starts with obstacles and coins on screen.
+for (let i = 0; i < 200; i++) update(1 / 30, i / 30);
+const start = performance.now() - 6000;
+let last = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  frame((now - start) / 1000);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

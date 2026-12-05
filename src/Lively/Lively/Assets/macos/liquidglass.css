@@ -1,0 +1,55 @@
+/* Shared Liquid Glass look (liquidglass.js builds the lens filter per element size into --lg). */
+
+/* The element itself is the glass (its page paints what is behind it). */
+.lg-self.lg-self.lg-self {
+    background: rgba(255, 255, 255, 0.03) !important;
+    -webkit-backdrop-filter: var(--lg, blur(4px)) saturate(1.6) brightness(1.1) !important;
+    backdrop-filter: var(--lg, blur(4px)) saturate(1.6) brightness(1.1) !important;
+    box-shadow:
+        inset 0 0 12px rgba(255, 255, 255, 0.12),
+        0 8px 32px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Over the desktop: a wallpaper slice underneath, the glass layer above it, the content on top. */
+.lg-host.lg-host.lg-host {
+    isolation: isolate;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+        inset 0 0 12px rgba(255, 255, 255, 0.12),
+        0 8px 32px rgba(0, 0, 0, 0.2) !important;
+}
+.lg-host > .lg-under,
+.lg-host > .lg-glass {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+}
+.lg-host > .lg-under { background-repeat: no-repeat; }
+.lg-host > .lg-glass {
+    background: rgba(255, 255, 255, 0.03);
+    -webkit-backdrop-filter: var(--lg, blur(4px)) saturate(1.6) brightness(1.1);
+    backdrop-filter: var(--lg, blur(4px)) saturate(1.6) brightness(1.1);
+}
+
+/* Dome light from above, and the light under the pointer while it is over the glass. */
+.lg-host > .lg-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(120% 75% at 35% -10%, rgba(255, 255, 255, 0.22), transparent 58%);
+    pointer-events: none;
+    transition: opacity 180ms ease;
+}
+.lg-host.lg-hot > .lg-glass::before {
+    background:
+        radial-gradient(circle at var(--lg-mx, 50%) var(--lg-my, 50%), rgba(255, 255, 255, 0.30), transparent 62%),
+        radial-gradient(120% 75% at 35% -10%, rgba(255, 255, 255, 0.22), transparent 58%);
+}
+/* Pressing a glass button: it gives a little and glows, then springs back. */
+button.lg-host, .lg-host.lg-press { transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 160ms ease; }
+button.lg-host:active, .lg-host.lg-press:active { transform: scale(0.94); filter: brightness(1.18); }

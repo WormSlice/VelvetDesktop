@@ -330,9 +330,39 @@ ASALocalRun/
 .mfractor/
 
 # Lively binary folders
-/src/Lively/Lively/Bundle/
+# Bundle/ is tracked: it holds the default wallpapers (Bundle/wallpapers/0.zip) installed on first run.
 /src/Lively/Lively/Plugins/
 /src/Lively/Lively/Build/
 /src/Lively/Lively.UI.WinUI/Build/
 plugins_extra/
 *.7z
+third_party/
+
+# Installer build output
+src/installer/Stage/
+src/installer/Output/
+
+# Local Claude Code settings and session files
+.claude/
+
+# Personal screenshots, third-party skins and scratch files (not part of the project)
+/fotos_*/
+/Plantillas/
+/NUL.png
+/orig_*
+/original_storelogo.png
+/test_*
+/launch_lively.ps1
+/build.log
+*.log
+
+# Images under someone else's licence (Freepik): never redistribute them
+*.avif
+
+# Microsoft Visual C++ Redistributable: download it into src/installer/VC/ before building the installer
+src/installer/VC/*.exe
+
+# Secrets
+.env
+*.pfx
+*.snk

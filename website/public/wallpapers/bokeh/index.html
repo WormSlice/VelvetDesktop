@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Burbujas de cristal</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 r;
+uniform float t;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.02 + 17.0; a *= 0.5; }
+  return v;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / r;
+  float ar = r.x / r.y;
+  vec2 p = vec2(uv.x * ar, uv.y);
+  vec3 col = mix(vec3(0.02, 0.13, 0.23), vec3(0.17, 0.04, 0.25), uv.x * 0.7 + uv.y * 0.3);
+  // Soft glass circles rising slowly, each with its own size, hue and sway.
+  for (int i = 0; i < 34; i++) {
+    float fi = float(i);
+    float h1 = hash(vec2(fi * 3.17, 11.3)), h2 = hash(vec2(fi * 7.31, 2.9)), h3 = hash(vec2(fi * 1.93, 5.7));
+    float rad = 0.03 + 0.11 * h2 * h2;
+    float speed = 0.006 + 0.012 * (1.0 - h2);
+    vec2 c = vec2(h1 * ar + 0.04 * sin(t * 0.2 + fi), fract(h3 + t * speed) * (1.0 + 2.0 * rad) - rad);
+    float d = length(p - c);
+    float inner = 1.0 - smoothstep(rad * (0.55 + 0.3 * h3), rad, d);
+    float rim = (1.0 - smoothstep(0.0, rad * 0.08, abs(d - rad * 0.97))) * 0.35;
+    vec3 tint = mix(vec3(0.25, 0.75, 1.0), vec3(1.0, 0.45, 0.75), h3);
+    tint = mix(tint, vec3(0.55, 0.45, 1.0), h1 * 0.5);
+    col += tint * (inner * (0.13 + 0.17 * h1) + rim * 0.55);
+  }
+  col *= 0.9 + 0.1 * (1.0 - smoothstep(0.3, 1.2, length(uv - 0.5)));
+  col += (hash(gl_FragCoord.xy + fract(t)) - 0.5) * 0.015;
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script>
+// Rendered at half resolution and 30 fps: the picture is soft, so this looks the same and costs far less GPU.
+const SCALE = 0.5, FPS = 30;
+const c = document.getElementById('c');
+const gl = c.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.0,1.0);}'));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+gl.bindAttribLocation(prog, 0, 'a');
+gl.linkProgram(prog);
+gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const uR = gl.getUniformLocation(prog, 'r'), uT = gl.getUniformLocation(prog, 't');
+function resize() {
+  c.width = Math.max(1, Math.round(innerWidth * devicePixelRatio * SCALE));
+  c.height = Math.max(1, Math.round(innerHeight * devicePixelRatio * SCALE));
+  gl.viewport(0, 0, c.width, c.height);
+}
+addEventListener('resize', resize);
+resize();
+const start = performance.now() - 30 * 1000;
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 1000 / FPS - 2) return;
+  last = now;
+  gl.uniform2f(uR, c.width, c.height);
+  gl.uniform1f(uT, (now - start) / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

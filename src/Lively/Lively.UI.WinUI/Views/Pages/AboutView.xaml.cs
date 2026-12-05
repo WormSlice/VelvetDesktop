@@ -1,18 +1,17 @@
-﻿using Lively.UI.Shared.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml.Controls;
+﻿using Microsoft.UI.Xaml.Controls;
+using System;
 
 namespace Lively.UI.WinUI.Views.Pages
 {
-    /// <summary>
-    /// An empty page that can be used on its own or navigated to within a Frame.
-    /// </summary>
+    /// <summary>About Velvet Desktop: identity, what it includes, who makes it and the required credits.</summary>
     public sealed partial class AboutView : Page
     {
         public AboutView()
         {
             this.InitializeComponent();
-            this.DataContext = App.Services.GetRequiredService<AboutViewModel>();
+            var v = typeof(App).Assembly.GetName().Version;
+            VersionText.Text = v == null ? "Velvet Desktop" : $"Versión {v.Major}.{v.Minor}.{v.Build}";
+            CopyrightText.Text = $"© {DateTime.Now.Year} Velvet Desktop";
         }
     }
 }

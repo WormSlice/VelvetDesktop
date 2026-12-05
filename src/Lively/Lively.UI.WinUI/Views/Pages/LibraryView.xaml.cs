@@ -39,7 +39,20 @@ namespace Lively.UI.WinUI.Views.Pages
 
             this.InitializeComponent();
             this.DataContext = libraryVm;
+
+            // The view model is a singleton: subscribe only while the page is shown.
+            this.Loaded += (_, _) => { libraryVm.LibraryItems.CollectionChanged += LibraryItems_CollectionChanged; UpdateEmptyState(); };
+            this.Unloaded += (_, _) => libraryVm.LibraryItems.CollectionChanged -= LibraryItems_CollectionChanged;
         }
+
+        private void LibraryItems_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+            DispatcherQueue.TryEnqueue(UpdateEmptyState);
+
+        private void UpdateEmptyState() =>
+            EmptyPanel.Visibility = libraryVm.LibraryItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        private void EmptyAdd_Click(object sender, RoutedEventArgs e) =>
+            App.Services.GetRequiredService<MainViewModel>().OpenAddWallpaperCommand.Execute(null);
 
         #region library
 

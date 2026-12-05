@@ -18,13 +18,17 @@
 
     <Grid>
         <ScrollViewer>
-            <StackPanel Margin="10,25,10,5" Spacing="{StaticResource SettingGroupControlSpacing}">
+            <!--  One star column capped at 1100: full width up to that, always left-aligned under the title.
+                 (A centered MaxWidth panel made the General page grow wider than the window.)  -->
+            <Grid Margin="60,6,24,28">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="1100" />
+                </Grid.ColumnDefinitions>
+            <StackPanel Spacing="{StaticResource SettingGroupControlSpacing}">
                 <!--  Appearnace and Behaviour  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="AppearanceBehaviour"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="AppearanceBehaviour" Style="{StaticResource SettingsGroupHeaderStyle}" />
 
                     <controls:SettingsCard x:Uid="ScreensaverWaitTime">
                         <controls:SettingsCard.HeaderIcon>
@@ -65,9 +69,7 @@
                 <!--  Audio  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="AudioGroup"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        x:Uid="AudioGroup" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsCard x:Uid="Audio" HeaderIcon="{Binding Volume, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource AudioVolumeGlyphConverter}}">
                         <Slider
                             MinWidth="{StaticResource SettingActionControlMinWidth}"
@@ -77,11 +79,41 @@
                     </controls:SettingsCard>
                 </StackPanel>
 
+                <!--  Widgets & Rainmeter  -->
                 <StackPanel>
                     <TextBlock
-                        x:Uid="System"
-                        Margin="0,0,0,10"
-                        FontWeight="SemiBold" />
+                        Style="{StaticResource SettingsGroupHeaderStyle}"
+                        Text="Widgets &amp; Rainmeter" />
+                    <controls:SettingsCard Header="Compatibilidad con Rainmeter"
+                                           Description="Mantener los widgets de Rainmeter visibles sobre el salvapantallas">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE74C;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{Binding IsScreensaverRainmeterEnabled, Mode=TwoWay}" />
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard Header="Editor de Vista Previa y Widgets"
+                                           Description="Personalizar widgets, skins y previsualizar con fondo animado en tiempo real"
+                                           Command="{Binding OpenScreensaverEditorCommand}"
+                                           IsClickEnabled="True">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE7B7;" />
+                        </controls:SettingsCard.HeaderIcon>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard Header="Probar Salvapantallas Ahora"
+                                           Description="Iniciar pantalla completa inmediatamente para probar la reproducción y widgets"
+                                           Command="{Binding TestScreensaverCommand}"
+                                           IsClickEnabled="True">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE768;" />
+                        </controls:SettingsCard.HeaderIcon>
+                    </controls:SettingsCard>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock
+                        x:Uid="System" Style="{StaticResource SettingsGroupHeaderStyle}" />
                     <controls:SettingsCard
                         x:Uid="ScreensaverWindowsSettings"
                         Command="{Binding OpenWindowsSettingsCommand}"
@@ -97,7 +129,7 @@
                         Severity="Warning"
                         Visibility="{Binding IsScreensaverPluginNotify, Mode=OneWay, Converter={StaticResource VisibilityConverter}}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/rocksdanister/lively/wiki/Screen-Saver" ToolTipService.ToolTip="https://github.com/rocksdanister/lively/wiki/Screen-Saver">
+                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="ScreensaverPluginMessage" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -107,6 +139,7 @@
                 </StackPanel>
 
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

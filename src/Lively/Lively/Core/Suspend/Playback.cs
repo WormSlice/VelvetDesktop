@@ -164,7 +164,9 @@ namespace Lively.Core.Suspend
             bool isDesktop;
             if (isValidWindow)
             {
-                isDesktop = WindowUtil.IsExcludedDesktopWindowClass(hwnd);
+                // Our own shell (Control Center, Start menu, Dock...) is part of the desktop: the wallpaper behind
+                // its glass keeps playing.
+                isDesktop = WindowUtil.IsExcludedDesktopWindowClass(hwnd) || IsOwnWindow(hwnd);
                 foregroundDisplay = displayManager.GetDisplayMonitorFromHWnd(hwnd);
                 isCovered = WindowUtil.IsDisplayCoveredByWindow(hwnd, foregroundDisplay.WorkingArea);
             }
@@ -353,6 +355,12 @@ namespace Lively.Core.Suspend
             }
             PlayWallpapers();
             SetWallpaperVolume(userSettings.Settings.AudioVolumeGlobal);
+        }
+
+        private static bool IsOwnWindow(IntPtr hwnd)
+        {
+            NativeMethods.GetWindowThreadProcessId(hwnd, out int pid);
+            return pid == Environment.ProcessId;
         }
 
         private bool ShouldPauseWallpaper(DisplayMonitor display, List<IntPtr> windowsOnDisplay, Func<DisplayMonitor, List<IntPtr>, bool> coverageCheck)

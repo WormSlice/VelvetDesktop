@@ -1,0 +1,336 @@
+<Page
+    x:Class="Lively.UI.WinUI.Views.Pages.WidgetsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:components="using:Lively.UI.WinUI.Views.Components"
+    xmlns:customConverters="using:Lively.UI.WinUI.Helpers.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:Lively.Models"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <customConverters:BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    </Page.Resources>
+
+    <Grid Margin="24,12,24,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--  Header Section  -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Text="Widgets del Escritorio" />
+                <TextBlock
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Agrega relojes, monitores de sistema y visualizadores directamente sobre tu fondo animado." />
+            </StackPanel>
+
+            <!--  Quick Actions  -->
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <Button
+                    Command="{x:Bind ViewModel.RefreshCommand}"
+                    ToolTipService.ToolTip="Actualizar lista de widgets">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                        <TextBlock Text="Actualizar" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  Tab Bar & Filters  -->
+        <Border
+            Grid.Row="1"
+            Margin="0,0,0,16"
+            Padding="0,0,0,12"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!--  Tabs  -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Click="TabMyWidgets_Click"
+                        Padding="12,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xE819;" />
+                            <TextBlock Text="Mis Widgets" FontWeight="SemiBold" />
+                            <TextBlock
+                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.InstalledCount, Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!--  Category Filter  -->
+                <StackPanel
+                    Grid.Column="2"
+                    Margin="16,0,0,0"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsMyWidgetsTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Text="Categoría:" />
+                    <ComboBox
+                        MinWidth="130"
+                        ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.SelectedCategory, Mode=TwoWay}"
+                        SelectionChanged="CategoryFilter_SelectionChanged" />
+                </StackPanel>
+
+                <!--  Search Box  -->
+                <AutoSuggestBox
+                    Grid.Column="3"
+                    Width="190"
+                    Margin="12,0,0,0"
+                    PlaceholderText="Buscar widget..."
+                    QueryIcon="Find"
+                    Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.IsMyWidgetsTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            </Grid>
+        </Border>
+
+        <!--  Main Content Area  -->
+        <ScrollViewer x:Name="WidgetsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16">
+
+                <!--  VIEW 1: Mis Widgets Instalados con Vista Previa  -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.IsMyWidgetsTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <!--  Desktop setups: one click places and themes the widgets of a whole design  -->
+                    <StackPanel Spacing="8">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Conjuntos de escritorio" />
+                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Un clic pone el fondo del diseño y activa y coloca sus widgets (los demás se apagan). Fondos e ilustraciones propios." />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Horizontal" Spacing="12" Padding="0,0,0,12">
+                                <Button
+                                    Width="250"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="PresetButton_Click"
+                                    CornerRadius="10"
+                                    Tag="Monday"
+                                    ToolTipService.ToolTip="Día futurista enorme, música con línea de progreso, clima en orbe y papelera, sobre la Vía Láctea.">
+                                    <StackPanel>
+                                        <Image Height="140" Source="ms-appx:///Assets/Presets/Monday.jpg" Stretch="UniformToFill" />
+                                        <StackPanel Padding="12,8,12,10" Spacing="2">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Monday" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" Text="Día futurista enorme, música con línea de progreso, clima en orbe y papelera, sobre la Vía Láctea." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    Width="250"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="PresetButton_Click"
+                                    CornerRadius="10"
+                                    Tag="Aesthetic"
+                                    ToolTipService.ToolTip="El mes en letras de estilo japonés, el día y la hora en palabras y una tarjeta musical, sobre una ciudad pastel.">
+                                    <StackPanel>
+                                        <Image Height="140" Source="ms-appx:///Assets/Presets/Aesthetic.jpg" Stretch="UniformToFill" />
+                                        <StackPanel Padding="12,8,12,10" Spacing="2">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Aesthetic" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" Text="El mes en letras de estilo japonés, el día y la hora en palabras y una tarjeta musical, sobre una ciudad pastel." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    Width="250"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="PresetButton_Click"
+                                    CornerRadius="10"
+                                    Tag="Mono"
+                                    ToolTipService.ToolTip="Barras de audio colgando de arriba, saludo futurista, canción mínima y energía en tinta, sobre un dibujo de líneas.">
+                                    <StackPanel>
+                                        <Image Height="140" Source="ms-appx:///Assets/Presets/Mono.jpg" Stretch="UniformToFill" />
+                                        <StackPanel Padding="12,8,12,10" Spacing="2">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Mono" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" Text="Barras de audio colgando de arriba, saludo futurista, canción mínima y energía en tinta, sobre un dibujo de líneas." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    Width="250"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="PresetButton_Click"
+                                    CornerRadius="10"
+                                    Tag="Tokio"
+                                    ToolTipService.ToolTip="Escritura japonesa vertical con sello rojo y la canción en letras de estilo japonés, sobre el cerezo nocturno.">
+                                    <StackPanel>
+                                        <Image Height="140" Source="ms-appx:///Assets/Presets/Tokio.jpg" Stretch="UniformToFill" />
+                                        <StackPanel Padding="12,8,12,10" Spacing="2">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Tokio" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" Text="Escritura japonesa vertical con sello rojo y la canción en letras de estilo japonés, sobre el cerezo nocturno." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    Width="250"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="PresetButton_Click"
+                                    CornerRadius="10"
+                                    Tag="Editorial"
+                                    ToolTipService.ToolTip="Serif de revista sobre el número del día y la hora escrita en palabras, sobre la duna de Namibia.">
+                                    <StackPanel>
+                                        <Image Height="140" Source="ms-appx:///Assets/Presets/Editorial.jpg" Stretch="UniformToFill" />
+                                        <StackPanel Padding="12,8,12,10" Spacing="2">
+                                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Editorial" />
+                                            <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" Text="Serif de revista sobre el número del día y la hora escrita en palabras, sobre la duna de Namibia." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </StackPanel>
+                    <!--  Installed Widgets Grid  -->
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.FilteredInstalledWidgets, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid MaximumRowsOrColumns="-1" Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:DesktopWidgetModel">
+                                <Border
+                                    Width="270"
+                                    Margin="5"
+                                    Padding="10"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <!--  1. Real Widget Mini-Preview  -->
+                                        <components:WidgetPreviewControl
+                                            Grid.Row="0"
+                                            Widget="{x:Bind}"
+                                            Margin="0,0,0,8"
+                                            HorizontalAlignment="Stretch" />
+
+                                        <!--  2. Header: Title, Category & Toggle  -->
+                                        <Grid Grid.Row="1" Margin="2,0,2,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Text="{x:Bind Name}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Text="{x:Bind Category}" />
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                        Text="•" />
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                        VerticalAlignment="Center"
+                                                        Text="{x:Bind Version}" />
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <ToggleSwitch
+                                                Grid.Column="1"
+                                                MinWidth="0"
+                                                Margin="8,0,-8,0"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind Name}"
+                                                IsOn="{x:Bind IsActive, Mode=OneWay}"
+                                                OffContent=""
+                                                OnContent=""
+                                                Toggled="WidgetToggle_Toggled" />
+                                        </Grid>
+
+                                        <!--  3. Description  -->
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Margin="2,4,2,8"
+                                            FontSize="12"
+                                            MaxLines="2"
+                                            ToolTipService.ToolTip="{x:Bind Description}"
+                                            TextTrimming="CharacterEllipsis"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind Description}"
+                                            TextWrapping="Wrap" />
+
+                                        <!--  4. Action Buttons  -->
+                                        <Grid Grid.Row="3" ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Button
+                                                Grid.Column="0"
+                                                HorizontalAlignment="Stretch"
+                                                Click="AddWidgetButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                                    <FontIcon FontSize="12" Glyph="{x:Bind ActionButtonIcon, Mode=OneWay}" />
+                                                    <TextBlock Text="{x:Bind ActionButtonText, Mode=OneWay}" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button
+                                                Grid.Column="1"
+                                                ToolTipService.ToolTip="Personalizar opciones, estilo Liquid Glass, tamaño y color"
+                                                Click="ConfigWidgetButton_Click">
+                                                <FontIcon FontSize="14" Glyph="&#xE713;" />
+                                            </Button>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

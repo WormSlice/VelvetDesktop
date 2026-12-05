@@ -40,6 +40,7 @@ namespace Lively.Common.Services
         Task ShowGalleryEditProfileDialogAsync();
         Task<bool> ShowCancellableProgressDialogAsync(string message, CancellationToken ct);
         Task ShowLockScreenEditorDialogAsync();
+        Task ShowScreensaverEditorDialogAsync();
     }
 
     public enum DialogResult

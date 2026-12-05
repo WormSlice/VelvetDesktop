@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Velvet Desktop Widgets</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://macos.wallpaperly/liquidglass.css">
+    <link rel="stylesheet" href="https://macos.wallpaperly/hypr.css">
+</head>
+<body>
+    <!-- SVG Liquid Glass Filters (Extracted from https://freefrontend.com/css-liquid-glass/ - Liquid Glass Menu) -->
+    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" xmlns="http://www.w3.org/2000/svg">
+        <filter
+          id="glass-distortion"
+          x="0%"
+          y="0%"
+          width="100%"
+          height="100%"
+          filterUnits="objectBoundingBox"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.01 0.01"
+            numOctaves="1"
+            seed="5"
+            result="turbulence"
+          />
+          <feComponentTransfer in="turbulence" result="mapped">
+            <feFuncR type="gamma" amplitude="1" exponent="10" offset="0.5" />
+            <feFuncG type="gamma" amplitude="0" exponent="1" offset="0" />
+            <feFuncB type="gamma" amplitude="0" exponent="1" offset="0.5" />
+          </feComponentTransfer>
+          <feGaussianBlur in="turbulence" stdDeviation="3" result="softMap" />
+          <feSpecularLighting
+            in="softMap"
+            surfaceScale="5"
+            specularConstant="1"
+            specularExponent="100"
+            lighting-color="white"
+            result="specLight"
+          >
+            <fePointLight x="-200" y="-200" z="300" />
+          </feSpecularLighting>
+          <feComposite
+            in="specLight"
+            operator="arithmetic"
+            k1="0"
+            k2="1"
+            k3="1"
+            k4="0"
+            result="litImage"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="softMap"
+            scale="12"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+        <filter id="glass-blur" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox">
+            <feTurbulence type="fractalNoise" baseFrequency="0.003 0.007" numOctaves="1" result="turbulence" />
+            <feDisplacementMap in="SourceGraphic" in2="turbulence" scale="700" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="liquid-refract" x="-20%" y="-20%" width="140%" height="140%">
+            <feTurbulence type="turbulence" baseFrequency="0.015" numOctaves="2" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="B" />
+        </filter>
+        <filter id="lg-dist" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.008 0.008" numOctaves="2" seed="92" result="noise" />
+            <feGaussianBlur in="noise" stdDeviation="2" result="blurred" />
+            <feDisplacementMap in="SourceGraphic" in2="blurred" scale="70" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <!-- 100% Symmetrical Liquid Glass Chromatic Filter with Pure Edge-Refraction -->
+        <filter id="lg-filter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+          <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22260%22%20viewBox%3D%220%200%20400%20260%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22gx%22%20x1%3D%220%25%22%20x2%3D%22100%25%22%20y1%3D%220%25%22%20y2%3D%220%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ff8080%22%2F%3E%3Cstop%20offset%3D%2214%25%22%20stop-color%3D%22%23808080%22%2F%3E%3Cstop%20offset%3D%2286%25%22%20stop-color%3D%22%23808080%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23008080%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22gy%22%20x1%3D%220%25%22%20x2%3D%220%25%22%20y1%3D%220%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2380ff80%22%2F%3E%3Cstop%20offset%3D%2214%25%22%20stop-color%3D%22%23808080%22%2F%3E%3Cstop%20offset%3D%2286%25%22%20stop-color%3D%22%23808080%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23800080%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22400%22%20height%3D%22260%22%20fill%3D%22%23808080%22%2F%3E%3Crect%20width%3D%22400%22%20height%3D%22260%22%20fill%3D%22url(%23gx)%22%2F%3E%3Crect%20width%3D%22400%22%20height%3D%22260%22%20fill%3D%22url(%23gy)%22%20style%3D%22mix-blend-mode%3Aoverlay%22%2F%3E%3Crect%20x%3D%2216%22%20y%3D%2216%22%20width%3D%22368%22%20height%3D%22228%22%20rx%3D%2232%22%20ry%3D%2232%22%20fill%3D%22%23808080%22%20filter%3D%22blur(10px)%22%2F%3E%3C%2Fsvg%3E" result="displacementMap" />
+          <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="24" xChannelSelector="R" yChannelSelector="G" />
+          <feColorMatrix type="matrix" result="displacedR" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+          <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="22" xChannelSelector="R" yChannelSelector="G" />
+          <feColorMatrix type="matrix" result="displacedG" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+          <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="20" xChannelSelector="R" yChannelSelector="G" />
+          <feColorMatrix type="matrix" result="displacedB" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+          <feBlend in="displacedR" in2="displacedG" mode="screen" result="rg" />
+          <feBlend in="rg" in2="displacedB" mode="screen" />
+        </filter>
+    </svg>
+
+    <div id="widgets-canvas"></div>
+
+    <!-- Floating Taskbar Island (Dock behind Windows 11 taskbar icons) -->
+    <div id="taskbar-island" class="tb-island hidden"></div>
+    <div id="taskbar-island-tray" class="tb-island hidden"></div>
+
+    <!-- Floating Liquid Glass Context Menu -->
+    <div id="widget-context-menu" class="hidden"></div>
+
+    <!-- Floating Liquid Glass Widget Quick-Editor Modal -->
+    <div id="widget-editor-modal" class="hidden"></div>
+
+    <script src="https://macos.wallpaperly/liquidglass.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

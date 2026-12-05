@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Constelación</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#060a1c}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Interactive star network: points drift and link up; the mouse pulls nearby stars and links them, a click sends a wave.
+// Canvas 2D, up to 50 fps, at most 1920 px wide.
+const FPS = 50;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+let W, H, S, K = 1, bg, glow, pts = [], waves = [], meteor = null, seed = 4242;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + (b - a) * rnd();
+const mouse = { x: -9999, y: -9999, t: -99 };
+
+function buildBg() {
+  bg = document.createElement('canvas');
+  bg.width = W; bg.height = H;
+  const g = bg.getContext('2d');
+  const base = g.createLinearGradient(0, 0, W, H);
+  base.addColorStop(0, '#0b1030');
+  base.addColorStop(0.5, '#070b22');
+  base.addColorStop(1, '#120a2a');
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  // Soft nebulae.
+  [[0.2, 0.3, 0.45, 'rgba(70,90,255,0.16)'], [0.8, 0.7, 0.5, 'rgba(170,60,220,0.14)'], [0.65, 0.2, 0.3, 'rgba(40,190,230,0.10)']].forEach(([x, y, r, col]) => {
+    const n = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W);
+    n.addColorStop(0, col);
+    n.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = n;
+    g.fillRect(0, 0, W, H);
+  });
+  // Faint static dust.
+  for (let i = 0; i < 400; i++) {
+    g.fillStyle = `rgba(200,210,255,${R(0.05, 0.35)})`;
+    const s = R(0.5, 1.4) * S;
+    g.fillRect(R(0, W), R(0, H), s, s);
+  }
+}
+
+function buildGlow() {
+  glow = document.createElement('canvas');
+  glow.width = glow.height = 64;
+  const g = glow.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.15, 'rgba(180,210,255,0.6)');
+  r.addColorStop(1, 'rgba(120,150,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+}
+
+function resize() {
+  K = Math.min(devicePixelRatio || 1, 1920 / innerWidth);
+  W = c.width = Math.max(1, Math.round(innerWidth * K));
+  H = c.height = Math.max(1, Math.round(innerHeight * K));
+  S = H / 1080;
+  seed = 4242;
+  buildBg(); buildGlow();
+  const n = Math.max(70, Math.min(200, Math.round(W * H / 12000)));
+  pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = R(0, 6.283), v = R(6, 18) * S;
+    pts.push({ x: R(0, W), y: R(0, H), vx: Math.cos(a) * v, vy: Math.sin(a) * v, bx: Math.cos(a) * v, by: Math.sin(a) * v, r: R(1, 2.4) * S, tw: R(0, 6.28) });
+  }
+}
+
+let prevT = 0;
+function frame(t) {
+  const dt = Math.min(0.05, t - prevT); prevT = t;
+  ctx.drawImage(bg, 0, 0);
+  const near = t - mouse.t < 3, LINK = 135 * S, PULL = 230 * S;
+
+  for (const p of pts) {
+    // Ease back to the drift speed, then add the mouse pull (with a sideways part, so stars swirl instead of piling up).
+    p.vx += (p.bx - p.vx) * 0.9 * dt; p.vy += (p.by - p.vy) * 0.9 * dt;
+    if (near) {
+      const dx = mouse.x - p.x, dy = mouse.y - p.y, d = Math.hypot(dx, dy);
+      if (d < PULL && d > 1) {
+        const f = (1 - d / PULL) * 220 * S;
+        const push = d < 40 * S ? -2.5 : 1;
+        p.vx += (dx / d * push - dy / d * 0.6) * f * dt;
+        p.vy += (dy / d * push + dx / d * 0.6) * f * dt;
+      }
+    }
+    for (const w of waves) {
+      const dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy) + 1;
+      if (Math.abs(d - w.r) < 30 * S) { p.vx += dx / d * 900 * S * dt; p.vy += dy / d * 900 * S * dt; }
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.x < -20) p.x += W + 40; else if (p.x > W + 20) p.x -= W + 40;
+    if (p.y < -20) p.y += H + 40; else if (p.y > H + 20) p.y -= H + 40;
+  }
+
+  // Links between stars, batched into a few opacity steps.
+  const buckets = [[], [], [], []];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    for (let j = i + 1; j < pts.length; j++) {
+      const b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+      if (d2 < LINK * LINK) buckets[Math.min(3, Math.floor(Math.sqrt(d2) / LINK * 4))].push(a, b);
+    }
+  }
+  ctx.lineWidth = 1.1 * S;
+  buckets.forEach((list, k) => {
+    if (!list.length) return;
+    ctx.strokeStyle = `rgba(140,170,255,${0.42 - k * 0.1})`;
+    ctx.beginPath();
+    for (let i = 0; i < list.length; i += 2) { ctx.moveTo(list[i].x, list[i].y); ctx.lineTo(list[i + 1].x, list[i + 1].y); }
+    ctx.stroke();
+  });
+
+  // Brighter links from the mouse.
+  if (near) {
+    const fade = Math.min(1, 3 - (t - mouse.t));
+    ctx.lineWidth = 1.4 * S;
+    for (const p of pts) {
+      const d = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+      if (d < PULL) {
+        ctx.strokeStyle = `rgba(120,230,255,${(1 - d / PULL) * 0.7 * fade})`;
+        ctx.beginPath(); ctx.moveTo(mouse.x, mouse.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = fade * 0.8;
+    ctx.drawImage(glow, mouse.x - 26 * S, mouse.y - 26 * S, 52 * S, 52 * S);
+    ctx.globalAlpha = 1;
+  }
+
+  // Stars with a soft glow.
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of pts) {
+    const s = p.r * 7 * (0.8 + 0.2 * Math.sin(t * 2 + p.tw));
+    ctx.drawImage(glow, p.x - s, p.y - s, s * 2, s * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffffff';
+  for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.7, 0, 6.283); ctx.fill(); }
+
+  // Click waves.
+  for (const w of waves) {
+    w.r += 700 * S * dt; w.a -= dt * 0.9;
+    ctx.strokeStyle = `rgba(150,220,255,${Math.max(0, w.a)})`;
+    ctx.lineWidth = 2 * S;
+    ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, 6.283); ctx.stroke();
+  }
+  waves = waves.filter(w => w.a > 0);
+
+  // A shooting star now and then.
+  if (!meteor && Math.random() < dt / 9) meteor = { x: Math.random() * W * 0.7 + W * 0.3, y: Math.random() * H * 0.3, life: 1 };
+  if (meteor) {
+    meteor.x -= 900 * S * dt; meteor.y += 420 * S * dt; meteor.life -= dt * 1.3;
+    const g = ctx.createLinearGradient(meteor.x, meteor.y, meteor.x + 160 * S, meteor.y - 75 * S);
+    g.addColorStop(0, `rgba(255,255,255,${Math.max(0, meteor.life)})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = 2 * S;
+    ctx.beginPath(); ctx.moveTo(meteor.x, meteor.y); ctx.lineTo(meteor.x + 160 * S, meteor.y - 75 * S); ctx.stroke();
+    if (meteor.life <= 0) meteor = null;
+  }
+}
+
+const now = () => (performance.now() - start) / 1000;
+addEventListener('mousemove', e => { mouse.x = e.clientX * K; mouse.y = e.clientY * K; mouse.t = now(); });
+addEventListener('mousedown', e => { waves.push({ x: e.clientX * K, y: e.clientY * K, r: 0, a: 0.8 }); mouse.t = now(); });
+addEventListener('resize', resize);
+resize();
+const start = performance.now();
+// Thumbnail/preview: #demo puts a virtual mouse in the scene.
+if (location.hash === '#demo') { mouse.x = W * 0.55; mouse.y = H * 0.45; setInterval(() => { mouse.t = now(); }, 200); }
+let last = 0;
+function loop(n) {
+  requestAnimationFrame(loop);
+  if (n - last < 1000 / FPS - 2) return;
+  last = n;
+  frame(now());
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

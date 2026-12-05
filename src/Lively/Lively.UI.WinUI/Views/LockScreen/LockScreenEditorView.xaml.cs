@@ -1,4 +1,5 @@
 using Lively.Common;
+using Lively.Common.Helpers;
 using Lively.Grpc.Client;
 using Lively.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Windows.UI;
 
@@ -175,6 +177,10 @@ namespace Lively.UI.WinUI.Views.LockScreen
                 // Sync Blend Mode
                 BlendModeCombo.SelectedIndex = (int)model.BlendMode;
 
+                // Sync Rainmeter
+                RainmeterScreensaverToggle.IsOn = userSettings.Settings.ScreensaverRainmeterEnabled;
+                UpdateRainmeterStatus();
+
                 UpdatePreviewCanvas();
             }
             finally
@@ -189,11 +195,100 @@ namespace Lively.UI.WinUI.Views.LockScreen
             {
                 var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 var livelyDir = Path.Combine(localAppData, "Lively Wallpaper");
-                var snapshot = Path.Combine(livelyDir, "lockscreen_snapshot.jpg");
+                var layoutJson = Path.Combine(livelyDir, "WallpaperLayout.json");
 
-                if (File.Exists(snapshot))
+                string foundVideo = null;
+                string foundImage = null;
+                string wpTitle = "Fondo Activo";
+
+                // 1. Locate active wallpaper from WallpaperLayout.json
+                if (File.Exists(layoutJson))
                 {
-                    WallpaperImage.Source = new BitmapImage(new Uri(snapshot));
+                    try
+                    {
+                        var json = File.ReadAllText(layoutJson);
+                        var match = System.Text.RegularExpressions.Regex.Match(json, "\"LivelyInfoPath\":\\s*\"([^\"]+)\"");
+                        if (match.Success)
+                        {
+                            string wpFolder = match.Groups[1].Value.Replace("\\\\", "\\");
+                            if (Directory.Exists(wpFolder))
+                            {
+                                var videos = Directory.GetFiles(wpFolder, "*.*")
+                                    .Where(s => s.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+                                                s.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ||
+                                                s.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase) ||
+                                                s.EndsWith(".mov", StringComparison.OrdinalIgnoreCase))
+                                    .ToList();
+                                if (videos.Count > 0)
+                                {
+                                    foundVideo = videos[0];
+                                    wpTitle = Path.GetFileName(foundVideo);
+                                }
+
+                                var images = Directory.GetFiles(wpFolder, "*.*")
+                                    .Where(s => s.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                                                s.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                                                s.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                                    .ToList();
+                                if (images.Count > 0)
+                                {
+                                    foundImage = images[0];
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                // 2. Check Screenshots folder
+                var screenshotsDir = Path.Combine(livelyDir, "Screenshots");
+                if (Directory.Exists(screenshotsDir))
+                {
+                    var lockSnapshot = Path.Combine(screenshotsDir, "lockscreen_snapshot.jpg");
+                    if (File.Exists(lockSnapshot))
+                    {
+                        foundImage ??= lockSnapshot;
+                    }
+                    else
+                    {
+                        var anyJpg = Directory.GetFiles(screenshotsDir, "*.jpg").FirstOrDefault();
+                        if (anyJpg != null)
+                        {
+                            foundImage ??= anyJpg;
+                        }
+                    }
+                }
+
+                // 3. Render video or image
+                if (!string.IsNullOrEmpty(foundVideo) && File.Exists(foundVideo))
+                {
+                    WallpaperMediaPlayer.Source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(foundVideo));
+                    WallpaperMediaPlayer.MediaPlayer.IsLoopingEnabled = true;
+                    WallpaperMediaPlayer.MediaPlayer.IsMuted = true;
+                    WallpaperMediaPlayer.MediaPlayer.Play();
+                    WallpaperMediaPlayer.Visibility = Visibility.Visible;
+                    WallpaperImage.Visibility = Visibility.Collapsed;
+                    WallpaperTitleText.Text = $"Fondo: {wpTitle} (Video en reproducción)";
+                }
+                else if (!string.IsNullOrEmpty(foundImage) && File.Exists(foundImage))
+                {
+                    WallpaperMediaPlayer.Visibility = Visibility.Collapsed;
+                    WallpaperImage.Source = new BitmapImage(new Uri(foundImage));
+                    WallpaperImage.Visibility = Visibility.Visible;
+                    WallpaperTitleText.Text = $"Fondo: {Path.GetFileName(foundImage)}";
+                }
+                else
+                {
+                    // Fallback to Windows Transcoded Wallpaper
+                    var transcoded = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                        "Microsoft", "Windows", "Themes", "TranscodedWallpaper");
+                    if (File.Exists(transcoded))
+                    {
+                        WallpaperMediaPlayer.Visibility = Visibility.Collapsed;
+                        WallpaperImage.Source = new BitmapImage(new Uri(transcoded));
+                        WallpaperImage.Visibility = Visibility.Visible;
+                        WallpaperTitleText.Text = "Fondo de Pantalla de Windows";
+                    }
                 }
             }
             catch
@@ -585,6 +680,86 @@ namespace Lively.UI.WinUI.Views.LockScreen
             finally
             {
                 ApplyLockScreenBtn.IsEnabled = true;
+            }
+        }
+
+        private void UpdateRainmeterStatus()
+        {
+            try
+            {
+                bool isInstalled = RainmeterUtil.IsRainmeterInstalled;
+                bool isRunning = RainmeterUtil.IsRainmeterRunning;
+
+                if (isRunning)
+                {
+                    RainmeterStatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 16, 185, 129));
+                    RainmeterStatusText.Text = "En ejecución y sincronizado";
+                    RainmeterStatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 16, 185, 129));
+
+                    var active = RainmeterUtil.GetActiveSkins();
+                    if (active.Count > 0)
+                    {
+                        ActiveSkinsListText.Text = string.Join("\n", active.Select(s => $"• {s.ConfigName}"));
+                    }
+                    else
+                    {
+                        ActiveSkinsListText.Text = "Ningún skin activo en Rainmeter";
+                    }
+                }
+                else if (isInstalled)
+                {
+                    RainmeterStatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11));
+                    RainmeterStatusText.Text = "Instalado (No iniciado)";
+                    RainmeterStatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11));
+                    ActiveSkinsListText.Text = "Inicia Rainmeter para sincronizar";
+                }
+                else
+                {
+                    RainmeterStatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
+                    RainmeterStatusText.Text = "No detectado";
+                    RainmeterStatusText.Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
+                    ActiveSkinsListText.Text = "No instalado";
+                }
+            }
+            catch
+            {
+                // Graceful fallback
+            }
+        }
+
+        private void RainmeterScreensaverToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (isInitializing) return;
+            userSettings.Settings.ScreensaverRainmeterEnabled = RainmeterScreensaverToggle.IsOn;
+            userSettings.Save<SettingsModel>();
+        }
+
+        private void OpenRainmeter_Click(object sender, RoutedEventArgs e)
+        {
+            RainmeterUtil.OpenManageWindow();
+        }
+
+        private void ReloadRainmeter_Click(object sender, RoutedEventArgs e)
+        {
+            RainmeterUtil.RefreshApp();
+            UpdateRainmeterStatus();
+            StatusInfoBar.Message = "Rainmeter recargado correctamente.";
+            StatusInfoBar.Severity = InfoBarSeverity.Success;
+            StatusInfoBar.IsOpen = true;
+        }
+
+        private async void TestScreensaver_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var commandsClient = App.Services.GetRequiredService<ICommandsClient>();
+                await commandsClient.ShowScreensaver(false);
+            }
+            catch (Exception ex)
+            {
+                StatusInfoBar.Message = $"Error al iniciar salvapantallas: {ex.Message}";
+                StatusInfoBar.Severity = InfoBarSeverity.Error;
+                StatusInfoBar.IsOpen = true;
             }
         }
 

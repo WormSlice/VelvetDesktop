@@ -14,6 +14,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Factories\IAudioDeviceFactory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Factories\IAppThemeFactory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Helpers\WebViewUtil.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LayerCatalog.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LayerSets.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\AboutViewModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\AddWallpaperCreateViewModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\AddWallpaperDataViewModel.cs" />
@@ -42,5 +44,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\Settings\SettingsSystemViewModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\Settings\SettingsWallpaperViewModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewModels\ShareWallpaperViewModel.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ViewModels\WidgetsViewModel.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ViewModels\ModsViewModel.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ViewModels\IslandViewModel.cs" />
   </ItemGroup>
 </Project>

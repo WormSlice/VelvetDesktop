@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque";
+
+/* One palette, two modes: cool graphite neutrals and a single coral accent (the colour of the fox's flower). */
+:root {
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --surface-2: #e7e9ee;
+  --ink: #14161a;
+  --muted: #565d68;
+  --line: rgb(20 22 26 / 0.1);
+  --accent: #ff6a45;
+  --on-accent: #1a0a05;
+  --shadow: 220 30% 20%;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0d10;
+    --surface: #15171c;
+    --surface-2: #1d2027;
+    --ink: #eef0f3;
+    --muted: #9ba2ad;
+    --line: rgb(255 255 255 / 0.09);
+    --shadow: 225 40% 2%;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Geist Variable", ui-sans-serif, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Soft, tinted elevation (never pure black). */
+.lift {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 30px 60px -30px hsl(var(--shadow) / 0.55), 0 12px 24px -16px hsl(var(--shadow) / 0.35);
+}
+
+/* Horizontal reel without a visible scrollbar (it still scrolls with wheel, touch and keys). */
+.reel {
+  scrollbar-width: none;
+}
+.reel::-webkit-scrollbar {
+  display: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}

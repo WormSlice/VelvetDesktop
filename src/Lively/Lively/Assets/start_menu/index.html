@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Velvet Desktop Start</title>
+    <link rel="stylesheet" href="https://macos.wallpaperly/hypr.css">
+    <link rel="stylesheet" href="start.css">
+</head>
+<body class="theme-liquidglass2">
+    <div id="menu" class="menu">
+        <div class="glass-sheen"></div>
+
+        <label class="search">
+            <svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+            <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Busca aplicaciones y documentos">
+        </label>
+
+        <div class="body">
+            <div id="home" class="pane">
+                <section id="pinnedSec">
+                    <header>
+                        <h2>Anclado</h2>
+                        <button id="allBtn" class="chip">Todas <span>›</span></button>
+                    </header>
+                    <div id="pinned" class="grid"></div>
+                </section>
+                <section id="recSec">
+                    <header><h2>Recomendado</h2></header>
+                    <div id="recent" class="reclist"></div>
+                </section>
+            </div>
+
+            <div id="all" class="pane">
+                <header>
+                    <button id="backBtn" class="chip"><span>‹</span> Atrás</button>
+                    <h2>Todas las aplicaciones</h2>
+                </header>
+                <div id="allList" class="applist"></div>
+            </div>
+
+            <div id="launchpad" class="pane">
+                <div id="lpGrid" class="lp-grid"></div>
+                <div id="lpDots" class="lp-dots"></div>
+            </div>
+
+            <div id="results" class="pane">
+                <header><h2 id="resTitle">Resultados</h2></header>
+                <div id="resList" class="applist"></div>
+            </div>
+        </div>
+
+        <footer>
+            <button id="userBtn" class="user" title="Carpeta personal">
+                <span id="avatar" class="avatar"></span>
+                <span id="userName"></span>
+            </button>
+            <div class="actions">
+                <button id="settingsBtn" class="icon-btn" title="Configuración">
+                    <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2.5h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.98a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
+                </button>
+                <button id="powerBtn" class="icon-btn" title="Inicio/Apagado">
+                    <svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2zM6.2 5.3l1.4 1.4A7 7 0 1 0 16.4 6.7l1.4-1.4A9 9 0 1 1 6.2 5.3z"/></svg>
+                </button>
+                <div id="powerMenu" class="popup hidden">
+                    <button data-power="lock">Bloquear</button>
+                    <button data-power="signout">Cerrar sesión</button>
+                    <button data-power="sleep">Suspender</button>
+                    <button data-power="restart">Reiniciar</button>
+                    <button data-power="shutdown">Apagar</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <div id="ctxMenu" class="popup hidden">
+        <button id="ctxPin"></button>
+        <button id="ctxOpen">Abrir</button>
+    </div>
+
+    <script src="https://macos.wallpaperly/liquidglass.js"></script>
+    <script src="start.js"></script>
+</body>
+</html>

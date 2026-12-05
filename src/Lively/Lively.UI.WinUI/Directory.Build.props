@@ -1,5 +1,8 @@
 <Project>
+ <!-- A props file here stops MSBuild's search: bring in the shared one (product and company name). -->
+ <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
  <PropertyGroup>
     <IsMsixRelease>false</IsMsixRelease>
+    <AssemblyTitle>Velvet Desktop</AssemblyTitle>
  </PropertyGroup>
 </Project>

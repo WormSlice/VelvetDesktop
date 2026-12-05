@@ -1,5 +1,8 @@
 <Project>
   <PropertyGroup>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <Product>Velvet Desktop</Product>
+    <Company>Quark Cloud Studios</Company>
+    <Authors>Quark Cloud Studios</Authors>
   </PropertyGroup>
 </Project>

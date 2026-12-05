@@ -40,6 +40,7 @@ namespace Lively.Core
         public ReadOnlyCollection<IWallpaper> Wallpapers => wallpapers.AsReadOnly();
         private IntPtr workerW, progman, shellDLL_DefView, original_WorkerW;
         public IntPtr DesktopWorkerW => workerW;
+        public IntPtr Progman => progman;
         private bool disposedValue;
         private bool isRaisedDesktopWithLayeredShellView;
         /// <summary>
@@ -227,6 +228,19 @@ namespace Lively.Core
                                                 IntPtr.Zero,
                                                 "WorkerW",
                                                 IntPtr.Zero);
+            }
+
+            // Fallback for Windows 11 24H2 / build 26xxx if WorkerW message is ignored or different layout
+            if (workerW == IntPtr.Zero)
+            {
+                workerW = DesktopUtil.GetDesktopWorkerW();
+                Logger.Info($"WorkerW fallback 1 (GetDesktopWorkerW): {workerW}");
+            }
+
+            if (workerW == IntPtr.Zero)
+            {
+                workerW = progman != IntPtr.Zero ? progman : DesktopUtil.GetProgman();
+                Logger.Info($"WorkerW fallback 2 (Progman): {workerW}");
             }
 
             if (IsWindows7)

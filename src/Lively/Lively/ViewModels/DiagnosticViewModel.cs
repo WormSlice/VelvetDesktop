@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common;
 using Lively.Common.Helpers;
@@ -64,7 +64,7 @@ namespace Lively.ViewModels
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to generate log report:\n{ex.Message}", "Lively Wallpaper");
+                MessageBox.Show($"Failed to generate log report:\n{ex.Message}", "Velvet Desktop");
             }
         }
     }
