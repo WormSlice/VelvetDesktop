@@ -18,19 +18,89 @@ use windows_core::{BSTR, HSTRING, Interface, implement};
 
 const READY: u32 = 1;
 const FAILED: u32 = 2;
+const ENDED: u32 = 3;
 
 #[implement(IMFMediaEngineNotify)]
-struct Notify(Arc<AtomicU32>);
+struct Notify(Arc<AtomicU32>, fn());
 
 impl IMFMediaEngineNotify_Impl for Notify_Impl {
     fn EventNotify(&self, event: u32, _: usize, _: u32) -> Result<()> {
         match MF_MEDIA_ENGINE_EVENT(event as i32) {
             MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA => self.0.store(READY, Ordering::Relaxed),
             MF_MEDIA_ENGINE_EVENT_ERROR => self.0.store(FAILED, Ordering::Relaxed),
+            MF_MEDIA_ENGINE_EVENT_ENDED => self.0.store(ENDED, Ordering::Relaxed),
             _ => return Ok(()),
         }
-        crate::window::post(|| {});
+        crate::window::post(self.1);
         Ok(())
+    }
+}
+
+fn ready() {
+    static START: Once = Once::new();
+    START.call_once(|| unsafe {
+        let _ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+    });
+}
+
+/// A song.
+pub struct Sound {
+    engine: IMFMediaEngine,
+    state: Arc<AtomicU32>,
+}
+
+impl Sound {
+    /// Starts playing. `changed` runs on the interface thread when it loads, ends or fails.
+    pub fn open(path: &Path, changed: fn()) -> Result<Sound> {
+        ready();
+        unsafe {
+            let state = Arc::new(AtomicU32::new(0));
+            let notify: IMFMediaEngineNotify = Notify(state.clone(), changed).into();
+            let mut a = None;
+            MFCreateAttributes(&mut a, 1)?;
+            let a = a.unwrap();
+            a.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
+            let factory: IMFMediaEngineClassFactory = CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
+            let engine = factory.CreateInstance(MF_MEDIA_ENGINE_AUDIOONLY.0 as u32, &a)?;
+            engine.SetSource(&BSTR::from(path.to_string_lossy().as_ref()))?;
+            engine.Play()?;
+            Ok(Sound { engine, state })
+        }
+    }
+    pub fn failed(&self) -> bool {
+        self.state.load(Ordering::Relaxed) == FAILED
+    }
+    pub fn ended(&self) -> bool {
+        self.state.load(Ordering::Relaxed) == ENDED
+    }
+    pub fn play(&self, on: bool) {
+        unsafe {
+            let _ = if on { self.engine.Play() } else { self.engine.Pause() };
+        }
+    }
+    pub fn playing(&self) -> bool {
+        unsafe { !self.engine.IsPaused().as_bool() && !self.engine.IsEnded().as_bool() }
+    }
+    /// Seconds.
+    pub fn position(&self) -> f64 {
+        unsafe { self.engine.GetCurrentTime() }
+    }
+    pub fn length(&self) -> f64 {
+        let d = unsafe { self.engine.GetDuration() };
+        if d.is_finite() { d } else { 0.0 }
+    }
+    pub fn seek(&self, s: f64) {
+        unsafe {
+            let _ = self.engine.SetCurrentTime(s);
+        }
+    }
+}
+
+impl Drop for Sound {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.engine.Shutdown();
+        }
     }
 }
 
@@ -49,17 +119,14 @@ pub struct Video {
 impl Video {
     /// Starts loading. `max` limits the longest side of the picture (no point in decoding 4K for a small screen).
     pub fn open(gpu: &Rc<Gpu>, path: &Path, max: u32, looped: bool) -> Result<Video> {
-        static START: Once = Once::new();
-        START.call_once(|| unsafe {
-            let _ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-        });
+        ready();
         unsafe {
             let (mut token, mut manager) = (0, None);
             MFCreateDXGIDeviceManager(&mut token, &mut manager)?;
             let manager = manager.unwrap();
             manager.ResetDevice(&gpu.device, token)?;
             let state = Arc::new(AtomicU32::new(0));
-            let notify: IMFMediaEngineNotify = Notify(state.clone()).into();
+            let notify: IMFMediaEngineNotify = Notify(state.clone(), || {}).into();
             let mut a = None;
             MFCreateAttributes(&mut a, 4)?;
             let a = a.unwrap();

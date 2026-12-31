@@ -767,6 +767,21 @@ pub fn quit() {
 }
 
 /// Ends the process at once. Letting go of Windows' media services one by one can hang, and there is nothing left to save.
+/// The visible parts of our overlay windows, in screen pixels.
+pub fn shapes() -> Vec<Rect> {
+    LOOP.with(|l| {
+        l.windows
+            .borrow()
+            .iter()
+            .filter(|w| w.is_shown())
+            .flat_map(|w| {
+                let (o, s) = (w.rect(), w.scale());
+                w.region.borrow().iter().map(|(r, _)| rect(o.x + r.x * s, o.y + r.y * s, r.w * s, r.h * s)).collect::<Vec<_>>()
+            })
+            .collect()
+    })
+}
+
 pub fn exit() -> ! {
     use std::io::Write;
     let _ = std::io::stdout().flush();

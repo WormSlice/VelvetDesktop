@@ -1,14 +1,23 @@
 //! Velvet Desktop's background program: wallpapers, bar, menus, island, widgets and mods. One process, one GPU device.
 pub mod apps;
 pub mod bar;
+pub mod control;
 pub mod desk;
+pub mod explorer;
+pub mod find;
+pub mod fx;
+pub mod island;
+pub mod keys;
 pub mod monitors;
 pub mod pipe;
+pub mod player;
 pub mod popup;
 pub mod preview;
 pub mod program;
 pub mod rules;
 pub mod skin;
+pub mod small;
+pub mod start;
 pub mod sys;
 pub mod taskbar;
 pub mod tasks;
@@ -71,6 +80,22 @@ pub fn run(what: &str, args: &str) {
     });
 }
 
+pub fn run_as_admin(what: &str) {
+    let what = what.to_owned();
+    sys::spawn(move || unsafe {
+        ShellExecuteW(None, windows_core::w!("runas"), &HSTRING::from(&what), None, None, SW_SHOWNORMAL);
+    });
+}
+
+/// A console tool, without its window.
+pub fn run_hidden(what: &str, args: &str) {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    if let Err(e) = std::process::Command::new(what).raw_arg(args).creation_flags(NO_WINDOW).spawn() {
+        log(&format!("{what}: {e}"));
+    }
+}
+
 /// The app window, on a given page.
 pub fn open_app(page: &str) {
     let exe = std::env::current_exe().unwrap_or_default().with_file_name("velvet-app.exe");
@@ -94,6 +119,9 @@ pub fn explorer_restarted() {
 /// Puts everything of Windows back and ends.
 pub fn shutdown() {
     tray::set(false);
+    island::stop();
+    explorer::stop();
+    small::stop();
     bar::stop();
     if let Some(w) = walls::get() {
         w.stop();
@@ -153,6 +181,10 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     walls::Walls::start(&g)?;
     rules::start();
     bar::start();
+    keys::start();
+    small::start();
+    explorer::start();
+    island::start();
     tray::start(Settings::load().tray_icon && !desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed));
     let music = || {
         if let Some(w) = walls::get() {

@@ -499,6 +499,13 @@ impl Canvas {
         self.glass_group(&[(r, radius)], st)
     }
 
+    /// The face glass over `r` would show, so that loose pieces of one panel all share it.
+    pub fn glass_face(&self, r: Rect, st: &GlassStyle) -> Face {
+        let (m, s) = (self.now, self.scale);
+        let px = rect(self.origin.0 + (r.x * m.m11 + m.m31) * s, self.origin.1 + (r.y * m.m22 + m.m32) * s, r.w * m.m11 * s, r.h * m.m22 * s);
+        self.backdrop.as_ref().map_or(Face::Dark, |b| b.face(px, st))
+    }
+
     /// Several shapes of one piece of glass; the ones close together join like drops (`GlassStyle::merge`).
     pub fn glass_group(&mut self, shapes: &[(Rect, f32)], st: &GlassStyle) -> Color {
         let ink = |f: Face| if f == Face::Light { Color::hex(0x111114) } else { Color::WHITE };

@@ -80,6 +80,10 @@ unsafe extern "system" fn heard(_: HWINEVENTHOOK, event: u32, h: HWND, object: i
             return;
         }
     }
+    if event == EVENT_SYSTEM_MINIMIZESTART {
+        let h = h.0 as isize;
+        velvet_gfx::window::post(move || crate::preview::keep(h));
+    }
     DIRTY.store(true, Ordering::Relaxed);
 }
 
@@ -352,6 +356,7 @@ pub fn activate(h: isize) {
 }
 
 pub fn minimize(h: isize) {
+    crate::preview::keep(h);
     unsafe {
         let _ = ShowWindow(HWND(h as _), SW_MINIMIZE);
     }

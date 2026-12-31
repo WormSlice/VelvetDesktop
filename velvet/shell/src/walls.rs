@@ -562,6 +562,10 @@ impl Walls {
         }
     }
 
+    pub fn picture_at(&self, m: &Monitor) -> Option<ID3D11Texture2D> {
+        self.walls.borrow().iter().find(|w| w.mon.handle == m.handle).map(|w| w.frame.clone())
+    }
+
     /// The picture of a monitor right now.
     pub fn picture(&self, i: usize) -> Option<ID3D11Texture2D> {
         self.walls.borrow().get(i).map(|w| w.frame.clone())

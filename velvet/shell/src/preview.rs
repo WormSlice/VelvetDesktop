@@ -43,12 +43,36 @@ pub fn has_mouse() -> bool {
     })
 }
 
+/// Keeps how a window looks as it goes away, for when it is minimized.
+pub fn keep(h: isize) {
+    if let Some(p) = shoot(HWND(h as _))
+        && let Ok(i) = Image::from_pixels(&crate::gpu(), &p)
+    {
+        SHOTS.with(|s| s.borrow_mut().insert(h, i));
+    }
+}
+
 /// What a window shows right now, small. Minimized windows have nothing to give.
 fn shoot(h: HWND) -> Option<Pixels> {
+    let f = crate::wins::frame(h);
+    if f.w < 40.0 || f.h < 40.0 {
+        return None;
+    }
+    let k = (PICTURE.0 * 2.0 / f.w).max(PICTURE.1 * 2.0 / f.h).min(1.0);
+    draw(h, f, k)
+}
+
+/// The part `r` of the screen of a window, even if others cover it.
+pub fn window(h: HWND, r: Rect) -> Option<Pixels> {
+    draw(h, r, 1.0)
+}
+
+fn draw(h: HWND, r: Rect, k: f32) -> Option<Pixels> {
     unsafe {
-        let f = crate::wins::frame(h);
-        let (w, hh) = (f.w as i32, f.h as i32);
-        if w < 40 || hh < 40 {
+        let mut all = RECT::default();
+        windows::Win32::UI::WindowsAndMessaging::GetWindowRect(h, &mut all).ok()?;
+        let (w, hh) = (all.right - all.left, all.bottom - all.top);
+        if !(1..=8000).contains(&w) || !(1..=8000).contains(&hh) {
             return None;
         }
         let screen = GetDC(None);
@@ -57,14 +81,13 @@ fn shoot(h: HWND) -> Option<Pixels> {
         let old = SelectObject(dc, b.into());
         // 2 = also what the GPU draws.
         let ok = PrintWindow(h, dc, PRINT_WINDOW_FLAGS(2)).as_bool();
-        // Shrunk by Windows, softly, before reading it.
-        let k = (PICTURE.0 * 2.0 / w as f32).max(PICTURE.1 * 2.0 / hh as f32).min(1.0);
-        let (sw, sh) = ((w as f32 * k) as i32, (hh as f32 * k) as i32);
+        // Without the invisible border, and shrunk by Windows, softly, before reading it.
+        let (sw, sh) = ((r.w * k) as i32, (r.h * k) as i32);
         let small = CreateCompatibleDC(Some(screen));
         let sb = CreateCompatibleBitmap(screen, sw, sh);
         let old2 = SelectObject(small, sb.into());
         SetStretchBltMode(small, HALFTONE);
-        let _ = StretchBlt(small, 0, 0, sw, sh, Some(dc), 0, 0, w, hh, SRCCOPY);
+        let _ = StretchBlt(small, 0, 0, sw, sh, Some(dc), r.x as i32 - all.left, r.y as i32 - all.top, r.w as i32, r.h as i32, SRCCOPY);
         SelectObject(small, old2);
         SelectObject(dc, old);
         let p = ok.then(|| crate::apps::pixels(sb)).flatten().map(|mut p| {

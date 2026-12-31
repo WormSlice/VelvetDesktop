@@ -6,7 +6,7 @@ pub const FILE: &str = "island.json";
 #[serde(default, rename_all = "PascalCase")]
 pub struct Island {
     pub enabled: bool,
-    /// Joined to the top edge instead of floating.
+    /// The pods touch the island and each other, as one bar.
     pub joined: bool,
     pub theme: String,
     pub color: String,
@@ -15,6 +15,8 @@ pub struct Island {
     /// both, island, windows.
     pub notifications_mode: String,
     pub setup_done: bool,
+    /// Tucked away by the person; only its handle stays.
+    pub hidden: bool,
     pub pods: Vec<Pod>,
 }
 
@@ -29,6 +31,7 @@ impl Default for Island {
             glass_opacity: 40,
             notifications_mode: "both".into(),
             setup_done: false,
+            hidden: false,
             pods: vec![],
         }
     }

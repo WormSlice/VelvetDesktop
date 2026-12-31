@@ -65,7 +65,7 @@ impl View for Host {
     fn paint(&mut self, ui: &mut Ui, win: &Window) {
         let (w, h) = self.panel.size(ui);
         let have = win.rect();
-        let screen = skin::monitor_at(self.place.anchor.cx(), self.place.anchor.cy()).map(|m| m.rect).unwrap_or(have);
+        let screen = skin::monitor_at(self.place.anchor.cx(), self.place.anchor.cy()).map(|m| m.work).unwrap_or(have);
         let want = locate(&self.place, w, h, screen, win.scale());
         if (want.w, want.h, want.x, want.y) != (have.w, have.h, have.x, have.y) {
             // The content changed size: this frame still uses the old window, the next one the new.
@@ -81,13 +81,19 @@ impl View for Host {
         }
     }
 
-    fn message(&mut self, win: &Window, msg: u32, w: WPARAM, _: LPARAM) -> Option<isize> {
+    fn message(&mut self, win: &Window, msg: u32, w: WPARAM, l: LPARAM) -> Option<isize> {
         if self.modal && msg == WM_ACTIVATE && (w.0 & 0xFFFF) as u32 == WA_INACTIVE && win.is_shown() {
             let h = win.hwnd.0 as isize;
+            let to = l.0;
             window::timer(0, false, move || {
-                let name = OPEN.with(|o| o.borrow().iter().find(|x| x.win.hwnd.0 as isize == h).map(|x| x.name.clone()));
-                if let Some(n) = name {
-                    close(&n);
+                let (name, ours) = OPEN.with(|o| {
+                    let o = o.borrow();
+                    let of = |h: isize| o.iter().find(|x| x.win.hwnd.0 as isize == h).map(|x| x.name.clone());
+                    (of(h), of(to).is_some())
+                });
+                // From a menu to the panel it belongs to, or the other way: nothing closes.
+                if let Some(n) = name.filter(|_| !ours) {
+                    close_all();
                     JUST.with(|j| *j.borrow_mut() = Some((n, std::time::Instant::now())));
                 }
             });
@@ -116,7 +122,7 @@ pub fn open(name: &str, place: Place, skin: Skin, mut panel: Box<dyn Panel>, mod
     let Some(mon) = skin::monitor_at(place.anchor.cx(), place.anchor.cy()) else { return };
     // Measures before the window exists, so it appears with its size.
     let size = velvet_gfx::Canvas::new(&gpu, mon.scale).map(|c| panel.size(&mut Ui::new(c))).unwrap_or((200.0, 100.0));
-    let r = locate(&place, size.0, size.1, mon.rect, mon.scale);
+    let r = locate(&place, size.0, size.1, mon.work, mon.scale);
     let host = Host { panel, skin, place, modal };
     let kind = Kind::Overlay { topmost: true, activate: modal, click_through: false };
     match Window::new(&gpu, "Velvet", kind, r, Box::new(host)) {
@@ -188,6 +194,13 @@ impl Entry {
     pub fn check(text: impl Into<String>, on: bool, run: impl Fn() + 'static) -> Entry {
         Entry::Item { glyph: "", text: text.into(), hint: String::new(), on, run: Rc::new(run) }
     }
+    pub fn copy(&self) -> Entry {
+        match self {
+            Entry::Item { glyph, text, hint, on, run } => Entry::Item { glyph, text: text.clone(), hint: hint.clone(), on: *on, run: run.clone() },
+            Entry::Title(t, i) => Entry::Title(t.clone(), i.clone()),
+            Entry::Line => Entry::Line,
+        }
+    }
     fn height(&self) -> f32 {
         match self {
             Entry::Item { .. } => 34.0,
@@ -200,11 +213,13 @@ impl Entry {
 pub struct Menu {
     pub entries: Vec<Entry>,
     at: Option<usize>,
+    /// The panel it came from, which stays open.
+    parent: Option<String>,
 }
 
 impl Menu {
     pub fn new(entries: Vec<Entry>) -> Menu {
-        Menu { entries, at: None }
+        Menu { entries, at: None, parent: None }
     }
 }
 
@@ -272,8 +287,17 @@ impl Panel for Menu {
             self.at = None;
         }
         if let Some(f) = run {
+            let parent = self.parent.clone();
             window::timer(0, false, move || {
-                close_all();
+                match parent.as_ref().and_then(|p| window_of(p)) {
+                    Some(w) => {
+                        unsafe {
+                            let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(w.hwnd);
+                        }
+                        close("menu");
+                    }
+                    None => close_all(),
+                }
                 f();
             });
         }
@@ -283,6 +307,11 @@ impl Panel for Menu {
 pub fn menu(place: Place, skin: Skin, entries: Vec<Entry>) {
     close_all();
     open("menu", place, skin, Box::new(Menu::new(entries)), true);
+}
+
+/// A menu of something inside a panel, which stays open below it.
+pub fn submenu(parent: &str, place: Place, skin: Skin, entries: Vec<Entry>) {
+    open("menu", place, skin, Box::new(Menu { parent: Some(parent.into()), ..Menu::new(entries) }), true);
 }
 
 /// A small label over something hovered.

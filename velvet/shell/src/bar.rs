@@ -824,6 +824,7 @@ struct Live {
 thread_local! {
     static BARS: RefCell<Vec<Live>> = Default::default();
     static CFG: RefCell<Option<Mod>> = const { RefCell::new(None) };
+    static PLACES: RefCell<Vec<(String, Place)>> = Default::default();
     static HOVER: RefCell<Option<u64>> = const { RefCell::new(None) };
     /// Set by the start menu and the control centre when they are on.
     pub static ON_START: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
@@ -841,10 +842,15 @@ impl View for BarView {
         // Next minute (or second).
         let c = world::clock();
         ui.after(if self.bar.cfg.show_seconds { 1.0 - c.ms as f32 / 1000.0 } else { 60.0 - c.second as f32 - c.ms as f32 / 1000.0 } + 0.02);
+        let (o, s) = (win.rect(), win.scale());
+        if self.mon.primary {
+            let edge = self.bar.edge;
+            let v = self.bar.places.iter().filter(|p| p.0 == "start" || p.0 == "quick").map(|(n, r)| (n.clone(), Place { anchor: rect(o.x + r.x * s, o.y + r.y * s, r.w * s, r.h * s), edge, gap: 12.0 })).collect();
+            PLACES.with(|p| *p.borrow_mut() = v);
+        }
         if acts.is_empty() {
             return;
         }
-        let (o, s) = (win.rect(), win.scale());
         for a in acts {
             let key = match &a {
                 Act::Open(k) | Act::NewWindow(k) | Act::Menu(k) | Act::Hover(k) => k.clone(),
@@ -906,6 +912,7 @@ pub fn apply() {
         return;
     }
     let was = CFG.with(|c| c.replace(m.clone()));
+    watch_pointer(m.as_ref().is_some_and(|m| m.autohide));
     close_bars();
     let Some(m) = m else {
         if was.is_some() {
@@ -943,7 +950,30 @@ pub fn apply() {
     }
 }
 
+/// Where one of the parts of the bar is on the main screen, to open its panel next to it.
+pub fn place_of(part: &str) -> Place {
+    if let Some(p) = PLACES.with(|p| p.borrow().iter().find(|x| x.0 == part).map(|x| x.1)) {
+        return p;
+    }
+    // Windows' own bar.
+    let b = taskbar::buttons();
+    let edge = taskbar::place().map_or(3, |p| p.0);
+    let m = crate::monitors::all().into_iter().find(|m| m.primary).map(|m| m.rect).unwrap_or(rect(0.0, 0.0, 1920.0, 1080.0));
+    let r = match part {
+        "start" => b.map(|b| b.0),
+        _ => b.map(|b| b.1),
+    };
+    let anchor = r.filter(|r| r.w > 0.0).unwrap_or(match (edge, part) {
+        (1, "start") => rect(m.cx(), m.y, 1.0, 48.0),
+        (1, _) => rect(m.right() - 150.0, m.y, 1.0, 48.0),
+        (_, "start") => rect(m.cx(), m.bottom() - 48.0, 1.0, 48.0),
+        _ => rect(m.right() - 150.0, m.bottom() - 48.0, 1.0, 48.0),
+    });
+    Place { anchor, edge, gap: 12.0 }
+}
+
 fn close_bars() {
+    PLACES.with(|p| p.borrow_mut().clear());
     for b in BARS.with(|b| b.take()) {
         taskbar::release(b.win.hwnd);
         b.win.destroy();
@@ -976,7 +1006,6 @@ pub fn start() {
             popup::redraw_all();
         });
     }
-    window::timer(120, true, auto_hide);
 }
 
 pub fn redraw() {
@@ -998,11 +1027,21 @@ fn full_screen() {
     });
 }
 
+/// The timer of `auto_hide`, only while the mod asks for it.
+fn watch_pointer(on: bool) {
+    thread_local!(static TIMER: Cell<Option<u64>> = const { Cell::new(None) });
+    TIMER.with(|t| match (on, t.get()) {
+        (true, None) => t.set(Some(window::timer(120, true, auto_hide))),
+        (false, Some(id)) => {
+            window::stop_timer(id);
+            t.set(None);
+        }
+        _ => {}
+    });
+}
+
 /// Slides away while nobody needs it, and comes back when the pointer touches the edge.
 fn auto_hide() {
-    if !CFG.with(|c| c.borrow().as_ref().is_some_and(|m| m.autohide)) {
-        return;
-    }
     let mut p = windows::Win32::Foundation::POINT::default();
     unsafe {
         let _ = GetCursorPos(&mut p);
@@ -1041,6 +1080,7 @@ fn act(a: &Act, item: Option<Item>, place: Place, cfg: &Mod) {
     match a {
         Act::Start => match ON_START.with(|f| f.borrow().clone()) {
             Some(f) => f(),
+            // Windows' own.
             None => tasks::press(&[VK_LWIN]),
         },
         Act::Search => tasks::press(&[VK_LWIN, VK_S]),

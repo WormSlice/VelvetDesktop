@@ -4,7 +4,9 @@ pub mod brightness;
 pub mod http;
 pub mod music;
 pub mod net;
+pub mod notes;
 pub mod pc;
+pub mod user;
 pub mod weather;
 
 use crate::world::Topic;
@@ -33,4 +35,15 @@ pub fn spawn(f: impl FnOnce() + Send + 'static) {
         }
         f();
     });
+}
+
+/// One of the person's folders.
+pub fn folder(id: &windows_core::GUID) -> Option<std::path::PathBuf> {
+    use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let s = p.to_string().ok();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+        s.map(Into::into)
+    }
 }

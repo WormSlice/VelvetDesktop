@@ -95,6 +95,14 @@ pub fn battery() -> (Option<f32>, bool) {
     (has.then_some(s.BatteryLifePercent as f32 / 100.0), s.ACLineStatus == 1)
 }
 
+/// The battery or the charger changed (Windows tells the tray's window).
+pub fn power_changed() {
+    let (b, c) = battery();
+    if world::read(|d| (d.pc.battery, d.pc.charging)) != (b, c) {
+        world::update(Topic::Status, |d| (d.pc.battery, d.pc.charging) = (b, c));
+    }
+}
+
 pub fn on_battery() -> bool {
     let mut s = SYSTEM_POWER_STATUS::default();
     unsafe { GetSystemPowerStatus(&mut s).is_ok() && s.ACLineStatus == 0 }

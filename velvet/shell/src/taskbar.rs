@@ -177,6 +177,43 @@ pub fn release(h: HWND) {
     }
 }
 
+static BUTTONS: std::sync::Mutex<Option<(Rect, Rect)>> = std::sync::Mutex::new(None);
+
+/// Start and quick settings of Windows' bar, when it is the one in use. `look` asks again.
+pub fn buttons() -> Option<(Rect, Rect)> {
+    *BUTTONS.lock().unwrap()
+}
+
+/// Slow: for a worker.
+pub fn look() {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::*;
+    use windows::Win32::System::Variant::VARIANT;
+    use windows_core::{BSTR, Result};
+    let find = || -> Result<(Rect, Rect)> {
+        unsafe {
+            let tray = FindWindowW(w!("Shell_TrayWnd"), None)?;
+            let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let root = ui.ElementFromHandle(tray)?;
+            let first = |p: UIA_PROPERTY_ID, v: &str| -> Result<Rect> {
+                let c = ui.CreatePropertyCondition(p, &VARIANT::from(BSTR::from(v)))?;
+                Ok(crate::monitors::from_win(&root.FindFirst(TreeScope_Descendants, &c)?.CurrentBoundingRectangle()?))
+            };
+            let start = first(UIA_AutomationIdPropertyId, "StartButton")?;
+            let quick = first(UIA_ClassNamePropertyId, "SystemTray.OmniButtonCenter").or_else(|_| first(UIA_ClassNamePropertyId, "SystemTray.AccentButton")).unwrap_or_default();
+            Ok((start, quick))
+        }
+    };
+    // It sometimes stops answering for a while: keep the last known place then.
+    if let Ok(b) = find() {
+        *BUTTONS.lock().unwrap() = Some(b);
+    }
+}
+
+pub fn forget_buttons() {
+    *BUTTONS.lock().unwrap() = None;
+}
+
 /// Opens the hidden icons of Windows' notification area by pressing its own button.
 pub fn open_hidden_icons() {
     use windows::Win32::System::Com::*;

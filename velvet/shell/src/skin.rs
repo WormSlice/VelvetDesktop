@@ -34,6 +34,11 @@ impl Skin {
         }
     }
 
+    /// For a panel with its own settings.
+    pub fn of_panel(m: &Mod) -> Skin {
+        Skin::glass(m.glass_blur as f32 / 100.0, Color::parse(&m.bar_color))
+    }
+
     /// 0 clear .. 1 nearly solid.
     pub fn glass(solid: f32, tint: Option<Color>) -> Skin {
         // Text has to read over any wallpaper: panels never get as clear as the bar.

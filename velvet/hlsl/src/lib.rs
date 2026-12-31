@@ -47,7 +47,7 @@ pub fn build(dir: &str) {
             s.spawn(move || {
                 let vertex = name.ends_with(".vs");
                 let src = std::fs::read_to_string(p).unwrap();
-                let src = if vertex { src } else { format!("{common}\n#line 1\n{src}") };
+                let src = format!("{common}\n#line 1\n{src}");
                 match compile(&src, if vertex { "vs_5_0" } else { "ps_5_0" }) {
                     Ok(code) => std::fs::write(Path::new(out).join(format!("{name}.cso")), code).unwrap(),
                     Err(e) => panic!("{}: {e}", p.display()),

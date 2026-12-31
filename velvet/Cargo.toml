@@ -29,3 +29,12 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# As fast as the final one, without its long link: for trying things.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+strip = false
+debug = "line-tables-only"
+incremental = true

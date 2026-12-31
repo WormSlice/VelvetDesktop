@@ -3,6 +3,8 @@ use std::cell::RefCell;
 use velvet_gfx::window;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Power::RegisterPowerSettingNotification;
+use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows_core::{HSTRING, PCWSTR, w};
@@ -26,6 +28,10 @@ pub fn start(show: bool) {
         // Explorer restarted: the icon has to be added again.
         REBORN.with(|r| r.set(RegisterWindowMessageW(w!("TaskbarCreated"))));
         let _ = windows::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(h, 0);
+        for what in [&GUID_BATTERY_PERCENTAGE_REMAINING, &GUID_ACDC_POWER_SOURCE] {
+            let _ = RegisterPowerSettingNotification(h.into(), what, DEVICE_NOTIFY_WINDOW_HANDLE);
+        }
+        crate::sys::pc::power_changed();
         let mut d = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: h,
@@ -126,6 +132,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     const WTS_SESSION_LOCK: usize = 7;
     const WTS_SESSION_UNLOCK: usize = 8;
     match m {
+        WM_POWERBROADCAST => {
+            crate::sys::pc::power_changed();
+            return LRESULT(1);
+        }
         CALLBACK => match (l.0 & 0xFFFF) as u32 {
             WM_CONTEXTMENU => {
                 window::post(show_menu);

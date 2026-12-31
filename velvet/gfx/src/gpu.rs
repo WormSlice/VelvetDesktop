@@ -123,6 +123,11 @@ impl Gpu {
         }
     }
 
+    /// The vertex shader that covers the whole target with three vertices.
+    pub fn quad(&self) -> &ID3D11VertexShader {
+        &self.quad
+    }
+
     pub fn own_families(&self) -> Vec<String> {
         self.own_families.borrow().clone()
     }
