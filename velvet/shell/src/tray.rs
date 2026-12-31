@@ -122,7 +122,7 @@ fn show_menu() {
         Some(2) => {
             crate::rules::toggle();
         }
-        Some(4) => crate::open_app("actualizar"),
+        Some(4) => crate::open_app("updates"),
         Some(5) => crate::shutdown(),
         _ => {}
     }
@@ -141,6 +141,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 window::post(show_menu);
             }
             NIN_SELECT => window::post(|| crate::open_app("")),
+            NIN_BALLOONUSERCLICK => window::post(|| crate::open_app("updates")),
             _ => {}
         },
         WM_WTSSESSION_CHANGE => match w.0 {

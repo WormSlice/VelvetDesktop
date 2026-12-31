@@ -256,7 +256,8 @@ pub fn sun(x: &mut Cx) {
     x.text(&clock(w.sunset), x.w - 8.0, 146.0, &f, x.ink, Align::Right);
     x.text("Anochece", x.w - 8.0, 178.0, &Font::new(DISPLAY, 14.0, 500), x.ink.fade(0.7), Align::Right);
     let left = if up { set - now } else { (rise - now).rem_euclid(1440.0) } as u32;
-    let s = format!("{} h {} min {}", left / 60, left % 60, if up { "de luz" } else { "para el sol" });
+    let much = if left < 60 { format!("{left} min") } else { format!("{} h {} min", left / 60, left % 60) };
+    let s = if up { format!("quedan {much} de luz") } else { format!("faltan {much} para el sol") };
     x.text(&s, x.w / 2.0, 154.0, &Font::new(DISPLAY, 15.0, 500), x.ink.fade(0.85), Align::Center);
     x.next_minute();
 }

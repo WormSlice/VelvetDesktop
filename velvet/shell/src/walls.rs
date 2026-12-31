@@ -208,6 +208,63 @@ pub fn backdrop_at(x: f32, y: f32) -> Option<(Rc<Backdrop>, Rect)> {
 
 const FADE: f32 = 0.95;
 
+/// How the shader receives the user's adjustments.
+fn tuned(map: [f32; 4], a: &Adjust, change: (f32, f32, (f32, f32))) -> [f32; 16] {
+    let (t, aspect, at) = change;
+    [map[0], map[1], map[2], map[3], a.brightness, a.contrast, a.saturation, a.hue, t, aspect, at.0, at.1, 0.0, 0.0, 0.0, a.blur * 0.03]
+}
+
+/// One wallpaper playing on its own, outside of the desktop: the previews of the app.
+pub struct Show {
+    gpu: Rc<Gpu>,
+    content: Content,
+    blit: Shader,
+    out: ID3D11Texture2D,
+    picture: Image,
+    seen: Option<(u64, Adjust, i32)>,
+    size: (u32, u32),
+}
+
+impl Show {
+    pub fn open(gpu: &Rc<Gpu>, w: &Wallpaper, size: (u32, u32)) -> Result<Show> {
+        if w.kind.is_program() {
+            return Err(windows_core::Error::new(E_NOTIMPL, "un programa solo se muestra en el escritorio"));
+        }
+        let area = velvet_gfx::rect(0.0, 0.0, size.0 as f32, size.1 as f32);
+        let out = gpu.texture(size.0, size.1, false)?;
+        Ok(Show { gpu: gpu.clone(), content: Content::open(gpu, w, size, area, None)?, blit: Shader::new(gpu, velvet_gfx::shader!("walls"), 16)?, picture: Image::wrap(gpu, out.clone())?, out, seen: None, size })
+    }
+
+    pub fn key(&self) -> String {
+        self.content.wallpaper.key()
+    }
+
+    /// Moves on. Returns how many seconds it can wait.
+    pub fn tick(&mut self, mouse: (f32, f32), a: &Adjust, scaling: i32) -> f32 {
+        if self.content.adjust.replace(*a).speed != a.speed {
+            self.content.apply_speed();
+        }
+        let wait = self.content.tick(mouse);
+        let now = (self.content.version.get(), *a, scaling);
+        if now.0 > 0 && self.seen != Some(now) && let Some(tex) = self.content.tex() {
+            let (tw, th) = Gpu::size(&tex);
+            let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+            let (sx, sy) = framing(if a.scaling >= 0 { a.scaling } else { scaling }, tw as f32 / th as f32, w / h, tw as f32, w);
+            let k = tuned([sx, sy, (1.0 - sx) / 2.0, (1.0 - sy) / 2.0], a, (1.0, w / h, (0.5, 0.5)));
+            if let (Ok(t), Ok(s)) = (self.gpu.rtv(&self.out), self.gpu.srv(&tex)) {
+                self.blit.draw(&t, self.size.0, self.size.1, &k, &[Some(s), None]);
+                self.seen = Some(now);
+            }
+        }
+        wait
+    }
+
+    /// None until its first frame.
+    pub fn image(&self) -> Option<&Image> {
+        self.seen.map(|_| &self.picture)
+    }
+}
+
 impl Walls {
     pub fn start(gpu: &Rc<Gpu>) -> Result<Rc<Walls>> {
         let w = Rc::new(Walls {
@@ -464,7 +521,8 @@ impl Walls {
         for w in &walls {
             let Some(c) = w.content.borrow().clone() else { continue };
             if !done.iter().any(|d| Rc::ptr_eq(d, &c)) {
-                wait = wait.min(c.tick(pointer(&w.mon.rect)));
+                let still = self.settings.borrow().input_forward == 0;
+                wait = wait.min(c.tick(if still { (0.5, 0.5) } else { pointer(&w.mon.rect) }));
                 done.push(c.clone());
             }
             let moving = w.change.get();
@@ -523,9 +581,7 @@ impl Walls {
             }
             None => (1.0, (0.5, 0.5)),
         };
-        let k = [
-            map[0], map[1], map[2], map[3], a.brightness, a.contrast, a.saturation, a.hue, t, r.w / r.h, at.0, at.1, 0.0, 0.0, 0.0, a.blur * 0.03,
-        ];
+        let k = tuned(map, &a, (t, r.w / r.h, at));
         let old = w.old.borrow().as_ref().and_then(|o| self.gpu.srv(o).ok());
         let target = self.gpu.rtv(&w.frame)?;
         self.blit.draw(&target, r.w as u32, r.h as u32, &k, &[Some(self.gpu.srv(&tex)?), old]);
@@ -574,7 +630,7 @@ impl Walls {
     pub fn still(&self, m: &Monitor, a: Adjust) -> Option<Image> {
         let (w, h) = (m.rect.w as u32, m.rect.h as u32);
         let t = self.gpu.texture(w, h, false).ok()?;
-        let k = [1.0, 1.0, 0.0, 0.0, a.brightness, a.contrast, a.saturation, a.hue, 1.0, m.rect.w / m.rect.h, 0.5, 0.5, 0.0, 0.0, 0.0, a.blur * 0.03];
+        let k = tuned([1.0, 1.0, 0.0, 0.0], &a, (1.0, m.rect.w / m.rect.h, (0.5, 0.5)));
         self.blit.draw(&self.gpu.rtv(&t).ok()?, w, h, &k, &[Some(self.gpu.srv(&self.picture_at(m)?).ok()?), None]);
         Image::wrap(&self.gpu, t).ok()
     }

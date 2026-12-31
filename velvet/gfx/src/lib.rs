@@ -16,7 +16,7 @@ pub mod video;
 pub mod window;
 
 pub use anim::{Ease, Spring};
-pub use canvas::{Align, Canvas, Font, VAlign};
+pub use canvas::{Align, Canvas, Font, Paint, VAlign};
 pub use glass::{Backdrop, Face, GlassPass, GlassStyle};
 pub use gpu::Gpu;
 pub use image::Image;

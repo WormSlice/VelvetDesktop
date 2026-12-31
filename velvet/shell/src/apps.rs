@@ -190,7 +190,7 @@ fn ask(key: String, size: u32) {
 /// `size` 0 = icon, else thumbnail with that longest side.
 fn load(path: &str, size: u32) -> Result<Pixels> {
     unsafe {
-        let f: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
+        let f: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path.replace('/', "\\")), None)?;
         let (n, flags) = if size == 0 { (96, SIIGBF_ICONONLY) } else { (size as i32, SIIGBF_RESIZETOFIT) };
         let b = f.GetImage(SIZE { cx: n, cy: n }, flags)?;
         let p = pixels(b);

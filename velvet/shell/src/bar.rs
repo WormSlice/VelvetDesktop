@@ -1128,7 +1128,7 @@ pub fn act(a: &Act, item: Option<Item>, place: Place, skin: Skin) {
                 Entry::item("\u{E9D9}", "Administrador de tareas", || crate::open("taskmgr.exe")),
                 Entry::item("\u{E7F4}", "Mostrar el escritorio", || tasks::press(&[VK_LWIN, VK_D])),
                 Entry::Line,
-                Entry::item("\u{E713}", "Configurar la barra", || crate::open_app("mods/barra")),
+                Entry::item("\u{E713}", "Configurar la barra", || crate::open_app(&format!("mods/{}", velvet_core::mods::TASKBAR))),
             ],
         ),
         Act::Hover(_) => {

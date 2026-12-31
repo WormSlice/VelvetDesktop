@@ -2,8 +2,13 @@
 use serde_json::json;
 use velvet_shell::{desk, log, main_loop, open_app, pipe};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
+use windows::Win32::System::Threading::{CreateMutexW, OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE, WaitForSingleObject};
 use windows_core::HSTRING;
+
+/// The running copy. Tests with their own data are apart.
+fn name() -> HSTRING {
+    HSTRING::from(format!("VelvetDesktop{:x}", std::env::var("VELVET_DATA").map(velvet_gfx::ui::id).unwrap_or(0)))
+}
 
 /// velvet.exe [--quit | --next | --pause | --screensaver | --state | --set <wallpaper>] [--test]
 fn main() {
@@ -33,12 +38,19 @@ fn main() {
             Some(a) => println!("{a}"),
             None => eprintln!("Velvet Desktop no está abierto"),
         }
+        if has("--quit") {
+            // Whoever asks (the installer) needs its files free.
+            unsafe {
+                if let Ok(m) = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()) {
+                    WaitForSingleObject(m, 15_000);
+                }
+            }
+        }
         return;
     }
     // Only one at a time (tests with their own data apart). `--wait`: the previous one is on its way out.
-    let who = std::env::var("VELVET_DATA").map(velvet_gfx::ui::id).unwrap_or(0);
     let first = unsafe {
-        let m = CreateMutexW(None, true, &HSTRING::from(format!("VelvetDesktop{who:x}")));
+        let m = CreateMutexW(None, true, &name());
         match m {
             Ok(m) if GetLastError() == ERROR_ALREADY_EXISTS => has("--wait") && WaitForSingleObject(m, 15_000).0 != 258,
             _ => true,

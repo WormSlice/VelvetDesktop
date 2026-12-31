@@ -210,13 +210,13 @@ pub fn export_zip(w: &Wallpaper, zip: &Path) -> std::io::Result<()> {
     if ok.success() { Ok(()) } else { Err(std::io::Error::other("No se pudo crear el archivo")) }
 }
 
-/// Removes a wallpaper folder, only when it really is inside the library.
-pub fn delete(library: &Path, w: &Wallpaper) -> std::io::Result<()> {
+/// Removes a wallpaper folder with `how`, only when it really is inside the library.
+pub fn delete(library: &Path, w: &Wallpaper, how: impl Fn(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
     let (lib, dir) = (library.canonicalize()?, w.dir.canonicalize()?);
     if dir == lib || !dir.starts_with(&lib) || !dir.join("LivelyInfo.json").exists() {
         return Err(std::io::Error::other("El fondo no está en la biblioteca"));
     }
-    std::fs::remove_dir_all(dir)
+    how(&w.dir)
 }
 
 #[test]
@@ -233,9 +233,10 @@ fn import_and_delete_stay_inside_the_library() {
     let out = base.join("otro");
     std::fs::create_dir_all(&out).unwrap();
     write_info(&out, &w.info).unwrap();
-    assert!(delete(&lib, &Wallpaper { dir: out.clone(), ..w.clone() }).is_err());
+    let erase = |p: &Path| std::fs::remove_dir_all(p);
+    assert!(delete(&lib, &Wallpaper { dir: out.clone(), ..w.clone() }, erase).is_err());
     assert!(out.exists());
-    delete(&lib, &w).unwrap();
+    delete(&lib, &w, erase).unwrap();
     assert!(scan(&lib).is_empty() && pic.exists());
     let zip = base.join("w.zip");
     let w = import(&lib, &pic).unwrap();

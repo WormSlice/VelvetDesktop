@@ -549,10 +549,17 @@ fn translate(old: &[Value], w: f32, h: f32) -> Vec<Placed> {
         if d.id == "pc.apps" && !apps.is_empty() {
             p.options.insert("apps".into(), apps.join("\n"));
         }
-        // Two that were on the same spot now show one under the other.
-        while out.iter().any(|q| (q.x - p.x).abs() < 0.02 && (q.y - p.y).abs() < 0.02) {
-            p.y = (p.y - 0.12).max(0.05);
-            p.x = (p.x + 0.01).min(0.95);
+        // The new designs have other sizes: the ones that would touch go one above the other.
+        let area = |p: &Placed| {
+            let d = art::find(&p.id).map_or((0.0, 0.0), |d| d.size);
+            rect(p.x * w - d.0 * p.scale / 2.0, p.y * h - d.1 * p.scale / 2.0, d.0 * p.scale, d.1 * p.scale)
+        };
+        for _ in 0..out.len() {
+            let Some(q) = out.iter().map(area).find(|q| q.intersects(&area(&p))) else { break };
+            p.y = (q.y - 14.0 - hh) / h;
+            if p.y * h < hh + 8.0 {
+                (p.x, p.y) = ((q.right() + 14.0 + hw).min(w - hw - 8.0) / w, q.cy() / h);
+            }
         }
         out.push(p);
     }
@@ -564,12 +571,15 @@ fn old_widgets_come_along() {
     let old = vec![
         json!({ "Id": "wallpaperly.widget.quote", "IsActive": true, "PosX": 20, "PosY": 750, "AccentColor": "#FFFFFF", "VisualTheme": "Tinta oscura (fondos claros)" }),
         json!({ "Id": "wallpaperly.widget.tategaki", "IsActive": true, "PosX": 1311, "PosY": 54, "AccentColor": "#D23B2E" }),
+        json!({ "Id": "wallpaperly.widget.powermini", "IsActive": true, "PosX": 16, "PosY": 629 }),
         json!({ "Id": "wallpaperly.widget.clock", "IsActive": false }),
         json!({ "Id": "wallpaperly.widget.x-crypto", "IsActive": true }),
     ];
     let v = translate(&old, 1536.0, 864.0);
-    assert_eq!(v.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["note.quote", "date.tategaki"]);
+    assert_eq!(v.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["note.quote", "date.tategaki", "pc.power"]);
     assert_eq!((v[0].color.as_str(), v[1].opt("accent"), v[0].uid, v[1].uid), ("#15161A", "#D23B2E", 1, 2));
+    let boxes: Vec<Rect> = v.iter().map(|p| (p, art::find(&p.id).unwrap().size)).map(|(p, d)| rect(p.x * 1536.0 - d.0 / 2.0, p.y * 864.0 - d.1 / 2.0, d.0, d.1)).collect();
+    assert!((0..3).all(|i| (0..i).all(|j| !boxes[i].intersects(&boxes[j]))), "{boxes:?}");
     for p in &v {
         let d = art::find(&p.id).unwrap();
         assert!(p.x * 1536.0 + d.size.0 / 2.0 <= 1536.0 && p.y * 864.0 + d.size.1 / 2.0 <= 864.0, "{}", p.id);
@@ -589,6 +599,15 @@ pub fn handle(v: &Value) -> Value {
     match v["do"].as_str().unwrap_or("") {
         "widget-add" => return json!({ "ok": true, "uid": add(v["id"].as_str().unwrap_or("")) }),
         "widget-remove" => remove(uid),
+        // A whole new set, or the one there was before.
+        "widgets-set" => {
+            for p in all() {
+                remove(p.uid);
+            }
+            for p in serde_json::from_value::<Vec<Placed>>(v["list"].clone()).unwrap_or_default() {
+                put(p);
+            }
+        }
         "widget-edit" => crate::widget_editor::open(uid),
         _ => return json!({ "widgets": all() }),
     }

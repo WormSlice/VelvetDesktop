@@ -1,0 +1,27 @@
+[package]
+name = "velvet-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "velvet_app"
+
+[[bin]]
+name = "velvet-app"
+path = "src/main.rs"
+
+[dependencies]
+velvet-gfx = { path = "../gfx" }
+velvet-core = { path = "../core" }
+velvet-art = { path = "../art" }
+velvet-shell = { path = "../shell" }
+serde_json = { workspace = true }
+windows-core = { workspace = true }
+
+[dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]
+
+[build-dependencies]
+velvet-hlsl = { path = "../hlsl" }

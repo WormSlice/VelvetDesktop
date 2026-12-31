@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use velvet_art::widgets::{self as art, Design, Field};
 use velvet_art::{Clock, epoch_day, month_days};
 use velvet_core::widgets::Placed;
-use velvet_gfx::controls::{Ink, Kind, Scroll, TextField};
+use velvet_gfx::controls::{Ink, Kind, SWATCHES, Scroll, TextField};
 use velvet_gfx::window;
 use velvet_gfx::{Align, Color, Font, Rect, Ui, VAlign, rect, ui};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_DOWN, VK_UP};
@@ -16,9 +16,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_DOWN, VK_UP};
 const NAME: &str = "widget";
 const W: f32 = 330.0;
 const TALLEST: f32 = 640.0;
-/// Colours that go well over photographs.
-pub const SWATCHES: [u32; 9] = [0xFF6A45, 0xFFB340, 0xF7D84A, 0x5ED39A, 0x4FC3F7, 0x6A8DFF, 0xB58CFF, 0xFF7EB6, 0xE0453A];
-
 pub struct Editor {
     uid: u64,
     p: Placed,
@@ -136,53 +133,18 @@ impl Editor {
     }
 
     fn colors(&mut self, ui: &mut Ui, r: Rect, name: &'static str, now: Option<Color>, auto: Color, ink: Ink) -> (Option<Option<Color>>, f32) {
-        let mut out = None;
         let mut list: Vec<Option<Color>> = vec![None];
         if name == "ink" {
             list.extend([Some(Color::WHITE), Some(Color::hex(0x15161A))]);
         }
         list.extend(SWATCHES.iter().take(if name == "ink" { 6 } else { 8 }).map(|c| Some(Color::hex(*c))));
-        let step = r.w / (list.len() + 1) as f32;
-        for (i, c) in list.iter().enumerate() {
-            let b = rect(r.x + i as f32 * step, r.y, step, 30.0);
-            let (a, h, _) = ui.pressable(ui::id((name, i)), b);
-            let k = 9.5 + 1.5 * h;
-            let on = *c == now;
-            match c {
-                Some(c) => ui.c.circle(b.cx(), b.cy(), k, *c),
-                None => {
-                    // Its own colour, or the one the wallpaper asks for.
-                    ui.c.circle(b.cx(), b.cy(), k, auto);
-                    ui.c.text("A", b, &Font::ui(11.0).weight(700), auto.ink(), Align::Center, VAlign::Middle);
-                }
-            }
-            ui.c.ring(b.cx(), b.cy(), k + if on { 3.0 } else { 0.0 }, if on { 2.0 } else { 1.0 }, if on { ink.accent } else { ink.text.fade(0.22) });
-            if a.clicked {
-                out = Some(*c);
-            }
+        let was = self.palette == Some(name);
+        let mut open = was;
+        let out = ui.swatches(ui::id(name), r, &list, now, auto, &mut open, ink);
+        if open != was {
+            self.palette = open.then_some(name);
         }
-        let b = rect(r.right() - step, r.y, step, 30.0);
-        let (a, h, _) = ui.pressable(ui::id((name, "any")), b);
-        let open = self.palette == Some(name);
-        let own = now.filter(|n| !list.contains(&Some(*n)));
-        for i in 0..24 {
-            ui.c.arc(b.cx(), b.cy(), 8.0 + h, i as f32 * 15.0, 16.0, 4.5, Color::from_hsv(i as f32 / 24.0, 0.8, 1.0));
-        }
-        ui.c.circle(b.cx(), b.cy(), 5.5, own.unwrap_or(ink.text.fade(0.0)));
-        if open || own.is_some() {
-            ui.c.ring(b.cx(), b.cy(), 13.0, 2.0, ink.accent);
-        }
-        if a.clicked {
-            self.palette = if open { None } else { Some(name) };
-        }
-        let mut used = 30.0;
-        if open {
-            if let Some(c) = ui.color_picker(ui::id((name, "picker")), rect(r.x, r.y + 40.0, r.w, 150.0), now.unwrap_or(auto)) {
-                out = Some(Some(c));
-            }
-            used += 164.0;
-        }
-        (out, used)
+        out
     }
 
     fn slide(&mut self, ui: &mut Ui, r: Rect, name: &str, v: f32, text: String, ink: Ink) -> Option<f32> {
@@ -221,60 +183,16 @@ impl Editor {
         32.0 + ((first + month_days(y, m) - 1) / 7 + 1) as f32 * 29.0
     }
 
-    /// The programs chosen, and a search to add more.
     fn programs(&mut self, ui: &mut Ui, r: Rect, key: &'static str, ink: Ink) -> f32 {
         let mut have: Vec<String> = self.p.opt(key).lines().map(|l| l.to_owned()).filter(|l| !l.is_empty()).collect();
-        let mut y = r.y;
-        let mut gone = None;
-        let step = r.w / 8.0;
-        for (i, p) in have.iter().take(8).enumerate() {
-            let b = rect(r.x + i as f32 * step, y, step, 40.0);
-            let (a, h, _) = ui.pressable(ui::id(("app", i)), b);
-            if let Some(img) = apps::icon(p) {
-                ui.c.image(&img, b.center(28.0, 28.0), 1.0 - 0.6 * h);
-            }
-            ui.c.icon("\u{E711}", b, 13.0, ink.text.fade(h));
-            if a.clicked {
-                gone = Some(i);
-            }
+        let (pick, used) = programs(ui, r, &have, &mut self.search, 8, ink);
+        match pick {
+            Some(Pick::Out(i)) => drop(have.remove(i)),
+            Some(Pick::In(a)) => have.push(a.path()),
+            None => return used,
         }
-        if !have.is_empty() {
-            y += 48.0;
-        }
-        if let Some(i) = gone {
-            have.remove(i);
-            self.set(key, have.join("\n"));
-            return y - r.y;
-        }
-        let b = rect(r.x, y, r.w, 34.0);
-        ui.c.fill(b, 9.0, ink.fill());
-        ui.c.icon("\u{E721}", rect(b.x + 6.0, b.y, 26.0, b.h), 13.0, ink.soft());
-        ui.field(ui::id("find"), rect(b.x + 36.0, b.y, b.w - 44.0, b.h), &mut self.search, "Añadir un programa", &Font::ui(13.5), ink);
-        y += 40.0;
-        let all = apps::all();
-        let q = find::plain(&self.search.text);
-        let mut list: Vec<_> = all.iter().filter(|a| !have.contains(&a.path())).map(|a| (if q.is_empty() { 0 } else { find::score(&find::plain(&a.name), &q) }, a)).filter(|x| x.0 > 0).collect();
-        list.sort_by_key(|x| std::cmp::Reverse(x.0));
-        let mut new = None;
-        for (_, a) in list.into_iter().take(4) {
-            let b = rect(r.x, y, r.w, 32.0);
-            let (hit, h, _) = ui.pressable(ui::id(("found", &a.name)), b);
-            ui.c.fill(b, 8.0, ink.text.fade(0.10 * h));
-            if let Some(img) = apps::icon(&a.path()) {
-                ui.c.image(&img, rect(b.x + 6.0, b.y + 5.0, 22.0, 22.0), 1.0);
-            }
-            ui.c.text(&a.name, rect(b.x + 38.0, b.y, b.w - 44.0, b.h), &Font::ui(13.0), ink.text, Align::Left, VAlign::Middle);
-            if hit.clicked && have.len() < 8 {
-                new = Some(a.path());
-            }
-            y += 32.0;
-        }
-        if let Some(n) = new {
-            have.push(n);
-            self.search.set("");
-            self.set(key, have.join("\n"));
-        }
-        y - r.y
+        self.set(key, have.join("\n"));
+        used
     }
 
     fn body(&mut self, ui: &mut Ui, r: Rect, skin_ink: Ink) -> f32 {
@@ -454,6 +372,62 @@ impl Editor {
         }
         y + 38.0 - r.y
     }
+}
+
+/// What was done on a list of programs.
+pub enum Pick {
+    Out(usize),
+    In(apps::App),
+}
+
+/// The programs chosen (a click takes one out) and a search to add more. Returns the height used.
+pub fn programs(ui: &mut Ui, r: Rect, have: &[String], search: &mut TextField, max: usize, ink: Ink) -> (Option<Pick>, f32) {
+    let (mut y, mut pick) = (r.y, None);
+    let step = (r.w / max as f32).min(52.0);
+    for (i, p) in have.iter().take(max).enumerate() {
+        let b = rect(r.x + i as f32 * step, y, step, 40.0);
+        let (a, h, _) = ui.pressable(ui::id(("app", i)), b);
+        match apps::icon(p) {
+            Some(img) => ui.c.image(&img, b.center(28.0, 28.0), 1.0 - 0.6 * h),
+            None => ui.c.fill(b.center(28.0, 28.0), 8.0, ink.fill()),
+        }
+        ui.c.icon("\u{E711}", b, 13.0, ink.text.fade(h));
+        if a.clicked {
+            pick = Some(Pick::Out(i));
+        }
+    }
+    if !have.is_empty() {
+        y += 48.0;
+    }
+    if have.len() >= max {
+        return (pick, y - r.y);
+    }
+    let b = rect(r.x, y, r.w, 34.0);
+    ui.c.fill(b, 9.0, ink.fill());
+    ui.c.icon("\u{E721}", rect(b.x + 6.0, b.y, 26.0, b.h), 13.0, ink.soft());
+    ui.field(ui::id("find"), rect(b.x + 36.0, b.y, b.w - 44.0, b.h), search, "Añadir un programa", &Font::ui(13.5), ink);
+    y += 40.0;
+    let all = apps::all();
+    let q = find::plain(&search.text);
+    let mut list: Vec<_> = all.iter().filter(|a| !have.contains(&a.path())).map(|a| (if q.is_empty() { 0 } else { find::score(&find::plain(&a.name), &q) }, a)).filter(|x| x.0 > 0).collect();
+    list.sort_by_key(|x| std::cmp::Reverse(x.0));
+    for (_, a) in list.into_iter().take(4) {
+        let b = rect(r.x, y, r.w, 32.0);
+        let (hit, h, _) = ui.pressable(ui::id(("found", &a.name)), b);
+        ui.c.fill(b, 8.0, ink.text.fade(0.10 * h));
+        if let Some(img) = apps::icon(&a.path()) {
+            ui.c.image(&img, rect(b.x + 6.0, b.y + 5.0, 22.0, 22.0), 1.0);
+        }
+        ui.c.text(&a.name, rect(b.x + 38.0, b.y, b.w - 44.0, b.h), &Font::ui(13.0), ink.text, Align::Left, VAlign::Middle);
+        if hit.clicked {
+            pick = Some(Pick::In(a.clone()));
+        }
+        y += 32.0;
+    }
+    if matches!(pick, Some(Pick::In(_))) {
+        search.set("");
+    }
+    (pick, y - r.y)
 }
 
 const HEAD: f32 = 54.0;

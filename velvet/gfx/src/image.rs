@@ -61,20 +61,29 @@ impl Pixels {
         }
     }
 
-    /// Average colour, weighted towards the vivid parts: the accent of a cover or a wallpaper.
+    /// The colour that stands out: the family of tones with most vivid light, and its average. A mix of all would be mud.
     pub fn accent(&self) -> crate::Color {
-        let (mut r, mut g, mut b, mut n) = (0f32, 0f32, 0f32, 1e-4f32);
-        for p in self.data.as_chunks::<4>().0.iter().step_by((self.data.len() / 4 / 4000).max(1)) {
+        let mut tones = [[0f32; 4]; 18];
+        for p in self.data.as_chunks::<4>().0.iter().step_by((self.data.len() / 4 / 6000).max(1)) {
             let c = crate::Color { r: p[2] as f32 / 255.0, g: p[1] as f32 / 255.0, b: p[0] as f32 / 255.0, a: 1.0 };
-            let (_, s, v) = c.to_hsv();
-            let k = 0.02 + s * s * v;
-            r += c.r * k;
-            g += c.g * k;
-            b += c.b * k;
-            n += k;
+            let (h, s, v) = c.to_hsv();
+            let k = 0.0005 + (s * v).powi(3);
+            for (t, x) in tones[(h * 18.0) as usize % 18].iter_mut().zip([c.r * k, c.g * k, c.b * k, k]) {
+                *t += x;
+            }
         }
+        let [r, g, b, n] = tones.into_iter().max_by(|a, b| a[3].total_cmp(&b[3])).unwrap();
+        let n = n.max(1e-6);
         crate::Color { r: r / n, g: g / n, b: b / n, a: 1.0 }
     }
+}
+
+#[test]
+fn accent_is_the_vivid_one() {
+    // Mostly dark green, with some orange.
+    let data = (0..400).flat_map(|i| if i % 10 == 0 { [20u8, 110, 240, 255] } else { [30, 50, 20, 255] }).collect();
+    let (h, s, _) = Pixels { w: 20, h: 20, data }.accent().to_hsv();
+    assert!((0.03..0.12).contains(&h) && s > 0.8);
 }
 
 impl Image {

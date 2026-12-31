@@ -732,7 +732,7 @@ fn whatsapp() -> Option<String> {
 }
 
 /// A file, or something of the start menu.
-fn target(id: &str) -> String {
+pub fn target(id: &str) -> String {
     if id.as_bytes().get(1) == Some(&b':') || id.starts_with("\\\\") { id.into() } else { format!("shell:AppsFolder\\{id}") }
 }
 
@@ -886,7 +886,7 @@ fn menu() {
     v.push(popup::Entry::Line);
     v.extend(THEMES.iter().map(|t| theme(t.0, t.1)));
     v.push(popup::Entry::Line);
-    v.push(popup::Entry::item("\u{E713}", "Ajustes de la isla", || crate::open_app("isla")));
+    v.push(popup::Entry::item("\u{E713}", "Ajustes de la isla", || crate::open_app("island")));
     popup::menu(popup::Place { anchor: rect(p.x as f32, p.y as f32, 1.0, 1.0), edge: 1, gap: 6.0 }, Skin::glass(0.8, None), v);
 }
 

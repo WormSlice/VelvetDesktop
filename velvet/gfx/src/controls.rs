@@ -40,6 +40,9 @@ impl Ink {
     }
 }
 
+/// Colours that go well over photographs.
+pub const SWATCHES: [u32; 8] = [0xFF6A45, 0xFFB340, 0xF7D84A, 0x5ED39A, 0x4FC3F7, 0x6A8DFF, 0xB58CFF, 0xFF7EB6];
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     /// The one thing to do.
@@ -381,6 +384,47 @@ impl Ui {
             self.c.circle(x, y, 5.5, c);
         }
         out
+    }
+
+    /// A row of colours to pick from, `None` = the automatic one (drawn as `auto`), and at the end any other: it opens the
+    /// palette below. Returns what was chosen and the height used.
+    pub fn swatches(&mut self, id: Id, r: Rect, list: &[Option<Color>], now: Option<Color>, auto: Color, open: &mut bool, ink: Ink) -> (Option<Option<Color>>, f32) {
+        let mut out = None;
+        let step = (r.w / (list.len() + 1) as f32).min(36.0);
+        let spot = |i: usize| rect(r.x + i as f32 * step, r.y, step, 30.0);
+        for (i, c) in list.iter().enumerate() {
+            let b = spot(i);
+            let (a, h, _) = self.pressable(ui::id((id, i)), b);
+            let (k, on) = (9.5 + 1.5 * h, *c == now);
+            self.c.circle(b.cx(), b.cy(), k, c.unwrap_or(auto));
+            if c.is_none() {
+                self.c.text("A", b, &Font::ui(11.0).weight(700), auto.ink(), Align::Center, VAlign::Middle);
+            }
+            self.c.ring(b.cx(), b.cy(), k + if on { 3.0 } else { 0.0 }, if on { 2.0 } else { 1.0 }, if on { ink.accent } else { ink.text.fade(0.22) });
+            if a.clicked {
+                out = Some(*c);
+            }
+        }
+        let b = spot(list.len());
+        let (a, h, _) = self.pressable(ui::id((id, "any")), b);
+        let own = now.filter(|n| !list.contains(&Some(*n)));
+        for i in 0..24 {
+            self.c.arc(b.cx(), b.cy(), 8.0 + h, i as f32 * 15.0, 16.0, 4.5, Color::from_hsv(i as f32 / 24.0, 0.8, 1.0));
+        }
+        self.c.circle(b.cx(), b.cy(), 5.5, own.unwrap_or(Color::CLEAR));
+        if *open || own.is_some() {
+            self.c.ring(b.cx(), b.cy(), 13.0, 2.0, ink.accent);
+        }
+        if a.clicked {
+            *open = !*open;
+        }
+        if !*open {
+            return (out, 30.0);
+        }
+        if let Some(c) = self.color_picker(ui::id((id, "picker")), rect(r.x, r.y + 40.0, r.w.min(330.0), 150.0), now.unwrap_or(auto)) {
+            out = Some(Some(c));
+        }
+        (out, 194.0)
     }
 
     /// Editable line. The caller draws the box; this draws the text, the caret and the selection.

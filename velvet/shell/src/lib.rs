@@ -16,14 +16,17 @@ pub mod popup;
 pub mod preview;
 pub mod program;
 pub mod rules;
+pub mod sample;
 pub mod saver;
 pub mod skin;
 pub mod small;
 pub mod start;
+pub mod startup;
 pub mod sys;
 pub mod taskbar;
 pub mod tasks;
 pub mod tray;
+pub mod updates;
 pub mod walls;
 pub mod widget_editor;
 pub mod widgets;
@@ -155,16 +158,23 @@ pub fn order(v: Value) -> Value {
         "next" => next_wallpaper(),
         "screensaver" => saver::show(false),
         w if w.starts_with("widget") => return widgets::handle(&v),
+        "adjust" => {
+            if let Some(w) = walls::get() {
+                w.apply(false);
+            }
+        }
+        "fx" => {
+            use fx::Effect::*;
+            let e = [Sword, Hole, Dust][v["n"].as_u64().unwrap_or(0).min(2) as usize];
+            window::timer(400, false, move || fx::play(e));
+        }
         "pause" => return json!({ "paused": rules::toggle() }),
         "settings" => {
             rules::reload();
             if let Some(w) = walls::get() {
                 w.reload_settings();
             }
-            tray::set(false);
-            if Settings::load().tray_icon {
-                tray::set(true);
-            }
+            tray::set(Settings::load().tray_icon);
             world::notify(Topic::Config);
         }
         "state" => {
@@ -203,6 +213,7 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
         }
     };
     window::timer(1500, true, music);
+    updates::watch();
     pipe::serve(order);
     window::run();
     window::exit()

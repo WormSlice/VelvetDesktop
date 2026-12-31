@@ -26,6 +26,20 @@ pub fn pick(what: What, several: bool, then: impl FnOnce(Vec<PathBuf>) + Send + 
     });
 }
 
+/// Sends a file or folder to the recycle bin.
+pub fn to_bin(p: &std::path::Path) -> std::io::Result<()> {
+    unsafe {
+        let run = || -> Result<()> {
+            let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_INPROC_SERVER)?;
+            op.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI)?;
+            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None)?;
+            op.DeleteItem(&item, None)?;
+            op.PerformOperations()
+        };
+        run().map_err(|e| std::io::Error::other(e.message()))
+    }
+}
+
 fn ask(what: What, several: bool) -> Result<Vec<PathBuf>> {
     let (name, list) = match what {
         What::Pictures => ("Imágenes", "*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.heic;*.avif"),

@@ -79,6 +79,8 @@ pub struct Ui {
     pub scope: Id,
     /// Where a point of the window falls in what is painted, when all of it is turned or enlarged: x' = ax + by + c.
     pub lens: Option<[f32; 6]>,
+    /// What is painted now is only a picture: nothing in it reacts.
+    pub quiet: bool,
 }
 
 impl Ui {
@@ -109,6 +111,7 @@ impl Ui {
             hand: false,
             scope: 0,
             lens: None,
+            quiet: false,
         }
     }
 
@@ -206,6 +209,9 @@ impl Ui {
 
     /// Declares an area that reacts to the pointer. Later areas are on top.
     pub fn area(&mut self, id: Id, r: Rect) -> Response {
+        if self.quiet {
+            return Response { rect: r, ..Default::default() };
+        }
         let id = id ^ self.scope;
         let seen = match self.clips.last() {
             Some(c) if !c.intersects(&r) => return Response { rect: r, ..Default::default() },

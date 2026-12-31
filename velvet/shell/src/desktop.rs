@@ -818,7 +818,10 @@ impl View for DockView {
                     vec![Entry::item("\u{E838}", "Abrir", || crate::open("shell:RecycleBinFolder")), Entry::item("\u{E74D}", "Vaciar la papelera", empty_trash)],
                 ),
                 (Act::Start, _) => crate::start::toggle(),
-                (Act::BarMenu(..), _) => popup::menu(place, skin, vec![Entry::item("\u{E9D9}", "Administrador de tareas", || crate::open("taskmgr.exe")), Entry::item("\u{E713}", "Configurar el escritorio", || crate::open_app("mods/escritorio"))]),
+                (Act::BarMenu(..), _) => popup::menu(place, skin, vec![Entry::item("\u{E9D9}", "Administrador de tareas", || crate::open("taskmgr.exe")), Entry::item("\u{E713}", "Configurar el escritorio", || {
+                    let id = chosen(&velvet_core::mods::load()).map_or(String::new(), |m| m.id.clone());
+                    crate::open_app(&format!("mods/{id}"))
+                })]),
                 _ => bar::act(&a, item.clone(), place, skin),
             });
         }
@@ -1120,6 +1123,11 @@ fn light(name: windows_core::PCWSTR) -> u32 {
         let _ = RegGetValueW(HKEY_CURRENT_USER, LOOK, name, RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as _), Some(&mut n));
     }
     v
+}
+
+/// Windows shows programs in light colours.
+pub fn light_programs() -> bool {
+    light(w!("AppsUseLightTheme")) != 0
 }
 
 fn set_light(apps: u32, system: u32) {

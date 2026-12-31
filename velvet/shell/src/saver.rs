@@ -205,16 +205,22 @@ fn clock(ui: &mut Ui, r: Rect, k: f32, t: f32) {
 // ---------- Windows' own pictures ----------
 
 /// What 1.x kept for the lock screen. Its clock and meters are gone: on a still picture they showed old values.
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 #[serde(default, rename_all = "PascalCase")]
-struct Words {
-    accent_color_hex: String,
-    overall_scale: f32,
-    quote_enabled: bool,
-    quote_text: String,
-    quote_author: String,
+pub struct Words {
+    pub accent_color_hex: String,
+    pub overall_scale: f32,
+    pub quote_enabled: bool,
+    pub quote_text: String,
+    pub quote_author: String,
     /// Along the top, middle or bottom: 0..2 top, 3 centre, 4..6 bottom.
-    quote_position: usize,
+    pub quote_position: usize,
+}
+
+impl Words {
+    pub fn of(s: &Settings) -> Words {
+        s.lock_screen_widgets.as_deref().and_then(|j| serde_json::from_str(j).ok()).unwrap_or_default()
+    }
 }
 
 impl Default for Words {
@@ -248,7 +254,7 @@ pub fn pictures() {
         }
     }
     if s.lock_screen_auto {
-        let words: Words = s.lock_screen_widgets.as_deref().and_then(|j| serde_json::from_str(j).ok()).unwrap_or_default();
+        let words = Words::of(&s);
         if let Some(p) = lock_picture(&w, &mon, s.lock_screen_blend, &words) {
             let f = dir.join(format!("lock{n}.jpg"));
             if image::save(&crate::gpu(), &p.tex, &f).is_ok() {
@@ -277,28 +283,34 @@ fn lock_picture(w: &walls::Walls, mon: &Monitor, blend: i32, words: &Words) -> O
     let r = rect(0.0, 0.0, mon.rect.w, mon.rect.h);
     Canvas::offscreen(&crate::gpu(), r.w, r.h, 1.0, Color::BLACK, |c| {
         c.image(&p, r, 1.0);
-        if blend == 3 {
-            c.fill(r, 0.0, Paint::Radial((r.cx(), r.cy()), (r.w * 0.75, r.h * 0.85), vec![(0.35, Color::BLACK.a(0.0)), (1.0, Color::BLACK.a(0.72))]));
-        }
-        if words.quote_enabled && !words.quote_text.trim().is_empty() {
-            let k = r.h / 1080.0 * words.overall_scale.clamp(0.5, 2.5);
-            let f = Font::new("Segoe UI Variable Display", 30.0 * k, 400).wrap();
-            let (a, x) = match words.quote_position {
-                0 | 4 => (Align::Left, r.w * 0.06),
-                2 | 6 => (Align::Right, r.w * 0.34),
-                _ => (Align::Center, r.w * 0.2),
-            };
-            let y = match words.quote_position {
-                0..=2 => r.h * 0.08,
-                3 => r.h * 0.46,
-                _ => r.h * 0.76,
-            };
-            let b = rect(x, y, r.w * 0.6, r.h * 0.16);
-            let h = c.measure(&words.quote_text, &f, b.w).1;
-            c.text(&words.quote_text, b, &f, Color::WHITE, a, VAlign::Top);
-            let accent = Color::parse(&words.accent_color_hex).unwrap_or_else(skin::accent);
-            c.text(&words.quote_author, b.shift(0.0, h + 10.0 * k), &Font::ui(20.0 * k).weight(600), accent, a, VAlign::Top);
-        }
+        lock_words(c, r, blend, words);
     })
     .ok()
+}
+
+/// What goes over the picture of the lock screen.
+pub fn lock_words(c: &Canvas, r: Rect, blend: i32, words: &Words) {
+    if blend == 3 {
+        c.fill(r, 0.0, Paint::Radial((r.cx(), r.cy()), (r.w * 0.75, r.h * 0.85), vec![(0.35, Color::BLACK.a(0.0)), (1.0, Color::BLACK.a(0.72))]));
+    }
+    if !words.quote_enabled || words.quote_text.trim().is_empty() {
+        return;
+    }
+    let k = r.h / 1080.0 * words.overall_scale.clamp(0.5, 2.5);
+    let f = Font::new("Segoe UI Variable Display", 30.0 * k, 400).wrap();
+    let (a, x) = match words.quote_position {
+        0 | 4 => (Align::Left, r.w * 0.06),
+        2 | 6 => (Align::Right, r.w * 0.34),
+        _ => (Align::Center, r.w * 0.2),
+    };
+    let y = match words.quote_position {
+        0..=2 => r.h * 0.08,
+        3 => r.h * 0.46,
+        _ => r.h * 0.76,
+    };
+    let b = rect(r.x + x, r.y + y, r.w * 0.6, r.h * 0.16);
+    let h = c.measure(&words.quote_text, &f, b.w).1;
+    c.text(&words.quote_text, b, &f, Color::WHITE, a, VAlign::Top);
+    let accent = Color::parse(&words.accent_color_hex).unwrap_or_else(skin::accent);
+    c.text(&words.quote_author, b.shift(0.0, h + 10.0 * k), &Font::ui(20.0 * k).weight(600), accent, a, VAlign::Top);
 }

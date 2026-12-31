@@ -1,48 +1,21 @@
-# Privacy Policy
+# Privacidad
 
-**Content of the privacy policy**
+Velvet Desktop no recopila datos personales, no muestra publicidad y no lleva telemetría.
 
-This application doesn’t:
+**Lo que lee en tu equipo**, para funcionar, y que nunca sale de él:
 
--   Collect or use any personal information;
--   Store any personal data;
--   Share it to third parties.
+- El título, el icono y el programa de las ventanas abiertas (barra de tareas y pausas de los fondos).
+- Lo que está sonando, el volumen, la batería y la red (isla, barra y widgets).
+- Los avisos de Windows, si activas esa parte de la isla y Windows te pide permiso.
+- Los nombres de tus programas y archivos recientes (menú de inicio).
 
-For proper operation, this application might collect the following data:
+**Lo que guarda**: tus ajustes, widgets y biblioteca, en `%LOCALAPPDATA%\Lively Wallpaper`. Ahí está también el registro `velvet.log`, que solo se comparte si tú lo haces.
 
--   The title of opened windows;
--   The class of opened windows;
--   The name of the processes that have open windows.
+**Cuándo se conecta a internet**:
 
-This data is treated for proper function of the application and never sent online. A local log file is created on the host system, it is used for voluntary and optional submission to the developer to help diagnose an issue and not uploaded anywhere.
+- Al tiempo de [Open-Meteo](https://open-meteo.com), con la ciudad que escribas en un widget.
+- A GitHub, una vez al día, para saber si hay una versión nueva, y para descargarla si pulsas Instalar.
 
-**Microsoft Store users only**
+¿Dudas? Abre una [consulta en GitHub](https://github.com/WormSlice/VelvetDesktop/issues/new).
 
-_This section only applies if you acquire the application via the Microsoft Store._
-
-If the application crashes, built-in Microsoft Store telemetry features might send to the developer anonymized information such as:
-
--   Stack trace of the crash;
--   System specifications;
--   List of processes running on the system;
--   Memory dump of the application process, which might contain data collected for operation.
-
-This information will only be used only for debugging, will never be shared with third-parties.
-
-**Links to Other Sites**
-
-This Service may contain links to other sites. If you click on a third-party link, you will be directed to that site. Note that these external sites are not operated by me. Therefore, I strongly advise you to review the Privacy Policy of these websites. I have no control over and assume no responsibility for the content, privacy policies, or practices of any third-party sites or services.
-
-**Changes to This Privacy Policy**
-
-I may update our Privacy Policy from time to time. Thus, you are advised to review this page periodically for any changes. I will notify you of any changes by posting the new Privacy Policy on this page.
-
-Last updated 2021-02-10
-
-**Contact Us**
-
-If you have questions about this application, please [fill an issue on GitHub](https://github.com/rocksdanister/lively/issues/new).
-
-**Footnotes**
-
-Instructions on retrieving local log file [can be found here.](https://github.com/rocksdanister/lively/wiki/Common-Problems)
+Última actualización: 31 de diciembre de 2026.
