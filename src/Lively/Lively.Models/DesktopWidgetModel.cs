@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Newtonsoft.Json;
 
 namespace Lively.Models
@@ -62,6 +62,10 @@ namespace Lively.Models
         /// <summary>Degrees (-180..180), around the widget's centre.</summary>
         [ObservableProperty]
         private double rotation = 0;
+
+        /// <summary>Audio bars: length in pixels (0 = the default 1200).</summary>
+        [ObservableProperty]
+        private int vizLength = 0;
 
         [ObservableProperty]
         private int posX = 50;

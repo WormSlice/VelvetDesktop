@@ -1,4 +1,4 @@
-using Lively.Models;
+﻿using Lively.Models;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -818,6 +818,153 @@ namespace Lively.Common.Services
                 },
                 new DesktopWidgetModel
                 {
+                    Id = "wallpaperly.widget.pastelday",
+                    Name = "Fecha Rosa",
+                    Category = "Estético",
+                    Description = "Ficha rosa empolvado con el mes en letra cursiva, el número del día grande y el día de la semana.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#C18A7C",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 80,
+                    PosY = 120,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.lovelyday",
+                    Name = "Frase Bonita",
+                    Category = "Estético",
+                    Description = "Tarjeta clara con una ramita dibujada y una frase amable que cambia cada día.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#A9AD94",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 80,
+                    PosY = 340,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.pastelclock",
+                    Name = "Reloj Pastel",
+                    Category = "Estético",
+                    Description = "La hora en una letra serif suave sobre una ficha color arena, con la fecha en versalitas.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#DCC7B5",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 300,
+                    PosY = 120,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.animesky",
+                    Name = "Cielo Anime",
+                    Category = "Anime",
+                    Description = "El cielo de la hora estilo anime: amanecer, día, atardecer o noche con estrellas, nubes que pasan, colinas, la hora y un saludo en japonés.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#4B9BE6",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 520,
+                    PosY = 120,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.sakura",
+                    Name = "Sakura",
+                    Category = "Anime",
+                    Description = "Pétalos de cerezo cayendo sobre una tarjeta nocturna, con una rama en flor, la hora y la fecha en japonés.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#F6B7C8",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 520,
+                    PosY = 340,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.mangapanel",
+                    Name = "Viñeta Manga",
+                    Category = "Anime",
+                    Description = "Una viñeta de manga con tramado y líneas de velocidad; la hora va gritada en un bocadillo y una onomatopeya en japonés.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#E0303C",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 880,
+                    PosY = 120,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
+                    Id = "wallpaperly.widget.nekoclock",
+                    Name = "Gato Neko",
+                    Category = "Anime",
+                    Description = "Un gatito sentado sobre el reloj que parpadea y mueve la cola; de noche se duerme.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsActive = false,
+                    VisualTheme = "Minimalista / Sencillo",
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    AccentColor = "#F5D36B",
+                    Scale = 1.0,
+                    Opacity = 1.0,
+                    PosX = 880,
+                    PosY = 360,
+                    GlassBlur = 50
+                },
+                new DesktopWidgetModel
+                {
                     Id = "wallpaperly.widget.musiccard",
                     Name = "Tarjeta Musical",
                     Category = "Música",
@@ -987,7 +1134,7 @@ namespace Lively.Common.Services
                 new DesktopWidgetModel
                 {
                     Id = "wallpaperly.widget.hyprlock",
-                    Name = "Reloj Hyprlock",
+                    Name = "Reloj de Bloqueo",
                     Category = "Rice",
                     Description = "Reloj enorme de pantalla de bloqueo, con la fecha y un saludo.",
                     Author = "Velvet Desktop",
@@ -1193,9 +1340,144 @@ namespace Lively.Common.Services
                     PosX = 100,
                     PosY = 620,
                     GlassBlur = 50
-                }
+                },
+                .. PackWidgets()
             ];
         }
+
+        // The pack of everyday widgets (web_widgets/pack.js): key, name, category, icon, description.
+        private static readonly (string Key, string Name, string Category, string Glyph, string Description)[] Pack =
+        [
+            ("todo", "Tareas", "Productividad", "", "Lista de pendientes: escribe y pulsa Enter, márcalas al terminar y borra las hechas de una vez."),
+            ("stickynote", "Nota Adhesiva", "Productividad", "", "Una nota de papel en la que escribes directamente; cuatro colores para elegir."),
+            ("habits", "Hábitos de la Semana", "Productividad", "", "Tres hábitos con los siete días de la semana para marcar y la racha de cada uno."),
+            ("timer", "Temporizador", "Productividad", "", "Elige los minutos y arranca; suena y parpadea cuando llega a cero."),
+            ("stopwatch", "Cronómetro", "Productividad", "", "Cronómetro con centésimas y vueltas."),
+            ("dayplan", "Agenda del Día", "Productividad", "", "Las horas de alrededor con lo que planeaste para cada una y una línea que marca el ahora."),
+            ("deadline", "Fecha Límite", "Productividad", "", "Cuenta los días que faltan para tu entrega o evento, con una barra de progreso."),
+            ("workday", "Jornada Laboral", "Productividad", "", "Cuánto llevas de tu horario de trabajo y cuánto te queda; tú pones la entrada y la salida."),
+            ("kanban", "Tablero Kanban", "Productividad", "", "Por hacer, haciendo y hecho: tarjetas que avanzas de columna con una flecha."),
+            ("routine", "Rutina Diaria", "Productividad", "", "La misma lista cada día, que se desmarca sola por la mañana, con el progreso en un anillo."),
+            ("meeting", "Próxima Reunión", "Productividad", "", "Nombre, hora y enlace de tu reunión; cuenta atrás, avisa cinco minutos antes y te une con un clic."),
+            ("counter", "Contador", "Productividad", "", "Cuenta vasos, repeticiones, páginas o lo que quieras con más y menos."),
+            ("intention", "Intención del Día", "Productividad", "", "Una frase grande que guía tu día; cada día empieza una nueva."),
+            ("reminders", "Recordatorios", "Productividad", "", "Un texto y una hora: a esa hora suena y se ilumina."),
+            ("goals", "Metas del Mes", "Productividad", "", "Tres metas con su porcentaje de avance; cada mes vuelven a empezar."),
+            ("matrix", "Matriz de Prioridades", "Productividad", "", "Matriz de Eisenhower: hacer ya, planificar, delegar y eliminar."),
+            ("quicklinks", "Accesos Web", "Accesos rápidos", "", "Gmail, YouTube, Drive, Calendario, WhatsApp, Maps, Outlook y Netflix a un clic."),
+            ("launcher", "Apps de Windows", "Accesos rápidos", "", "Explorador, Calculadora, Bloc de notas, Terminal, Recortes, Administrador de tareas, Paint y Ajustes."),
+            ("websearch", "Buscador Web", "Accesos rápidos", "", "Busca en Google, YouTube, Wikipedia o Maps sin abrir antes el navegador."),
+            ("winsettings", "Ajustes Rápidos", "Accesos rápidos", "", "Wi-Fi, Bluetooth, pantalla, sonido, energía, Windows Update, apps y personalización."),
+            ("places", "Mis Carpetas", "Accesos rápidos", "", "Descargas, Documentos, Escritorio, Imágenes, Música, Vídeos, Este equipo y Papelera."),
+            ("aitools", "Asistentes de IA", "Accesos rápidos", "", "ChatGPT, Claude, Gemini, Copilot, Perplexity y DeepL a un clic."),
+            ("cpugraph", "Gráfica de CPU", "Sistema", "", "Uso del procesador en vivo con la gráfica del último minuto y el nombre de tu CPU."),
+            ("ramgraph", "Gráfica de Memoria", "Sistema", "", "Memoria usada y libre en GB, con su gráfica del último minuto."),
+            ("diskspace", "Espacio en Disco", "Sistema", "", "Cuánto te queda libre en el disco del sistema; se pone en rojo cuando está casi lleno."),
+            ("netspeed", "Velocidad de Red", "Sistema", "", "Bajada y subida en vivo con sus gráficas."),
+            ("batterypro", "Batería", "Sistema", "", "Batería grande con el porcentaje, si está cargando y el tiempo que queda."),
+            ("uptime", "Tiempo Encendido", "Sistema", "", "Cuánto lleva encendido el PC y desde cuándo; te avisa si conviene reiniciar."),
+            ("statusbar", "Barra de Estado", "Sistema", "", "CPU, RAM, disco, red y batería en una sola tira."),
+            ("mypc", "Mi PC", "Sistema", "", "Windows, procesador, gráfica, RAM, pantalla y disco de tu equipo de un vistazo."),
+            ("ping", "Estado de Internet", "Sistema", "", "Si hay conexión y cuánto tarda (ping), con su gráfica; ideal antes de jugar o de una videollamada."),
+            ("speedo", "Velocímetro de CPU", "Sistema", "", "Indicador de aguja para el uso del procesador, con la memoria debajo."),
+            ("ramtiles", "Memoria en Bloques", "Sistema", "", "Cincuenta bloques que se encienden según la memoria usada; amarillos y rojos cuando aprieta."),
+            ("batterylog", "Historial de Batería", "Sistema", "", "Gráfica de la batería de las últimas dos horas."),
+            ("retromon", "Monitor Retro", "Sistema", "", "CPU y RAM dibujadas en una pantalla verde de fósforo, como un osciloscopio."),
+            ("pchealth", "Salud del PC", "Sistema", "", "Una nota de 0 a 100 y consejos claros cuando el disco, la memoria o la batería necesitan atención."),
+            ("suntimes", "Amanecer y Atardecer", "Clima", "", "El arco del sol con la hora de salida y puesta y cuánta luz queda."),
+            ("rainhours", "Lluvia por Horas", "Clima", "", "Probabilidad de lluvia de las próximas 12 horas en barras."),
+            ("temphours", "Temperatura del Día", "Clima", "", "Curva de temperatura de las próximas 24 horas con la mínima y la máxima."),
+            ("uv", "Índice UV", "Clima", "", "Índice ultravioleta actual y máximo del día, con consejo de protección."),
+            ("airquality", "Calidad del Aire", "Clima", "", "Índice de calidad del aire con partículas PM2.5 y PM10."),
+            ("feelslike", "Sensación Térmica", "Clima", "", "Cómo se siente la temperatura, con humedad, viento y lluvia."),
+            ("wind", "Viento", "Clima", "", "Brújula con la dirección del viento, su velocidad y la escala de Beaufort."),
+            ("weatherhero", "Clima Grande", "Clima", "", "Tarjeta grande cuyo color cambia con el cielo: despejado, nublado, lluvia o noche."),
+            ("weekbars", "Pronóstico de 7 Días", "Clima", "", "Siete días con mínima, máxima, lluvia y una barra de rango para cada uno."),
+            ("goldenhour", "Hora Dorada", "Clima", "", "Hora azul y hora dorada de hoy para tus fotos, y cuánto falta para la próxima."),
+            ("seasons", "Estación del Año", "Clima", "", "En qué estación estás, cuánto ha avanzado y cuándo empieza la siguiente."),
+            ("umbrella", "¿Llevo Paraguas?", "Clima", "", "Sí o no, según la lluvia prevista para lo que queda del día."),
+            ("flipclock", "Reloj de Paletas", "Relojes", "", "Reloj de tarjetas que giran al cambiar cada número."),
+            ("binaryclock", "Reloj Binario", "Relojes", "", "La hora en puntos encendidos, en binario, para los curiosos."),
+            ("wordgrid", "Reloj de Palabras", "Relojes", "", "Se encienden las palabras que dicen la hora: «son las tres y cuarto»."),
+            ("romanclock", "Reloj Romano", "Relojes", "", "Reloj de agujas clásico con números romanos."),
+            ("daynight24", "Reloj de 24 Horas", "Relojes", "", "Esfera de 24 horas con el día y la noche de tu ciudad y dónde está el sol."),
+            ("lcdclock", "Reloj LCD", "Relojes", "", "Pantalla verde de cristal líquido con dígitos de siete segmentos."),
+            ("nixie", "Reloj Nixie", "Relojes", "", "Tubos de neón naranja con horas, minutos y segundos."),
+            ("neonclock", "Reloj de Neón", "Relojes", "", "La hora en un letrero de neón que parpadea de vez en cuando."),
+            ("tearoff", "Calendario de Taco", "Calendario", "", "La hoja del día, con el mes, el día de la semana y los días que quedan en el año."),
+            ("yearmini", "Año Completo", "Calendario", "", "Los doce meses en miniatura con el día de hoy marcado."),
+            ("weeknum", "Número de Semana", "Calendario", "", "Semana del año, día del año, trimestre y los días de esta semana."),
+            ("yeardots", "Año en Puntos", "Calendario", "", "Un punto por cada día del año: los que han pasado, hoy y los que faltan."),
+            ("tzplanner", "Husos Horarios", "Calendario", "", "Tu hora y la de dos ciudades, con las horas de trabajo de cada una para cuadrar llamadas."),
+            ("weekend", "¿Ya es Viernes?", "Calendario", "", "La gran pregunta, con cuánto falta para el fin de semana."),
+            ("birthdays", "Cumpleaños", "Calendario", "", "Los próximos cumpleaños de tu gente, cuántos años cumplen y en cuántos días."),
+            ("alarm", "Alarma", "Relojes", "", "Suena y parpadea a la hora que pongas hasta que la detengas."),
+            ("agecounter", "Mi Edad Exacta", "Calendario", "", "Tu edad con nueve decimales, corriendo en vivo, y los días vividos."),
+            ("streak", "Racha", "Productividad", "", "Días seguidos sin (o con) algo, y tu mejor racha."),
+            ("coverbig", "Carátula Grande", "Música", "", "La carátula a lo grande con su resplandor de color, barra de progreso y botones."),
+            ("cassette", "Casete", "Música", "", "Lo que suena en un casete cuyas ruedas giran mientras reproduces."),
+            ("radialviz", "Visualizador Circular", "Música", "", "Barras en círculo que bailan con el sonido real del PC alrededor de la carátula."),
+            ("waveform", "Onda de Sonido", "Música", "", "Ondas que se mueven con el sonido real del PC."),
+            ("mediapill", "Píldora Musical", "Música", "", "Barra compacta con la carátula girando, el título y los botones."),
+            ("musicring", "Anillo Musical", "Música", "", "La carátula redonda con un anillo que marca el avance de la canción."),
+            ("marquee", "Letrero Musical", "Música", "", "El título y el artista pasando como un letrero luminoso."),
+            ("radio", "Radio Online", "Música", "", "Seis emisoras gratuitas (SomaFM) para trabajar o relajarte, con su volumen."),
+            ("ambient", "Sonidos para Concentrarte", "Música", "", "Lluvia, ruido blanco y marrón, olas, viento y chimenea generados en tu PC; se pueden mezclar."),
+            ("metronome", "Metrónomo", "Música", "", "Tempo de 30 a 240, tap tempo y el primer tiempo más agudo."),
+            ("water", "Agua del Día", "Salud y bienestar", "", "Ocho vasos para marcar a lo largo del día."),
+            ("breathe", "Respira", "Salud y bienestar", "", "Respiración guiada 4-7-8, en caja o tranquila, con un círculo que crece y se encoge."),
+            ("eyerest", "Descanso Visual", "Salud y bienestar", "", "Regla 20-20-20: cada 20 minutos te avisa que mires lejos 20 segundos."),
+            ("activebreak", "Pausas Activas", "Salud y bienestar", "", "Te recuerda levantarte cada 30, 45 o 60 minutos y te propone un estiramiento."),
+            ("sleepcalc", "Calculadora de Sueño", "Salud y bienestar", "", "A qué hora despertar si te duermes ahora y a qué hora acostarte, por ciclos de 90 minutos."),
+            ("mood", "Estado de Ánimo", "Salud y bienestar", "", "Un toque al día para anotar cómo te sientes y ver tu semana en colores."),
+            ("meds", "Medicinas", "Salud y bienestar", "", "Tus medicinas o vitaminas con su hora; marca cada toma del día."),
+            ("fasting", "Ayuno Intermitente", "Salud y bienestar", "", "Planes 16:8, 18:6 o 14:10 con un anillo que muestra cuánto llevas."),
+            ("rates", "Divisas", "Finanzas", "", "Cambio del dólar, euro, peso y otras monedas, actualizado cada pocas horas. Solo referencia."),
+            ("converter", "Conversor de Moneda", "Finanzas", "", "Convierte entre diez monedas con el cambio del día. Solo referencia."),
+            ("crypto", "Criptomonedas", "Finanzas", "", "Precio de Bitcoin, Ethereum, Solana y BNB y su cambio en 24 horas. Solo información, no es consejo de inversión."),
+            ("budget", "Presupuesto del Mes", "Finanzas", "", "Lo que puedes gastar, lo que llevas y cuánto te queda por día."),
+            ("savings", "Meta de Ahorro", "Finanzas", "", "Tu meta, cuánto llevas ahorrado y un anillo de progreso."),
+            ("subs", "Suscripciones", "Finanzas", "", "Tus suscripciones, cuánto suman al mes y cuál se cobra pronto."),
+            ("wordday", "Palabra del Día", "Estudio", "", "Una palabra en inglés cada día con su significado y un ejemplo."),
+            ("schedule", "Horario de Clases", "Estudio", "", "Tus clases o actividades de hoy, la actual resaltada."),
+            ("calculator", "Calculadora", "Herramientas", "", "Calculadora con paréntesis y porcentajes siempre a mano."),
+            ("units", "Conversor de Unidades", "Herramientas", "", "Longitud, peso, volumen, velocidad y temperatura."),
+            ("palette", "Paleta de Colores", "Herramientas", "", "Cinco colores que combinan; toca uno para copiar su código."),
+            ("password", "Generador de Contraseñas", "Herramientas", "", "Contraseñas seguras y aleatorias con medidor de fuerza; se copian con un clic."),
+            ("dice", "Dados y Moneda", "Herramientas", "", "Dos dados, D20, cara o sello y un número del 1 al 100."),
+            ("reading", "Libro que Leo", "Estudio", "", "Tu libro, la página en la que vas y cuándo lo terminarás a tu ritmo."),
+            ("splitbill", "Dividir la Cuenta", "Herramientas", "", "Total, propina y personas: cuánto paga cada uno."),
+            ("translate", "Traducir", "Herramientas", "", "Escribe un texto y ábrelo traducido en Google Traductor."),
+        ];
+
+        private static readonly Dictionary<string, string> PackAccent = new()
+        {
+            ["Productividad"] = "#7DD3FC", ["Accesos rápidos"] = "#A5B4FC", ["Sistema"] = "#4ADE80", ["Clima"] = "#FBBF24",
+            ["Relojes"] = "#F9A8D4", ["Calendario"] = "#FCA5A5", ["Música"] = "#FF8A1E", ["Salud y bienestar"] = "#5EEAD4",
+            ["Finanzas"] = "#86EFAC", ["Estudio"] = "#C4B5FD", ["Herramientas"] = "#C4B5FD",
+        };
+
+        private static IEnumerable<DesktopWidgetModel> PackWidgets() => Pack.Select((p, i) => new DesktopWidgetModel
+        {
+            Id = "wallpaperly.widget.x-" + p.Key,
+            Name = p.Name,
+            Category = p.Category,
+            Description = p.Description,
+            Author = "Velvet Desktop",
+            Version = "1.0.0",
+            IconGlyph = p.Glyph,
+            IsInstalled = true,
+            IsActive = false,
+            VisualTheme = "Minimalista / Sencillo",
+            Rating = 5.0,
+            Downloads = "Nuevo",
+            AccentColor = p.Key == "neonclock" ? "#E879F9" : (PackAccent.TryGetValue(p.Category, out var a) ? a : "#7DD3FC"),
+            Scale = 1.0,
+            Opacity = 1.0,
+            PosX = 160 + i % 5 * 300,
+            PosY = 140 + i / 5 % 3 * 260,
+            GlassBlur = 50
+        });
 
         public static List<DesktopWidgetModel> GetStoreWidgets()
         {
@@ -1205,7 +1487,7 @@ namespace Lively.Common.Services
         public static List<DesktopModModel> GetDefaultInstalledMods()
         {
             string currentTaskbarTheme = "SimpleTransparent";
-            string currentStartMenuTheme = "LiquidGlass2";
+            string currentStartMenuTheme = "Liquid Glass";
 
             return
             [
@@ -1238,7 +1520,7 @@ namespace Lively.Common.Services
                     IsInstalled = true,
                     IsEnabled = true,
                     SelectedTheme = currentStartMenuTheme,
-                    Themes = new() { "LiquidGlass2", "TranslucentStartMenu", "SideBySide", "OnlySearch" },
+                    Themes = new() { "Liquid Glass", "Una hoja", "Lado a lado", "Solo búsqueda", "Columna", "Mosaico" },
                     Rating = 4.9,
                     Downloads = "98.5k",
                     Compatibility = "Windows 11"
@@ -1255,7 +1537,7 @@ namespace Lively.Common.Services
                     IsInstalled = true,
                     IsEnabled = false,
                     SelectedTheme = "Liquid Glass",
-                    Themes = new() { "Liquid Glass", "Liquid Glass Burbujas", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral" },
+                    Themes = new() { "Liquid Glass", "Liquid Glass Burbujas", "Mosaico", "Velvet", "Grafito", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral" },
                     Rating = 5.0,
                     Downloads = "Nuevo",
                     Compatibility = "Windows 11 / 10"
@@ -1282,14 +1564,31 @@ namespace Lively.Common.Services
                     Id = "wallpaperly.mod.explorer.backdrop",
                     Name = "Explorador translúcido",
                     Category = "Explorador",
-                    Description = "La parte de arriba del Explorador de archivos (pestañas, barra de direcciones y comandos) se vuelve translúcida con el acrílico o el Mica de Windows 11. Usa la función oficial de Windows desde fuera del Explorador; al desactivarlo cada ventana vuelve a como estaba.",
+                    Description = "Todo el Explorador de archivos se vuelve de cristal: detrás de cada ventana va un cristal borroso con el tono que elijas (negro, grafito, azul noche, morado o vino) y la ventana se vuelve transparente para dejarlo ver; elige también cuánto. Sigue a la ventana al moverla, cambiarla de tamaño o minimizarla. Al desactivarlo todo vuelve a como estaba.",
                     Author = "Velvet Desktop",
                     Version = "1.0.0",
                     IconGlyph = "\uE8B7",
                     IsInstalled = true,
                     IsEnabled = false,
-                    SelectedTheme = "Acrílico",
-                    Themes = new() { "Acrílico", "Mica Alt", "Mica" },
+                    SelectedTheme = "Grafito, medio transparente",
+                    Themes = new() { "Negro, poco transparente", "Negro, medio transparente", "Negro, muy transparente", "Grafito, poco transparente", "Grafito, medio transparente", "Grafito, muy transparente", "Azul noche, poco transparente", "Azul noche, medio transparente", "Azul noche, muy transparente", "Morado, poco transparente", "Morado, medio transparente", "Morado, muy transparente", "Vino, poco transparente", "Vino, medio transparente", "Vino, muy transparente" },
+                    Rating = 5.0,
+                    Downloads = "Nuevo",
+                    Compatibility = "Windows 11 / 10"
+                },
+                new DesktopModModel
+                {
+                    Id = "wallpaperly.mod.screenfx",
+                    Name = "Animaciones de pantalla",
+                    Category = "Escritorio",
+                    Description = "Animaciones a pantalla completa con un atajo, la barra de tareas y la isla incluidas. Ctrl+Shift+1: una espada atraviesa la pantalla desde atrás con cuatro cortes entre chispas, la luz se cuela por las grietas, todo explota hacia ti en pedazos de cristal y se vuelve a armar solo. Ctrl+Shift+2: nace un agujero negro que curva la luz y se traga el escritorio por partes: primero los iconos, luego los widgets, cada ventana estirándose hacia él, la barra de tareas y al final el fondo, hasta dejarlo todo negro; después desaparece en un destello y la pantalla vuelve con una onda expansiva. Ctrl+Shift+3: la pantalla arde en brasas y ceniza y vuelve. Solo es una animación: no cierra ni toca nada. Si esos atajos los usa otro programa, elige F1, F2 y F3.",
+                    Author = "Velvet Desktop",
+                    Version = "1.0.0",
+                    IconGlyph = "",
+                    IsInstalled = true,
+                    IsEnabled = false,
+                    SelectedTheme = "Ctrl+Shift+1, 2 y 3",
+                    Themes = new() { "Ctrl+Shift+1, 2 y 3", "Ctrl+Shift+F1, F2 y F3" },
                     Rating = 5.0,
                     Downloads = "Nuevo",
                     Compatibility = "Windows 11 / 10"
@@ -1612,6 +1911,7 @@ namespace Lively.Common.Services
                     match.IsActive = widget.IsActive;
                     match.Scale = widget.Scale;
                     match.Rotation = widget.Rotation;
+                    match.VizLength = widget.VizLength;
                     match.Opacity = widget.Opacity;
                     match.AccentColor = widget.AccentColor;
                     match.FolderStyle = widget.FolderStyle;
@@ -1730,6 +2030,13 @@ namespace Lively.Common.Services
                                 if (existing.SelectedTheme != null && existing.SelectedTheme.StartsWith("Tahoe "))
                                 {
                                     existing.SelectedTheme = "GlassOS " + existing.SelectedTheme.Substring(6);
+                                    updated = true;
+                                }
+                                // The launcher's designs got readable names.
+                                if (existing.Id == "wallpaperly.mod.startmenu.styler" && existing.SelectedTheme != null &&
+                                    StartMenuThemeNames.FromOld.TryGetValue(existing.SelectedTheme, out var renamed))
+                                {
+                                    existing.SelectedTheme = renamed;
                                     updated = true;
                                 }
                                 if (existing.Themes == null || !existing.Themes.SequenceEqual(def.Themes))

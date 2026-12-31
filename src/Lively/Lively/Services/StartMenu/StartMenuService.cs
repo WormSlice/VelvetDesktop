@@ -74,7 +74,7 @@ namespace Lively.Services.StartMenu
         {
             lock (syncLock)
             {
-                theme = string.IsNullOrWhiteSpace(mod.SelectedTheme) ? "LiquidGlass2" : mod.SelectedTheme;
+                theme = Lively.Common.Services.StartMenuThemeNames.Template(mod.SelectedTheme);
                 compact = mod.IsCompactMode == true;
                 hideRecommended = mod.HideRecommended == true;
 
@@ -202,17 +202,21 @@ namespace Lively.Services.StartMenu
                 currentTemplate = template;
                 await window.EnsureInitializedAsync();
                 var bounds = ComputeBounds();
-                // macOS mode and the Liquid Glass theme: the same lens glass as the Control Center, over what is behind.
-                if (tahoeMode || currentTemplate.Equals("LiquidGlass2", StringComparison.OrdinalIgnoreCase))
+                // Every design is made of the Control Center's lens glass, over a capture of what is behind.
+                if (tahoeMode || !currentTemplate.Equals("Launchpad", StringComparison.OrdinalIgnoreCase))
                 {
                     // Spotlight grows with its results: capture enough of the screen for its tallest size.
                     window.ShowOverCapture(bounds, 700);
                 }
                 else
                 {
-                    window.ShowAt(bounds);
+                    // The look (backdrop, rounded clip) is set while still parked, at the final size: set after
+                    // showing, the first frames showed the old shape and backdrop.
+                    window.Width = bounds.Width;
+                    window.Height = bounds.Height;
                     window.ApplyLook(IsLargeRadius(currentTemplate), currentTemplate.Equals("Spotlight", StringComparison.OrdinalIgnoreCase) ? 24 : 26,
                         fullScreen: currentTemplate.Equals("Launchpad", StringComparison.OrdinalIgnoreCase));
+                    window.ShowAt(bounds);
                 }
                 window.PostState("show", BuildState());
 
@@ -243,6 +247,7 @@ namespace Lively.Services.StartMenu
 
         private static bool IsLargeRadius(string t) =>
             t.Equals("LiquidGlass2", StringComparison.OrdinalIgnoreCase) || t.Equals("OnlySearch", StringComparison.OrdinalIgnoreCase) ||
+            t.Equals("Column", StringComparison.OrdinalIgnoreCase) || t.Equals("Mosaic", StringComparison.OrdinalIgnoreCase) ||
             t.Equals("Spotlight", StringComparison.OrdinalIgnoreCase);
 
         private static object BuildState()
@@ -299,6 +304,8 @@ namespace Lively.Services.StartMenu
             {
                 case "sidebyside": w = compact ? 760 : 880; h = compact ? 560 : 660; break;
                 case "onlysearch": w = compact ? 540 : 620; h = compact ? 300 : 340; break;
+                case "column": w = compact ? 360 : 400; h = compact ? 580 : 680; break;
+                case "mosaic": w = compact ? 640 : 760; h = compact ? 520 : 600; break;
                 default: w = compact ? 560 : 650; h = compact ? 560 : 660; break;
             }
 

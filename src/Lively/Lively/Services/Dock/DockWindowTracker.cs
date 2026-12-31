@@ -177,7 +177,17 @@ namespace Lively.Services.Dock
             }, IntPtr.Zero);
 
             foreach (var app in apps.Values)
-                Describe(app);
+            {
+                try
+                {
+                    Describe(app);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"Dock: could not name {app.Key}: {ex.Message}");
+                    app.Name ??= app.Windows.FirstOrDefault()?.Title ?? "App";
+                }
+            }
 
             return apps.Values.OrderBy(a => firstSeen.TryGetValue(a.Key, out var n) ? n : long.MaxValue).ToList();
         }
@@ -316,9 +326,20 @@ namespace Lively.Services.Dock
         public static void Activate(long hwndValue)
         {
             var hwnd = new IntPtr(hwndValue);
+            // The click on the dock landed in WebView2's own process, so Windows may not let us bring a window to
+            // the front: the window stayed behind (with the Windows taskbar hidden, nothing even blinked).
+            StartMenuHook.GrantForegroundRights();
             if (IsIconic(hwnd))
                 ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
+            if (!SetForegroundWindow(hwnd) || GetForegroundWindow() != hwnd)
+                SwitchToThisWindow(hwnd, true);
+        }
+
+        /// <summary>Lets an app we are about to start come to the front (it inherits our right to do so).</summary>
+        public static void AllowNextAppToFront()
+        {
+            StartMenuHook.GrantForegroundRights();
+            AllowSetForegroundWindow(-1 /* ASFW_ANY */);
         }
 
         public static void Minimize(long hwndValue) => ShowWindow(new IntPtr(hwndValue), SW_MINIMIZE);
@@ -413,6 +434,8 @@ namespace Lively.Services.Dock
         [DllImport("user32.dll")] private static extern int GetWindowThreadProcessId(IntPtr hwnd, out int pid);
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern void SwitchToThisWindow(IntPtr hwnd, bool altTab);
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
         [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);

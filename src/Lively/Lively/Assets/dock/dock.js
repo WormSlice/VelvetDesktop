@@ -409,12 +409,9 @@ document.addEventListener('contextmenu', e => {
     e.preventDefault();
     // Bare Dock / taskbar (not an app): the Windows taskbar menu.
     if (!$('dock').contains(e.target) || e.target.closest('.item, .tray-btn, #popup')) return;
-    popup.textContent = '';
-    popup.append(entry('Administrador de tareas', () => post({ action: 'taskManager' })));
-    popup.append(sep());
-    popup.append(entry('Configuración de la barra de tareas', () => post({ action: 'taskbarSettings' })));
-    const at = { getBoundingClientRect: () => new DOMRect(e.clientX, e.clientY, 1, 1) };
-    openPopup({ key: '__taskbar' }, at);
+    // Windows' own menu (native look), not one of ours.
+    closePopup();
+    post({ action: 'taskbarMenu' });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePopup(); });
 

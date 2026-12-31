@@ -79,7 +79,7 @@ namespace Lively.UI.Shared.ViewModels
             };
 
             LibraryItemsFiltered = new AdvancedCollectionView(LibraryItems, false);
-            LibraryItemsFiltered.SortDescriptions.Add(new SortDescription("Title", SortDirection.Ascending));
+            LibraryItemsFiltered.SortDescriptions.Add(new SortDescription("DateAdded", SortDirection.Descending)); // newest first
             using (LibraryItemsFiltered.DeferRefresh())
             {
                 foreach (var item in ScanWallpaperFolders(wallpaperScanFolders))
@@ -98,6 +98,62 @@ namespace Lively.UI.Shared.ViewModels
 
         [ObservableProperty]
         private AdvancedCollectionView libraryItemsFiltered;
+
+        /// <summary>Text typed in the title-bar search.</summary>
+        public string SearchText { get; set; } = string.Empty;
+
+        /// <summary>0 all, 1 videos, 2 pictures, 3 interactive (web), 4 apps and games.</summary>
+        [ObservableProperty]
+        private int categoryIndex;
+
+        /// <summary>0 newest, 1 oldest, 2 name A-Z, 3 name Z-A.</summary>
+        [ObservableProperty]
+        private int sortIndex;
+
+        partial void OnCategoryIndexChanged(int value) => RefreshFilter();
+
+        partial void OnSortIndexChanged(int value)
+        {
+            using (LibraryItemsFiltered.DeferRefresh())
+            {
+                LibraryItemsFiltered.SortDescriptions.Clear();
+                LibraryItemsFiltered.SortDescriptions.Add(value switch
+                {
+                    0 => new SortDescription("DateAdded", SortDirection.Descending),
+                    1 => new SortDescription("DateAdded", SortDirection.Ascending),
+                    3 => new SortDescription("Title", SortDirection.Descending),
+                    _ => new SortDescription("Title", SortDirection.Ascending),
+                });
+            }
+        }
+
+        private static int CategoryOf(WallpaperType type) => type switch
+        {
+            WallpaperType.video or WallpaperType.videostream or WallpaperType.gif => 1,
+            WallpaperType.picture => 2,
+            WallpaperType.web or WallpaperType.webaudio or WallpaperType.url => 3,
+            _ => 4,
+        };
+
+        public void RefreshFilter()
+        {
+            var text = SearchText;
+            var category = CategoryIndex;
+            LibraryItemsFiltered.Filter = _ => true; // reset, so the new filter is applied
+            LibraryItemsFiltered.Filter = x =>
+            {
+                var item = x as LibraryModel;
+                if (category > 0 && (item.LivelyInfo == null || CategoryOf(item.LivelyInfo.Type) != category))
+                    return false;
+                if (string.IsNullOrWhiteSpace(text))
+                    return true;
+                var tags = item.LivelyInfo?.Tags;
+                return item.Title?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true
+                    || item.Desc?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true
+                    || (tags != null && tags.Exists(tag => tag?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true));
+            };
+            UpdateSelectedWallpaper();
+        }
 
         [ObservableProperty]
         private ObservableCollection<LibraryModel> libraryItems = new();

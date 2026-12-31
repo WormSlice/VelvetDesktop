@@ -14,6 +14,8 @@
     <CETCompat>false</CETCompat>
     <!-- WgcCapture calls Direct3D 11 through its vtable -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Memory first: no background GC thread and its extra heap, and the GC compacts harder before growing. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
@@ -74,6 +76,9 @@
     <Content Include="assets\island\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="assets\fx\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -127,4 +132,7 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 </Project>

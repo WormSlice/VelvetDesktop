@@ -11,11 +11,14 @@ const THEMES = {
     translucentstartmenu: 'theme-translucent',
     sidebyside: 'theme-sidebyside',
     onlysearch: 'theme-onlysearch',
+    column: 'theme-column',
+    mosaic: 'theme-mosaic',
     launchpad: 'theme-launchpad',
     spotlight: 'theme-spotlight',
     // Velvet Desktop's launcher: the start menu layout in our own look.
     desklauncher: 'theme-liquidglass2 theme-desk'
 };
+const GLASSY = ['liquidglass2', 'translucentstartmenu', 'sidebyside', 'onlysearch', 'column', 'mosaic'];
 const MAC_BASE = 'https://macos.wallpaperly/';
 const tpl = () => (state.theme || '').toLowerCase();
 
@@ -94,6 +97,8 @@ function applyLook() {
     document.body.classList.toggle('compact', !!state.compact);
     document.body.classList.toggle('dark', !!state.dark);
     document.body.classList.toggle('tahoe', !!state.tahoe);
+    // The Windows designs are built from pieces of the Control Center's Liquid Glass.
+    document.body.classList.toggle('glassy', !state.tahoe && !state.desk && GLASSY.includes(key));
     // Velvet Desktop: variant = <palette>[:<accent>] (hypr.css).
     if (state.desk) {
         const [pal, acc] = (state.variant || 'negro').split(':');
@@ -377,16 +382,19 @@ document.addEventListener('keydown', e => {
 function applyBehind(b) {
     document.body.classList.toggle('behind', !!b);
     // macOS mode: Spotlight's sheet and the Launchpad search pill are Liquid Glass lenses (shared liquidglass.js).
-    // The Liquid Glass theme outside macOS mode: the same glass material as the Control Center and the taskbar
-    // (shared rim, tint and a light frost), not a tinted sheet of its own.
-    const shared = document.body.classList.contains('theme-liquidglass2');
-    if (window.LiquidGlass)
-        for (const el of [menu, document.querySelector('.search')]) {
-            if (!el) continue;
-            LiquidGlass.detach(el);
-            // Velvet Desktop: a solid sheet, no glass.
-            if (b && !document.body.classList.contains('theme-desk')) LiquidGlass.attach(el, shared ? { frost: el === menu ? 4 : 3 } : { lensOnly: true });
+    // The Windows designs: separate pieces (or one sheet) of the Control Center's glass over the capture.
+    const search = document.querySelector('.search'), body = document.querySelector('.body'), foot = document.querySelector('footer');
+    const glassy = document.body.classList.contains('glassy');
+    if (window.LiquidGlass) {
+        for (const el of [menu, search, body, foot]) if (el) LiquidGlass.detach(el);
+        if (b && glassy) {
+            LiquidGlass.setWallpaper({ url: b.url, x: 0, y: 0, w: b.w, h: b.h });
+            const pieces = tpl() === 'translucentstartmenu' ? [menu] : tpl() === 'onlysearch' ? [search, body] : [search, body, foot];
+            for (const el of pieces) LiquidGlass.attach(el, { wallpaper: true });
+        } else if (b && !document.body.classList.contains('theme-desk')) {
+            for (const el of [menu, search]) LiquidGlass.attach(el, { lensOnly: true });
         }
+    }
     if (!b) return null;
     document.body.style.setProperty('--behind', `url("${b.url}")`);
     document.body.style.setProperty('--bw', `${b.w}px`);

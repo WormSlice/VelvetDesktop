@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Lively.UI.WinUI.Views.Pages.Settings.SettingsWallpaperView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -162,7 +162,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedVideoPlayerAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
+                            <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -237,7 +237,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedWebBrowserAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
+                            <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>
@@ -283,7 +283,7 @@
                         Severity="Error"
                         Visibility="{Binding IsSelectedGifPlayerAvailable, Converter={StaticResource VisibilityConverter}, Mode=OneWay, ConverterParameter=Reverse}">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly/wiki" ToolTipService.ToolTip="https://github.com/wallpaperly/wiki">
+                            <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop#readme" ToolTipService.ToolTip="https://github.com/WormSlice/VelvetDesktop#readme">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>

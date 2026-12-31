@@ -412,7 +412,8 @@ namespace Lively.Core.Suspend
                 // Pause running wallpaper if screensaver is using a separate instance of wallpaper.
                 return screenSaver.Mode == ScreensaverApplyMode.process;
             }
-            else if (WallpaperPlaybackPolicy == PlaybackPolicy.alwaysPaused || isLockScreen ||
+            // Optimized mode: animated wallpapers stay on their first frame, a still picture that costs nothing.
+            else if (WallpaperPlaybackPolicy == PlaybackPolicy.alwaysPaused || isLockScreen || PerformanceMode.Optimized ||
                 (isRemoteSession && userSettings.Settings.RemoteDesktopPause == AppRules.pause))
             {
                 return true;

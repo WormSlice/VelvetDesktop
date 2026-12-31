@@ -86,7 +86,8 @@ namespace Lively.RPC
 
         public override Task<Empty> SetSettings(SettingsDataModel req, ServerCallContext context)
         {
-            bool restartRequired = (Models.Enums.AppTheme)req.ApplicationTheme != userSettings.Settings.ApplicationTheme;// || req.Language != userSettings.Settings.Language;
+            // A theme change no longer restarts the window from here: the welcome applies it live, and the settings page
+            // asks for the restart itself (WinUI cannot switch the app theme while it runs).
             if (req.Startup != userSettings.Settings.Startup)
             {
                 userSettings.Settings.Startup = req.Startup;
@@ -237,10 +238,6 @@ namespace Lively.RPC
                 lock (settingsWriteLock)
                 {
                     userSettings.Save<SettingsModel>();
-                    if (restartRequired)
-                    {
-                        runner.RestartUI();
-                    }
                 }
             }
         }

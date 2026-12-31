@@ -1,3 +1,4 @@
+﻿using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lively.Common;
@@ -126,6 +127,40 @@ namespace Lively.UI.Shared.ViewModels
         [ObservableProperty]
         private bool isMyWidgetsTab = true;
 
+        /// <summary>Style filter: 0 all, then the entries of <see cref="StyleNames"/>.</summary>
+        [ObservableProperty]
+        private int selectedStyleIndex;
+
+        public static readonly string[] StyleNames = { "Modernos", "Elegantes", "Anime", "Videojuegos", "Terminal" };
+
+        // Widget id (without the "wallpaperly.widget." prefix) -> style; anything not listed is modern.
+        private static readonly Dictionary<string, string> styles = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["pixelclock"] = "Videojuegos", ["hearts"] = "Videojuegos", ["arcade"] = "Videojuegos",
+            ["tategaki"] = "Anime", ["bilingual"] = "Anime", ["aesthmonth"] = "Anime", ["musicmini"] = "Anime",
+            ["animesky"] = "Anime", ["sakura"] = "Anime", ["mangapanel"] = "Anime", ["nekoclock"] = "Anime",
+            ["pastelday"] = "Elegantes", ["lovelyday"] = "Elegantes", ["pastelclock"] = "Elegantes",
+            ["magazine"] = "Elegantes", ["handwrite"] = "Elegantes", ["quote"] = "Elegantes", ["papercard"] = "Elegantes",
+            ["serifweek"] = "Elegantes", ["greeting"] = "Elegantes", ["textring"] = "Elegantes", ["timewords"] = "Elegantes",
+            ["todayis"] = "Elegantes", ["clock"] = "Elegantes", ["analog"] = "Elegantes", ["calmweather"] = "Elegantes",
+            ["spacedday"] = "Elegantes",
+            ["riceprofile"] = "Terminal", ["neofetch"] = "Terminal", ["ricegauges"] = "Terminal", ["riceplayer"] = "Terminal",
+            ["hyprlock"] = "Terminal", ["ricepower"] = "Terminal", ["monoline"] = "Terminal", ["dotmatrix"] = "Terminal",
+            ["x-romanclock"] = "Elegantes", ["x-wordgrid"] = "Elegantes", ["x-tearoff"] = "Elegantes", ["x-intention"] = "Elegantes",
+            ["x-wordday"] = "Elegantes", ["x-flipclock"] = "Elegantes",
+            ["x-retromon"] = "Terminal", ["x-binaryclock"] = "Terminal", ["x-lcdclock"] = "Terminal", ["x-statusbar"] = "Terminal",
+            ["x-nixie"] = "Videojuegos", ["x-neonclock"] = "Videojuegos", ["x-dice"] = "Videojuegos", ["x-cassette"] = "Videojuegos",
+        };
+
+        public static string StyleOf(string id)
+        {
+            var key = (id ?? "").Replace("wallpaperly.widget.", "");
+            return styles.TryGetValue(key, out var style) ? style : "Modernos";
+        }
+
+        private bool MatchesStyle(string id) => SelectedStyleIndex <= 0 || StyleOf(id) == StyleNames[SelectedStyleIndex - 1];
+
+        partial void OnSelectedStyleIndexChanged(int value) => ApplyFilter();
         partial void OnSearchQueryChanged(string value) => ApplyFilter();
         partial void OnSelectedCategoryChanged(string value) => ApplyFilter();
         partial void OnSelectedTabChanged(int value)
@@ -295,7 +330,7 @@ namespace Lively.UI.Shared.ViewModels
                     w.Description.ToLowerInvariant().Contains(q) ||
                     w.Category.ToLowerInvariant().Contains(q);
 
-                if (matchesCategory && matchesSearch)
+                if (matchesCategory && matchesSearch && MatchesStyle(w.Id))
                 {
                     FilteredInstalledWidgets.Add(w);
                 }
@@ -312,7 +347,7 @@ namespace Lively.UI.Shared.ViewModels
                     s.Description.ToLowerInvariant().Contains(q) ||
                     s.Category.ToLowerInvariant().Contains(q);
 
-                if (matchesCategory && matchesSearch)
+                if (matchesCategory && matchesSearch && MatchesStyle(s.Id))
                 {
                     FilteredStoreWidgets.Add(s);
                 }

@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Lively.UI.WinUI.Views.Pages.Settings.SettingsPerformanceView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -18,6 +18,18 @@
                     <ColumnDefinition Width="*" MaxWidth="1100" />
                 </Grid.ColumnDefinitions>
             <StackPanel Spacing="{StaticResource SettingGroupControlSpacing}">
+                <!--  Optimized mode (low-resource PCs)  -->
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Modo de funcionamiento" />
+                    <controls:SettingsCard
+                        Description="Para computadores de pocos recursos: los fondos animados se quedan como imagen fija, el cristal no captura la pantalla, las animaciones son más cortas y se usa la gráfica que menos gasta. Lo de la gráfica y las animaciones se aplica la próxima vez que inicies Velvet Desktop."
+                        Header="Modo optimizado">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9D9;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="OptimizedSwitch" Toggled="OptimizedSwitch_Toggled" />
+                    </controls:SettingsCard>
+                </StackPanel>
                 <!--  Wallpaper Playback  -->
                 <StackPanel>
                     <TextBlock
@@ -168,7 +180,7 @@
                         IsOpen="True"
                         Severity="Informational">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
+                            <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>

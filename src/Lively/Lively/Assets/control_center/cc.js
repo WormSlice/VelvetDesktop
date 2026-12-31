@@ -13,6 +13,9 @@ function post(msg) {
 const THEMES = {
     'liquid glass': 't-glass l-grid a-rise',
     'liquid glass burbujas': 't-glass l-bubbles a-bloom',
+    'mosaico': 't-glass l-bento a-bloom',
+    'velvet': 't-velvet l-bento a-rise',
+    'grafito': 't-graphite l-grid a-rise',
     'sencillo oscuro': 't-dark l-grid a-fade',
     'sencillo claro': 't-light l-grid a-fade',
     'lista compacta': 't-dark l-list a-slide',

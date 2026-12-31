@@ -1,4 +1,4 @@
-using Lively.Models;
+﻿using Lively.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Newtonsoft.Json;
@@ -246,7 +246,7 @@ namespace Lively.Services.Mods
                     try
                     {
                         var userData = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "Assistant");
-                        var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                        var env = await CoreWebView2Environment.CreateAsync(null, userData, Helpers.OverlayWebView.Options());
                         await web.EnsureCoreWebView2Async(env);
                         // Links that open a new window (sign-in pop-ups stay here; anything else goes to the browser).
                         web.CoreWebView2.NewWindowRequested += (o, a) =>

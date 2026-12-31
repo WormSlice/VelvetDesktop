@@ -1,4 +1,4 @@
-using Lively.Common.Helpers;
+﻿using Lively.Common.Helpers;
 using Lively.Common.Helpers.Pinvoke;
 using Lively.Services.Dock;
 using Microsoft.Web.WebView2.Core;
@@ -36,8 +36,14 @@ namespace Lively.Views
         private int depthPx;
         private bool pageReady;
         private bool fullscreenHidden;
-        // Latest message of each kind sent before the page was ready (style must not be lost behind app updates).
-        private readonly Dictionary<string, string> pending = new();
+        // Latest message of each kind, sent again whenever the page (re)loads: style must not be lost behind app
+        // updates, and a page reloaded after a crash needs everything again.
+        private readonly Dictionary<string, string> last = new();
+        private static readonly string[] Resent = { "style", "dockOptions", "apps", "tray", "wallpaper" };
+        private readonly Queue<DateTime> pageFailures = new();
+
+        /// <summary>The page cannot be brought back (WebView2 itself stopped, or it keeps crashing).</summary>
+        public event Action Broken;
         private List<(double x, double y, double w, double h, double r)> shapes = new();
 
         /// <param name="folder">Page folder under assets (the dock, or the macOS menu bar).</param>
@@ -99,8 +105,7 @@ namespace Lively.Views
 
             try
             {
-                var userData = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "Dock");
-                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                var env = await Helpers.OverlayWebView.Environment;
                 await DockWebView.EnsureCoreWebView2Async(env);
                 DockWebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
                 var core = DockWebView.CoreWebView2;
@@ -115,11 +120,42 @@ namespace Lively.Views
                 core.SetVirtualHostNameToFolderMapping("smcache.wallpaperly",
                     Services.StartMenu.StartMenuAppsProvider.CacheDir, CoreWebView2HostResourceAccessKind.Allow);
                 core.WebMessageReceived += OnWebMessage;
+                core.ProcessFailed += OnProcessFailed;
                 core.Navigate("https://dock.wallpaperly/index.html");
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Dock: WebView2 failed to start");
+            }
+        }
+
+        /// <summary>
+        /// A dead or hung page still shows its last picture but takes no clicks: reload it, and give the taskbar
+        /// back to Windows when that does not help.
+        /// </summary>
+        private void OnProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+        {
+            Logger.Error($"Dock: WebView2 {e.ProcessFailedKind} ({e.Reason}).");
+            if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.GpuProcessExited or CoreWebView2ProcessFailedKind.UtilityProcessExited)
+                return; // WebView2 brings these back by itself
+            var now = DateTime.UtcNow;
+            pageFailures.Enqueue(now);
+            while (pageFailures.Count > 0 && now - pageFailures.Peek() > TimeSpan.FromMinutes(5))
+                pageFailures.Dequeue();
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || pageFailures.Count > 3)
+            {
+                Broken?.Invoke();
+                return;
+            }
+            pageReady = false;
+            try
+            {
+                DockWebView.CoreWebView2?.Reload();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Dock: reload after a page failure failed");
+                Broken?.Invoke();
             }
         }
 
@@ -220,10 +256,10 @@ namespace Lively.Views
         public void Post(string action, object state)
         {
             var json = JsonConvert.SerializeObject(new { action, state });
+            if (Array.IndexOf(Resent, action) >= 0)
+                last[action] = json;
             if (pageReady && DockWebView.CoreWebView2 != null)
                 DockWebView.CoreWebView2.PostWebMessageAsString(json);
-            else
-                pending[action] = json;
         }
 
         private void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -236,12 +272,11 @@ namespace Lively.Views
                 {
                     case "ready":
                         pageReady = true;
-                        foreach (var kind in new[] { "style", "apps", "tray", "wallpaper" })
+                        foreach (var kind in Resent)
                         {
-                            if (pending.TryGetValue(kind, out var json))
+                            if (last.TryGetValue(kind, out var json))
                                 DockWebView.CoreWebView2.PostWebMessageAsString(json);
                         }
-                        pending.Clear();
                         PostWallpaper();
                         break;
                     case "shapes":

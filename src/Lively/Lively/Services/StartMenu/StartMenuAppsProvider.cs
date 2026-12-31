@@ -231,15 +231,28 @@ namespace Lively.Services.StartMenu
         /// <summary>Icon file (in the shared icon cache) for any shell parsing name: exe, .lnk or shell:AppsFolder\id.</summary>
         public static string GetIcon(string parsingName)
         {
+            if (string.IsNullOrEmpty(parsingName))
+                return null;
             var cached = Hash(parsingName) + ".png";
             if (File.Exists(Path.Combine(IconsDir, cached)))
                 return cached;
+            // Some icon handlers never answer (apps on a network drive, a broken shell extension): waiting on one
+            // froze the dock for good, and again after every restart while that app stayed open. Ask once.
+            if (slowIcons.ContainsKey(parsingName))
+                return null;
 
             Directory.CreateDirectory(IconsDir);
             string result = null;
-            RunSta(() => result = EnsureIcon(parsingName, parsingName));
+            if (!RunSta(() => result = EnsureIcon(parsingName, parsingName), 4000))
+            {
+                slowIcons[parsingName] = 0;
+                Logger.Warn($"Start menu: the icon of {parsingName} did not come in 4 s, shown without it.");
+                return null;
+            }
             return result;
         }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> slowIcons = new(StringComparer.OrdinalIgnoreCase);
 
         /// <returns>The icon file name inside <see cref="IconsDir"/>, or null if Windows has no icon for it.</returns>
         private static string EnsureIcon(string parsingName, string key)
@@ -359,7 +372,8 @@ namespace Lively.Services.StartMenu
 
         #endregion
 
-        private static void RunSta(Action action)
+        /// <returns>False when the action did not finish within <paramref name="timeoutMs"/> (it keeps running).</returns>
+        private static bool RunSta(Action action, int timeoutMs = Timeout.Infinite)
         {
             Exception error = null;
             var t = new Thread(() =>
@@ -370,9 +384,11 @@ namespace Lively.Services.StartMenu
             t.SetApartmentState(ApartmentState.STA);
             t.IsBackground = true;
             t.Start();
-            t.Join();
+            if (!t.Join(timeoutMs))
+                return false;
             if (error != null)
                 Logger.Error(error, "Start menu: shell query failed");
+            return true;
         }
     }
 }

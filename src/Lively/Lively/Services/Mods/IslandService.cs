@@ -95,7 +95,7 @@ namespace Lively.Services.Mods
                 mediaTimer.Start();
                 // Volume and charging are watched often so the island answers the keys right away.
                 quickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                quickTimer.Tick += (o, e) => CheckVolumeAndPower();
+                quickTimer.Tick += (o, e) => { CheckVolumeAndPower(); window?.UpdateFullscreen(); }; // a capture overlay is noticed at once
                 quickTimer.Start();
                 _ = StartNotificationsAsync();
                 Logger.Info("Dynamic Island enabled.");
@@ -264,7 +264,6 @@ namespace Lively.Services.Mods
                 return;
             var media = await Tahoe.TahoeSystem.ReadMediaInfoAsync();
             window?.Post("media", media);
-            window?.UpdateFullscreen();
             whatsApp?.KeepAbove(); // the island re-asserts its place on top; the chats stay over it
             if (notificationsReady)
                 await PollNotificationsAsync();
@@ -622,8 +621,7 @@ namespace Lively.Services.Mods
             {
                 try
                 {
-                    var userData = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "Dock");
-                    var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                    var env = await Helpers.OverlayWebView.Environment;
                     await web.EnsureCoreWebView2Async(env);
                     web.DefaultBackgroundColor = System.Drawing.Color.Transparent;
                     var core = web.CoreWebView2;
@@ -839,14 +837,11 @@ namespace Lively.Services.Mods
             /// <summary>Steps aside while a full-screen app (video, game) is in front, like the taskbar.</summary>
             public void UpdateFullscreen()
             {
-                // Under GlassOS's full-width bar it hangs from the bar's edge; Velvet Desktop's bar leaves the middle
-                // free, so there (and with no bar) it hangs from the screen's edge. It stays above other topmost windows.
-                double top = Tahoe.TahoeService.DeskActive ? 0 : Dock.DockService.TopReservePx / VisualTreeHelper.GetDpi(this).DpiScaleY;
-                if (Math.Abs(Top - top) > 0.5)
-                    Top = top;
-                SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x0013);
+                // It hangs from the screen's top edge like a notch, also over the macOS bar (whose middle is empty).
+                if (Math.Abs(Top) > 0.5)
+                    Top = 0;
                 var fg = GetForegroundWindow();
-                bool fs = false;
+                bool fs = false, overlay = false;
                 if (fg != IntPtr.Zero && fg != GetShellWindow() && GetWindowRect(fg, out var r))
                 {
                     GetWindowThreadProcessId(fg, out var pid);
@@ -854,9 +849,14 @@ namespace Lively.Services.Mods
                     GetClassName(fg, cls, 64);
                     fs = pid != Environment.ProcessId && cls.ToString() is not ("Progman" or "WorkerW")
                         && r.left <= 0 && r.top <= 0 && r.right >= GetSystemMetrics(0) && r.bottom >= GetSystemMetrics(1);
+                    // A full-screen always-on-top window of another app is a screen overlay (the Snipping Tool's
+                    // capture, Game Bar): the island steps aside and does not climb over it.
+                    overlay = fs && (GetWindowLong(fg, -20 /* GWL_EXSTYLE */) & 0x8 /* WS_EX_TOPMOST */) != 0;
                 }
-                // The user can keep it over games and videos too (notifications, music).
-                if (settings.KeepOnFullscreen)
+                if (!overlay)
+                    SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x0013);
+                // The user can keep it over games and videos too (notifications, music), never over a capture.
+                if (settings.KeepOnFullscreen && !overlay)
                     fs = false;
                 if (fs == fullscreen)
                     return;

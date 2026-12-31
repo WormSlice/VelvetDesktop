@@ -1,4 +1,4 @@
-using Lively.Common.Helpers;
+﻿using Lively.Common.Helpers;
 using Lively.Common.Helpers.Pinvoke;
 using Lively.Common.Services;
 using Lively.Models;
@@ -217,9 +217,31 @@ namespace Lively.Views
             return info;
         }
 
+        /// <summary>The overlay on screen, for the screen animations (which pull each widget on its own).</summary>
+        public static DesktopWidgetsOverlayWindow Current { get; private set; }
+
+        /// <summary>Each widget (and the taskbar island) on screen, in physical pixels. UI thread only.</summary>
+        public List<System.Drawing.Rectangle> WidgetRectsPx()
+        {
+            var list = new List<System.Drawing.Rectangle>();
+            if (!IsVisible || hwnd == IntPtr.Zero || !OverlayGetWindowRect(hwnd, out var wr))
+                return list;
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+            List<HitRect> rects;
+            lock (hitRectLock)
+                rects = cachedHitRects.ToList();
+            foreach (var r in rects)
+                list.Add(new System.Drawing.Rectangle((int)(wr.Left + r.x * dpi.DpiScaleX), (int)(wr.Top + r.y * dpi.DpiScaleY), (int)(r.width * dpi.DpiScaleX), (int)(r.height * dpi.DpiScaleY)));
+            var tb = string.IsNullOrEmpty(currentTaskbarIslandMode) ? null : cachedTaskbarInfo;
+            if (tb != null)
+                list.Add(new System.Drawing.Rectangle((int)tb.PhysicalX, (int)tb.PhysicalY, (int)tb.PhysicalWidth, (int)tb.PhysicalHeight));
+            return list;
+        }
+
         public DesktopWidgetsOverlayWindow()
         {
             InitializeComponent();
+            Current = this;
 
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, ev) =>
             {
@@ -238,6 +260,8 @@ namespace Lively.Views
 
         [DllImport("dwmapi.dll")]
         public static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -275,6 +299,29 @@ namespace Lively.Views
         private System.Windows.Threading.DispatcherTimer lockedTimer;
         private bool isDragging = false;
         private bool isMenuOpen = false;
+        /// <summary>A widget's text box has the focus: the window may take the keyboard until it is left.</summary>
+        private bool typing;
+
+        /// <summary>
+        /// The overlay never takes focus (clicks on widgets leave the app in front as it was), except while the user
+        /// types in a widget (tasks, notes, converters): then it activates to receive the keys, and goes back after.
+        /// </summary>
+        private void SetTyping(bool on)
+        {
+            if (hwnd == IntPtr.Zero || typing == on)
+                return;
+            typing = on;
+            const int GWL_EXSTYLE = -20, WS_EX_NOACTIVATE = 0x08000000;
+            int ex = OverlayGetWindowLong(hwnd, GWL_EXSTYLE);
+            OverlaySetWindowLong(hwnd, GWL_EXSTYLE, on ? ex & ~WS_EX_NOACTIVATE : ex | WS_EX_NOACTIVATE);
+            if (on)
+            {
+                NativeMethods.SetForegroundWindow(hwnd);
+                WidgetsWebView.Focus();
+            }
+            else
+                SendToDesktopLayer();
+        }
         private readonly object hitRectLock = new();
         private System.Windows.Threading.DispatcherTimer dragSafetyTimer;
 
@@ -287,6 +334,8 @@ namespace Lively.Views
             {
                 var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
                 DwmExtendFrameIntoClientArea(hwnd, ref margins);
+                int noBorder = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE: no system outline around the widgets
+                DwmSetWindowAttribute(hwnd, 34, ref noBorder, sizeof(int));
             }
             catch (Exception ex)
             {
@@ -340,6 +389,8 @@ namespace Lively.Views
             lockedTimer.Start();
         }
 
+        private const int ShadowPad = 56, GrabPad = 16;
+
         private void WatchLockedWidgets()
         {
             if (hwnd == IntPtr.Zero)
@@ -361,6 +412,19 @@ namespace Lively.Views
                 double x = (p.X - wr.Left) / dpi.DpiScaleX, y = (p.Y - wr.Top) / dpi.DpiScaleY;
                 through = locked.Any(r => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height);
             }
+            // The shadow margin around a widget is only drawn: clicks there go to the desktop.
+            if (!through && !alt && !isDragging && !isMenuOpen && OverlayGetCursorPos(out var c) && OverlayGetWindowRect(hwnd, out var w2))
+            {
+                List<HitRect> rects;
+                lock (hitRectLock)
+                    rects = cachedHitRects.ToList();
+                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                double x = (c.X - w2.Left) / dpi.DpiScaleX, y = (c.Y - w2.Top) / dpi.DpiScaleY;
+                bool nearWidget = rects.Any(r => x >= r.x - GrabPad && x < r.x + r.width + GrabPad && y >= r.y - GrabPad && y < r.y + r.height + GrabPad);
+                var tb = string.IsNullOrEmpty(currentTaskbarIslandMode) ? null : cachedTaskbarInfo;
+                bool onIsland = tb != null && c.X >= tb.PhysicalX && c.X < tb.PhysicalX + tb.PhysicalWidth && c.Y >= tb.PhysicalY && c.Y < tb.PhysicalY + tb.PhysicalHeight;
+                through = rects.Count > 0 && !nearWidget && !onIsland;
+            }
             if (through == passThrough)
                 return;
             passThrough = through;
@@ -380,7 +444,7 @@ namespace Lively.Views
         {
             const int WM_MOUSEACTIVATE = 0x0021;
             const int MA_NOACTIVATE = 3;
-            if (msg == WM_MOUSEACTIVATE)
+            if (msg == WM_MOUSEACTIVATE && !typing)
             {
                 handled = true;
                 return (IntPtr)MA_NOACTIVATE;
@@ -488,8 +552,7 @@ namespace Lively.Views
                     assetsPath = @"d:\MyLileWallpaper\src\Lively\Lively\assets\web_widgets\index.html";
                 }
 
-                var userDataFolder = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "Widgets");
-                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, userDataFolder);
+                var env = await Helpers.OverlayWebView.Environment;
                 await WidgetsWebView.EnsureCoreWebView2Async(env);
                 WidgetsWebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
                 WidgetsWebView.CoreWebView2.Settings.IsWebMessageEnabled = true;
@@ -865,6 +928,7 @@ namespace Lively.Views
                                 existing.GlassBlur = updated.GlassBlur;
                                 existing.Scale = updated.Scale;
                                 existing.Rotation = updated.Rotation;
+                                existing.VizLength = updated.VizLength;
                                 existing.Opacity = updated.Opacity;
                                 existing.AccentColor = updated.AccentColor;
                                 existing.FolderApps = updated.FolderApps;
@@ -941,6 +1005,10 @@ namespace Lively.Views
                             SendAllWidgetsToWeb();
                         }
                     }
+                }
+                else if (action == "keyboard")
+                {
+                    SetTyping(data.TryGetValue("on", out var kbObj) && (kbObj is bool kb ? kb : kbObj?.ToString() == "True"));
                 }
                 else if (action == "launch_app")
                 {
@@ -1077,7 +1145,9 @@ namespace Lively.Views
                 }
 
                 IntPtr totalRgn = CreateRectRgn(0, 0, 0, 0);
-                int pad = 16; // 16 CSS pixels padding around each widget to easily grab borders/corners
+                // Room for the widgets' shadows: cut at the window's edge they showed as dark squares. Only the inner
+                // GrabPad of it takes the mouse (WatchLockedWidgets lets clicks through the rest).
+                int pad = ShadowPad;
 
                 if (toApply != null)
                 {

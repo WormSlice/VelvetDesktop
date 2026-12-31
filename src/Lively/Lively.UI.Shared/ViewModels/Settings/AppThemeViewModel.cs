@@ -24,14 +24,17 @@ namespace Lively.UI.Shared.ViewModels
         private readonly MainViewModel mainVm;
         private readonly IFileService fileService;
         private readonly IDispatcherService dispatcher;
+        private readonly ICommandsClient commandsClient;
 
         public AppThemeViewModel(IUserSettingsClient userSettings,
             IAppThemeFactory themeFactory,
             MainViewModel mainVm,
             IFileService fileService,
             IResourceService i18n,
-            IDispatcherService dispatcher)
+            IDispatcherService dispatcher,
+            ICommandsClient commandsClient)
         {
+            this.commandsClient = commandsClient;
             this.userSettings = userSettings;
             this.themeFactory = themeFactory;
             this.mainVm = mainVm;
@@ -111,7 +114,12 @@ namespace Lively.UI.Shared.ViewModels
                 if (userSettings.Settings.ApplicationTheme != (AppTheme)value)
                 {
                     userSettings.Settings.ApplicationTheme = (AppTheme)value;
-                    UpdateSettingsConfigFile();
+                    // WinUI cannot switch the app theme while it runs (microsoft-ui-xaml#4474): save, then restart the window.
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        userSettings.Save<SettingsModel>();
+                        _ = commandsClient.RestartUI();
+                    });
                 }
             }
         }

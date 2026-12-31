@@ -99,7 +99,12 @@
         if (!t) return;
         const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
         if (!w || !h) return;
-        if (t.flat) {
+        // While a piece changes size (the island's spring) it is frosted without the lens, which is rebuilt only
+        // once it settles: a new lens every few pixels cost slower PCs most of their frames mid-animation.
+        const moving = t.lastW !== undefined && (w !== t.lastW || h !== t.lastH);
+        t.lastW = w; t.lastH = h;
+        if (moving && !t.flat) { clearTimeout(t.settle); t.settle = setTimeout(() => update(el), 140); }
+        if (t.flat || moving) {
             // Flat glass: frost without the lens, so pieces that touch read as one surface (no seams).
             t.glass.style.setProperty('--lg', 'blur(7px)');
         } else {

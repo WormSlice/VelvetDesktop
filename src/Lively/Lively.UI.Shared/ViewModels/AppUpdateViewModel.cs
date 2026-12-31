@@ -64,7 +64,7 @@ namespace Lively.UI.Shared.ViewModels
         {
             get
             {
-                var ver = "v" + desktopCore.AssemblyVersion;
+                var ver = "v" + GithubUtil.AppVersion;
                 if (IsBetaBuild)
                     ver += "(b)";
                 else if (IsWinStore)

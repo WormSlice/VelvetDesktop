@@ -263,9 +263,23 @@ namespace Lively.Services.Tahoe
                 disk = (int)Math.Round(100.0 * (d.TotalSize - d.TotalFreeSpace) / d.TotalSize);
             }
             catch { }
+            double diskFree = 0, diskTotal = 0;
+            try
+            {
+                var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
+                diskFree = Math.Round(d.TotalFreeSpace / 1073741824.0, 1);
+                diskTotal = Math.Round(d.TotalSize / 1073741824.0, 1);
+            }
+            catch { }
+            var (down, up) = NetworkRate();
             return new
             {
                 Cpu = cpu, Ram = ram, Battery = battery, Charging = charging, Disk = disk,
+                DiskFreeGb = diskFree, DiskTotalGb = diskTotal,
+                // Bytes per second over all the connected adapters, since the last call.
+                NetDown = down, NetUp = up,
+                // Seconds of battery left as Windows estimates it, -1 when unknown or charging.
+                BatterySecs = battery != null && !charging ? power.BatteryLifeTime : -1,
                 RamUsedGb = Math.Round((mem.ullTotalPhys - mem.ullAvailPhys) / 1073741824.0, 1),
                 RamTotalGb = Math.Round(mem.ullTotalPhys / 1073741824.0, 1),
                 Uptime = Environment.TickCount64 / 1000
@@ -273,6 +287,29 @@ namespace Lively.Services.Tahoe
         }
 
         private static long prevIdle, prevKernel, prevUser;
+        private static long netIn, netOut, netAt;
+
+        private static (long down, long up) NetworkRate()
+        {
+            long rx = 0, tx = 0;
+            try
+            {
+                foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (n.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up
+                        || n.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Loopback or System.Net.NetworkInformation.NetworkInterfaceType.Tunnel)
+                        continue;
+                    var s = n.GetIPStatistics();
+                    rx += s.BytesReceived;
+                    tx += s.BytesSent;
+                }
+            }
+            catch { return (0, 0); }
+            long now = Environment.TickCount64, ms = now - netAt;
+            (long down, long up) rate = netAt == 0 || ms <= 0 ? (0, 0) : (Math.Max(0, (rx - netIn) * 1000 / ms), Math.Max(0, (tx - netOut) * 1000 / ms));
+            netIn = rx; netOut = tx; netAt = now;
+            return rate;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct MEMORYSTATUSEX

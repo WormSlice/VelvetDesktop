@@ -47,6 +47,11 @@ namespace Lively.Models
         private string livelyPropertyPath;
 
         private string _title;
+        private System.DateTime? dateAdded;
+        /// <summary>When the wallpaper was added (its folder's creation time), for "newest / oldest" sorting.</summary>
+        public System.DateTime DateAdded => dateAdded ??= LivelyInfoFolderPath != null && System.IO.Directory.Exists(LivelyInfoFolderPath)
+            ? System.IO.Directory.GetCreationTime(LivelyInfoFolderPath) : System.DateTime.MinValue;
+
         public string Title
         {
             get => _title;

@@ -1,4 +1,4 @@
-using Lively.Common.Helpers.Pinvoke;
+﻿using Lively.Common.Helpers.Pinvoke;
 using Lively.Common.Services;
 using Lively.Grpc.Client;
 using Lively.Models;
@@ -55,6 +55,8 @@ namespace Lively.UI.WinUI
             Root.DataContext = mainVm;
             navigator.RootFrame = Root;
             navigator.Frame = contentFrame;
+            // The search belongs to the page it was typed on.
+            contentFrame.Navigated += (_, _) => { if (!string.IsNullOrEmpty(SearchBox.Text)) SearchBox.Text = string.Empty; };
             this.SystemBackdrop = new MicaBackdrop();
 
             // Ref: https://learn.microsoft.com/en-us/windows/apps/develop/title-bar?tabs=wasdk
@@ -84,6 +86,23 @@ namespace Lively.UI.WinUI
                     DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ApplySettingsLayout(mainVm));
             };
             _ = StdInListener();
+
+            // The welcome (intro, theme, mode and a template) comes first, once.
+            if (!Lively.Common.Helpers.PerformanceMode.Welcomed)
+            {
+                try
+                {
+                    var welcome = new Lively.UI.WinUI.Views.Components.WelcomeView();
+                    Grid.SetRowSpan(welcome, 2);
+                    Root.Children.Add(welcome);
+                    welcome.Finished += (_, _) => Root.Children.Remove(welcome);
+                }
+                catch (Exception ex)
+                {
+                    // A broken welcome must never keep the app from opening.
+                    Logger.Error(ex, "Welcome failed to load");
+                }
+            }
         }
 
         /// <summary>
@@ -337,24 +356,14 @@ namespace Lively.UI.WinUI
 
         private void Search()
         {
-            if (string.IsNullOrWhiteSpace(SearchBox.Text))
+            // One search box for the whole app: on the Widgets page it filters the widgets.
+            if (contentFrame.Content is Lively.UI.WinUI.Views.Pages.WidgetsView widgets)
             {
-                libraryVm.LibraryItemsFiltered.Filter = _ => true;
+                widgets.ViewModel.SearchQuery = SearchBox.Text;
+                return;
             }
-            else
-            {
-                libraryVm.LibraryItemsFiltered.Filter = _ => true; //reset
-                libraryVm.LibraryItemsFiltered.Filter = x =>
-                {
-                    var item = x as LibraryModel; 
-                    var text = SearchBox.Text;
-                    var tags = item.LivelyInfo.Tags;
-                    return item.Title?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true
-                        || item.Desc?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true
-                        || (tags != null && tags.Exists(tag => tag?.Contains(text, StringComparison.InvariantCultureIgnoreCase) == true));
-                };
-            }
-            libraryVm.UpdateSelectedWallpaper();
+            libraryVm.SearchText = SearchBox.Text;
+            libraryVm.RefreshFilter();
         }
 
         private void WebViewRequired_InfoBar_Closed(InfoBar sender, InfoBarClosedEventArgs args) => sender.IsOpen = false;

@@ -1,4 +1,4 @@
-<winex:WindowEx
+﻿<winex:WindowEx
     x:Class="Lively.UI.WinUI.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -169,29 +169,6 @@
                     </StackPanel>
                 </DataTemplate>
             </NavigationView.HeaderTemplate>
-            <!--  Sidebar header: our logo and name  -->
-            <NavigationView.PaneHeader>
-                <StackPanel
-                    Margin="16,14,0,18"
-                    Orientation="Horizontal"
-                    Spacing="10">
-                    <Image
-                        Width="30"
-                        Height="30"
-                        Source="ms-appx:///Assets/VelvetDesktop.png" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock
-                            FontFamily="Segoe UI Variable Display"
-                            FontSize="17"
-                            FontWeight="SemiBold"
-                            Text="Velvet Desktop" />
-                        <TextBlock
-                            FontSize="11"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Text="Tu escritorio, a tu manera" />
-                    </StackPanel>
-                </StackPanel>
-            </NavigationView.PaneHeader>
             <!--  Sidebar footer: plain labelled actions (hidden in settings, which has its own sections)  -->
             <NavigationView.PaneFooter>
                 <StackPanel
@@ -284,7 +261,7 @@
                 <ScrollViewer MaxHeight="300">
                     <TextBlock Text="{Binding ErrorNotification.Message}" TextWrapping="Wrap" />
                 </ScrollViewer>
-                <HyperlinkButton NavigateUri="https://github.com/wallpaperly">
+                <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop">
                     <TextBlock x:Uid="TextLearnMore" />
                 </HyperlinkButton>
             </StackPanel>

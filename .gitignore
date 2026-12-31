@@ -366,3 +366,6 @@ src/installer/VC/*.exe
 .env
 *.pfx
 *.snk
+
+# Social media images made with the user's downloaded wallpapers: local only, never committed
+/redes/

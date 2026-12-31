@@ -33,6 +33,7 @@ namespace Lively.Helpers
         private IntPtr staging, last;
         private int stagingW, stagingH, lastW, lastH;
         private Rectangle window;
+        private long lastCopy;
         private readonly List<(Rectangle rect, long at)> wanted = new();
 
         /// <summary>The latest copy (of the wanted part) and where it is on screen, physical pixels.</summary>
@@ -88,6 +89,12 @@ namespace Lively.Helpers
             using var frame = sender.TryGetNextFrame();
             if (frame == null)
                 return;
+            // At most ~60 copies a second: a game at 144-240 fps would otherwise cost a copy per frame for nothing
+            // the glass can show.
+            long now = Environment.TickCount64;
+            if (now - lastCopy < 15)
+                return;
+            lastCopy = now;
             try
             {
                 if (frame.ContentSize.Width != size.Width || frame.ContentSize.Height != size.Height)

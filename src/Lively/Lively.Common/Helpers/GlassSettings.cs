@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 
 namespace Lively.Common.Helpers
@@ -21,7 +21,7 @@ namespace Lively.Common.Helpers
                 // Read at most once a second: the widgets ask many times per second.
                 long now = (DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond);
                 if (now - checkedAt < 1000)
-                    return cached;
+                    return cached && !PerformanceMode.Optimized;
                 checkedAt = now;
                 try
                 {
@@ -31,7 +31,7 @@ namespace Lively.Common.Helpers
                 {
                     // Keep the last known value while the file is being written.
                 }
-                return cached;
+                return cached && !PerformanceMode.Optimized; // optimized mode: no live screen captures
             }
             set
             {

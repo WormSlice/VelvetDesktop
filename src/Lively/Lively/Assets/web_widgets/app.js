@@ -804,7 +804,7 @@ async function fetchWeather(w, key) {
     try {
         const coords = city && city.toLowerCase() !== 'local' ? await getCityCoords(city, lang) : await getLocalCoords();
         const unit = isFahrenheit(w) ? 'fahrenheit' : 'celsius';
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto&temperature_unit=${unit}`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,is_day,precipitation&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&forecast_days=7&timezone=auto&temperature_unit=${unit}`;
         const res = await fetch(url);
         const data = await res.json();
         const cur = data.current;
@@ -819,8 +819,15 @@ async function fetchWeather(w, key) {
             icon: info[3],
             days: (data.daily && data.daily.time || []).map((t, i) => ({
                 date: t, code: Number(data.daily.weather_code[i]),
-                max: Math.round(data.daily.temperature_2m_max[i]), min: Math.round(data.daily.temperature_2m_min[i])
-            }))
+                max: Math.round(data.daily.temperature_2m_max[i]), min: Math.round(data.daily.temperature_2m_min[i]),
+                rise: data.daily.sunrise && data.daily.sunrise[i], set: data.daily.sunset && data.daily.sunset[i],
+                uv: data.daily.uv_index_max && data.daily.uv_index_max[i], pop: data.daily.precipitation_probability_max && data.daily.precipitation_probability_max[i]
+            })),
+            // The rest of "now" and the next hours, for the weather widgets of the pack (pack.js).
+            now: { t: cur.temperature_2m, feels: cur.apparent_temperature, hum: cur.relative_humidity_2m, wind: cur.wind_speed_10m,
+                dir: cur.wind_direction_10m, uv: cur.uv_index, day: !!cur.is_day, rain: cur.precipitation, code },
+            hours: (data.hourly && data.hourly.time || []).map((t, i) => ({ t, temp: data.hourly.temperature_2m[i], pop: data.hourly.precipitation_probability[i], code: data.hourly.weather_code[i] })),
+            lat: coords.lat, lon: coords.lon, unit: isFahrenheit(w) ? 'F' : 'C'
         };
     } catch (err) {
         // Keep the last good value if there is one; retry after a short delay.
@@ -1155,7 +1162,7 @@ function showContextMenu(w, clientX, clientY) {
     const groups = [[
         { g: '\uE790', text: 'Tema', sub: WCM_THEMES.map(([name, test]) => choice(name, test(theme), { VisualTheme: name })) },
         {
-            g: '\uE740', text: 'Tamaño', sub: [[0.85, 'Compacto'], [1.0, 'Normal'], [1.25, 'Grande'], [1.5, 'Muy grande']]
+            g: '\uE740', text: 'Tamaño', sub: [[0.4, 'Mini'], [0.6, 'Pequeño'], [0.85, 'Compacto'], [1.0, 'Normal'], [1.25, 'Grande'], [1.5, 'Muy grande']]
                 .map(([v, n]) => choice(`${n} (${Math.round(v * 100)}%)`, near(scale, v), { Scale: v }))
         },
         { g: '\uE7B3', text: 'Opacidad', sub: [1.0, 0.85, 0.7, 0.5].map(v => choice(`${Math.round(v * 100)}%`, near(opacity, v), { Opacity: v })) },
@@ -1177,6 +1184,13 @@ function showContextMenu(w, clientX, clientY) {
     if (isWeather) {
         const f = (w.TemperatureUnit || '').toUpperCase() === 'F';
         own.push({ g: '\uE9CA', text: 'Temperatura', sub: [choice('Celsius (°C)', !f, { TemperatureUnit: 'C' }), choice('Fahrenheit (°F)', f, { TemperatureUnit: 'F' })] });
+    }
+    if (lower.includes('topviz')) {
+        const len = Number(w.VizLength) || 1200, rot = Math.round(Number(w.Rotation) || 0);
+        own.push({ g: '', text: 'Largo', sub: [300, 500, 700, 900, 1200, 1600].map(v => choice(`${v} px`, len === v, { VizLength: v })) });
+        // The bars hang from the top; turning the widget makes them hang from another edge.
+        own.push({ g: '', text: 'Borde', sub: [[0, 'Arriba'], [180, 'Abajo'], [-90, 'Izquierda (vertical)'], [90, 'Derecha (vertical)']]
+            .map(([v, n]) => choice(n, rot === v, { Rotation: v })) });
     }
     if (own.length) groups.push(own);
     groups.push([{ g: '\uE713', text: 'Más opciones…', act: () => openWidgetEditor(id) }]);
@@ -1318,6 +1332,7 @@ function attachDragEvents(el) {
     el.addEventListener('pointerdown', e => {
         if (e.button !== 0) return; // Left mouse button only
         if (el.widgetData && el.widgetData.IsLocked) return;
+        if (e.target.closest('input, textarea, select, .no-drag, [data-pk]')) return; // typing, sliders and pack buttons, not dragging
 
         clickedTarget = e.target.closest('.dock-btn, .folder-app, .folder-edit-btn, .modal-close-btn, button, input');
 
@@ -1545,7 +1560,7 @@ function openWidgetEditor(widgetId) {
         <div class="modal-section">
             <label class="modal-label">Escala / Tamaño</label>
             <div class="modal-slider-row">
-                <input type="range" id="edit-widget-scale" min="70" max="150" value="${currentScale}" oninput="document.getElementById('val-widget-scale').innerText = this.value + '%'">
+                <input type="range" id="edit-widget-scale" min="20" max="200" value="${currentScale}" oninput="document.getElementById('val-widget-scale').innerText = this.value + '%'">
                 <span class="modal-slider-val" id="val-widget-scale">${currentScale}%</span>
             </div>
         </div>
@@ -2525,7 +2540,8 @@ widgetUpdaters.push((el, w) => {
 // only while one of these is on the desktop).
 EXTRA_WIDGETS.push({
     key: 'topviz', cls: 'widget-topviz',
-    build: () => `<canvas class="tv-canvas" width="1200" height="150"></canvas>`
+    // Any length: the canvas is redrawn at its own size, so a short or vertical bar keeps its look.
+    build: w => { const len = Math.max(160, Math.min(1600, Number(w.VizLength) || 1200)); return `<canvas class="tv-canvas" width="${len}" height="150" style="width:${len}px"></canvas>`; }
 });
 let vizData = null, vizOn = false, vizPeak = 1e-3, vizBars = [];
 function vizLoop() {
@@ -2959,4 +2975,137 @@ widgetUpdaters.push((el, w, now) => {
         html += `<div class="sw-day${today ? ' today' : ''}"><span>${shortDay(w, d).slice(0, 2).toUpperCase()}</span><b>${d.getDate()}</b></div>`;
     }
     box.innerHTML = html;
+});
+
+// ---------- Pastel set: soft tiles in dusty rose, sand and sage. Original drawings, Windows fonts only. ----------
+
+// Fecha Rosa: the month in script over a big serif day number.
+EXTRA_WIDGETS.push({
+    key: 'pastelday', cls: 'widget-pastelday',
+    build: () => `<div class="pd-month"></div><div class="pd-num"></div><div class="pd-day"></div>`
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-pastelday')) return;
+    el.querySelector('.pd-month').textContent = cap(monthName(w, now));
+    el.querySelector('.pd-num').textContent = String(now.getDate());
+    el.querySelector('.pd-day').textContent = cap(dayName(w, now));
+});
+
+// Frase Bonita: a sprig of leaves and a kind phrase that changes every day.
+const LOVELY = {
+    es: [['Que tengas un', 'lindo', 'día'], ['Hoy es un', 'buen', 'día'], ['Respira', 'hondo', 'y sonríe'], ['Paso a', 'paso', 'se llega'],
+        ['Tú puedes', 'con', 'todo'], ['Haz algo', 'bonito', 'hoy'], ['Todo va a', 'salir', 'bien']],
+    en: [['Such a', 'lovely', 'day'], ['Today is a', 'good', 'day'], ['Breathe', 'deep', 'and smile'], ['Step by', 'step', 'you get there'],
+        ['You can', 'do', 'it all'], ['Make something', 'lovely', 'today'], ['It will all', 'turn out', 'fine']]
+};
+EXTRA_WIDGETS.push({
+    key: 'lovelyday', cls: 'widget-lovelyday',
+    build: () => `<svg class="ld-leaf" viewBox="0 0 120 120"><ellipse cx="56" cy="74" rx="40" ry="30" class="ld-blob"/><ellipse cx="38" cy="46" rx="22" ry="18" class="ld-blob2"/>
+        <path class="ld-stem" d="M30 112 C48 86 60 58 92 14"/>
+        <g class="ld-leaves"><path d="M44 88 C28 84 20 70 24 60 C36 64 44 74 44 88Z"/><path d="M50 78 C64 80 74 70 74 58 C60 58 52 66 50 78Z"/>
+        <path d="M60 62 C46 56 42 42 46 32 C58 38 62 48 60 62Z"/><path d="M66 52 C80 54 88 44 88 34 C76 34 68 40 66 52Z"/><path d="M76 36 C68 28 70 16 76 10 C84 18 82 28 76 36Z"/></g></svg>
+        <div class="ld-text"><span class="ld-a"></span><b class="ld-b"></b><span class="ld-c"></span></div>`
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-lovelyday')) return;
+    const list = LOVELY[isEn(w) ? 'en' : 'es'];
+    const [a, b, c] = list[Math.floor(now.getTime() / 86400000) % list.length];
+    el.querySelector('.ld-a').textContent = a;
+    el.querySelector('.ld-b').textContent = cap(b);
+    el.querySelector('.ld-c').textContent = c;
+});
+
+// Reloj Pastel: the time in a soft serif on a sand tile, the date in small capitals.
+EXTRA_WIDGETS.push({
+    key: 'pastelclock', cls: 'widget-pastelclock',
+    build: () => `<div class="pc-time"></div><div class="pc-rule"></div><div class="pc-date"></div>`
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-pastelclock')) return;
+    el.querySelector('.pc-time').textContent = hhmm(w, now);
+    el.querySelector('.pc-date').textContent = `${dayName(w, now)} · ${now.getDate()} ${monthName(w, now)}`.toUpperCase();
+});
+
+// ---------- Anime set: original scenes drawn with SVG and CSS (no characters or art from any series). ----------
+
+// Cielo Anime: the sky of the hour (dawn, day, sunset, night), clouds drifting, stars at night, the time and a greeting.
+function skyPhase(h) { return h < 5 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : h < 20 ? 'dusk' : 'night'; }
+EXTRA_WIDGETS.push({
+    key: 'animesky', cls: 'widget-animesky',
+    build: () => `<div class="as-sky"><div class="as-stars"></div><div class="as-sun"></div>
+        <div class="as-cloud c1"></div><div class="as-cloud c2"></div><div class="as-cloud c3"></div>
+        <svg class="as-hills" viewBox="0 0 320 70" preserveAspectRatio="none"><path class="h1" d="M0 40 C60 10 110 30 160 26 S260 6 320 30 V70 H0Z"/><path class="h2" d="M0 56 C70 34 130 52 190 44 S280 36 320 48 V70 H0Z"/></svg></div>
+        <div class="as-info"><div class="as-time"></div><div class="as-jp"></div><div class="as-date"></div></div>`
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-animesky')) return;
+    const h = now.getHours(), phase = skyPhase(h);
+    if (el.dataset.sky !== phase) {
+        el.classList.remove('sky-night', 'sky-dawn', 'sky-day', 'sky-dusk');
+        el.classList.add('sky-' + phase);
+        el.dataset.sky = phase;
+    }
+    el.querySelector('.as-time').textContent = hhmm(w, now);
+    el.querySelector('.as-jp').textContent = h < 5 ? 'おやすみ' : h < 11 ? 'おはよう' : h < 18 ? 'こんにちは' : 'こんばんは';
+    el.querySelector('.as-date').textContent = `${kanjiNum(now.getMonth() + 1)}月${kanjiNum(now.getDate())}日 · ${kanjiDay(now)}`;
+});
+
+// Sakura: petals falling over a night card, the time and the date in Japanese.
+EXTRA_WIDGETS.push({
+    key: 'sakura', cls: 'widget-sakura',
+    build: () => {
+        let petals = '';
+        for (let i = 0; i < 14; i++)
+            petals += `<i style="left:${(i * 37) % 100}%;animation-delay:${-(i * 0.73).toFixed(2)}s;animation-duration:${(6 + (i * 1.7) % 5).toFixed(1)}s;--s:${(0.6 + (i % 4) * 0.18).toFixed(2)};--d:${(i % 2 ? 1 : -1) * (18 + (i * 13) % 30)}px"></i>`;
+        return `<div class="sk-petals">${petals}</div><svg class="sk-branch" viewBox="0 0 200 90"><path d="M200 8 C150 14 120 30 92 22 C70 16 52 26 30 44" />
+            <g class="sk-flowers"><circle cx="150" cy="14" r="7"/><circle cx="118" cy="27" r="6"/><circle cx="92" cy="22" r="8"/><circle cx="64" cy="26" r="5"/><circle cx="40" cy="38" r="6"/><circle cx="170" cy="10" r="5"/></g></svg>
+            <div class="sk-time"></div><div class="sk-date"></div>`;
+    }
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-sakura')) return;
+    el.querySelector('.sk-time').textContent = hhmm(w, now);
+    el.querySelector('.sk-date').textContent = `${kanjiNum(now.getMonth() + 1)}月${kanjiNum(now.getDate())}日 ${kanjiDay(now)}`;
+});
+
+// Viñeta Manga: a manga panel with screentone and speed lines, the time shouted in a speech bubble.
+const MANGA_SFX = ['ドキドキ', 'ゴゴゴ', 'キラキラ', 'ワクワク', 'ドン!', 'シーン'];
+EXTRA_WIDGETS.push({
+    key: 'mangapanel', cls: 'widget-mangapanel',
+    build: () => {
+        let lines = '';
+        for (let i = 0; i < 36; i++) {
+            const a = i / 36 * Math.PI * 2, r1 = 70 + (i * 7) % 22;
+            lines += `<line x1="${(160 + Math.cos(a) * r1).toFixed(1)}" y1="${(95 + Math.sin(a) * r1 * 0.62).toFixed(1)}" x2="${(160 + Math.cos(a) * 220).toFixed(1)}" y2="${(95 + Math.sin(a) * 140).toFixed(1)}" style="stroke-width:${1 + (i % 3)}"/>`;
+        }
+        return `<svg class="mp-lines" viewBox="0 0 320 190" preserveAspectRatio="none">${lines}</svg><div class="mp-tone"></div>
+            <div class="mp-bubble"><div class="mp-say"></div><div class="mp-time"></div></div><div class="mp-sfx"></div><div class="mp-date"></div>`;
+    }
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-mangapanel')) return;
+    el.querySelector('.mp-say').textContent = isEn(w) ? "It's already" : '¡Ya son las';
+    el.querySelector('.mp-time').textContent = hhmm(w, now) + '!';
+    el.querySelector('.mp-sfx').textContent = MANGA_SFX[now.getHours() % MANGA_SFX.length];
+    el.querySelector('.mp-date').textContent = `${cap(dayName(w, now))} ${now.getDate()}`;
+});
+
+// Gato Neko: a cat sitting on top of the clock; it blinks and sways its tail, and sleeps at night.
+EXTRA_WIDGETS.push({
+    key: 'nekoclock', cls: 'widget-nekoclock',
+    build: () => `<svg class="nk-cat" viewBox="0 0 120 92">
+        <path class="nk-tail" d="M86 80 C108 78 114 58 104 44 C100 38 94 40 96 46 C102 58 98 70 84 72Z"/>
+        <path class="nk-body" d="M30 92 C26 66 34 50 48 46 L44 22 L56 34 C60 33 66 33 70 34 L82 22 L78 46 C92 50 98 66 92 92Z"/>
+        <g class="nk-eyes"><ellipse cx="53" cy="56" rx="4" ry="5"/><ellipse cx="73" cy="56" rx="4" ry="5"/></g>
+        <g class="nk-sleep"><path d="M48 57 Q53 61 58 57"/><path d="M68 57 Q73 61 78 57"/></g>
+        <path class="nk-nose" d="M60 63 L66 63 L63 66Z"/><path class="nk-mouth" d="M63 66 Q60 70 57 68 M63 66 Q66 70 69 68"/>
+        <g class="nk-blush"><ellipse cx="47" cy="66" rx="5" ry="2.5"/><ellipse cx="79" cy="66" rx="5" ry="2.5"/></g></svg>
+        <div class="nk-card"><div class="nk-time"></div><div class="nk-date"></div><span class="nk-zz">z z</span></div>`
+});
+widgetUpdaters.push((el, w, now) => {
+    if (!el.classList.contains('widget-nekoclock')) return;
+    const h = now.getHours();
+    el.classList.toggle('asleep', h >= 23 || h < 6);
+    el.querySelector('.nk-time').textContent = hhmm(w, now);
+    el.querySelector('.nk-date').textContent = `${cap(dayName(w, now))}, ${now.getDate()} ${monthName(w, now)}`;
 });

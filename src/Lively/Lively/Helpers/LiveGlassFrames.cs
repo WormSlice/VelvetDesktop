@@ -49,9 +49,9 @@ namespace Lively.Helpers
                 {
                     // The wallpaper first, then the app window that covers this spot (the island sits over apps).
                     var top = stack.FirstOrDefault(wh => Contains(wh, cx, cy));
-                    // A full-screen window (a game, a video) is never read: doing it many times a second would cost
-                    // it frames. The glass shows a neutral dark tint over it instead.
-                    if (top != IntPtr.Zero && IsFullScreen(top))
+                    // A full-screen window (a game, a video) is read only through the GPU capture, which does not
+                    // stall it; PrintWindow would cost it frames, so without it the glass shows a neutral dark tint.
+                    if (top != IntPtr.Zero && IsFullScreen(top) && CaptureOf(top) == null)
                     {
                         g.Clear(System.Drawing.Color.FromArgb(28, 28, 32));
                         drawn = true;
@@ -208,7 +208,8 @@ namespace Lively.Helpers
                         }
                     }
                 }
-                // The first frame is on its way: PrintWindow once meanwhile, so the glass is never empty.
+                // The first frame is on its way (a few ms). No PrintWindow meanwhile: on a game it would stall it.
+                return false;
             }
             lock (gate)
             {

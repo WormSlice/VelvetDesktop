@@ -1,4 +1,4 @@
-using Lively.Common.Helpers;
+﻿using Lively.Common.Helpers;
 using Lively.Common.Helpers.Pinvoke;
 using Microsoft.Web.WebView2.Core;
 using Newtonsoft.Json;
@@ -113,8 +113,7 @@ namespace Lively.Views
 
         private async Task InitializeWebViewAsync()
         {
-            var userData = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "StartMenu");
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            var env = await Helpers.OverlayWebView.Environment;
             await MenuWebView.EnsureCoreWebView2Async(env);
 
             MenuWebView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
@@ -203,6 +202,9 @@ namespace Lively.Views
 
             int backdrop = DWMSBT_TRANSIENTWINDOW; // acrylic
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+            // No system outline: Windows 11 draws a thin dark border around the window, seen as a dark edge on the panels.
+            int noBorder = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
+            DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, ref noBorder, sizeof(int));
 
             if (fullScreen)
             {
@@ -351,14 +353,16 @@ namespace Lively.Views
                 return;
             pendingBounds = null;
             var captured = behind;
-            ShowAt(bounds);
-            behind = captured;
+            // Transparent before it is on screen: set after showing, the first frames came out as a black box
+            // before the panel's opening animation.
             int none = DWMSBT_NONE;
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
             int square = DWMWCP_DONOTROUND;
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref square, sizeof(int));
             SetWindowRgn(hwnd, IntPtr.Zero, true);
             EnablePerPixelAlpha();
+            ShowAt(bounds);
+            behind = captured;
             MenuWebView.CoreWebView2?.PostWebMessageAsString("{\"action\":\"visible\"}");
         }
 

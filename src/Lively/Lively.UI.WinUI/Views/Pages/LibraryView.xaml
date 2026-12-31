@@ -38,6 +38,31 @@
     </Page.Resources>
 
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!--  Category and order of the library  -->
+        <Grid Margin="12,6,12,0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <toolkit:Segmented HorizontalAlignment="Left" SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}">
+                <toolkit:SegmentedItem Content="Todos" />
+                <toolkit:SegmentedItem Content="Videos" />
+                <toolkit:SegmentedItem Content="Imágenes" />
+                <toolkit:SegmentedItem Content="Interactivos" />
+                <toolkit:SegmentedItem Content="Apps y juegos" />
+            </toolkit:Segmented>
+            <ComboBox Grid.Column="1" MinWidth="170" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}">
+                <ComboBoxItem Content="Más recientes" />
+                <ComboBoxItem Content="Más antiguos" />
+                <ComboBoxItem Content="Nombre (A-Z)" />
+                <ComboBoxItem Content="Nombre (Z-A)" />
+            </ComboBox>
+        </Grid>
+        <Grid Grid.Row="1">
         <!--  TODO: Write a custom ItemsRepeater  -->
         <!--  ref: https://learn.microsoft.com/en-us/windows/apps/design/controls/items-repeater  -->
         <GridView
@@ -383,5 +408,6 @@
                 RelativePanel.AlignHorizontalCenterWithPanel="True"
                 RelativePanel.AlignVerticalCenterWithPanel="True" />
         </RelativePanel>
+    </Grid>
     </Grid>
 </Page>

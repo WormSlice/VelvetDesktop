@@ -1,4 +1,4 @@
-using Lively.Common;
+﻿using Lively.Common;
 using Lively.Common.Services;
 using Lively.Views;
 using System;
@@ -226,6 +226,7 @@ namespace Lively.Services
                         else if (mod.Id == Mods.ShortcutGuideService.ModId) Mods.ShortcutGuideService.Apply(mod);
                         else if (mod.Id == Mods.AlwaysOnTopService.ModId) Mods.AlwaysOnTopService.Apply(mod);
                         else if (mod.Id == Mods.KeepAwakeService.ModId) Mods.KeepAwakeService.Apply(mod);
+                        else if (mod.Id == Mods.ScreenFxService.ModId) Mods.ScreenFxService.Apply(mod);
                         else if (mod.Id == "wallpaperly.mod.desktop.autohide")
                         {
                             try
@@ -300,6 +301,7 @@ namespace Lively.Services
             Mods.ShortcutGuideService.Stop();
             Mods.AlwaysOnTopService.Stop();
             Mods.KeepAwakeService.Stop();
+            Mods.ScreenFxService.Stop();
             StartMenu.StartMenuService.Stop();
             Dock.DockService.Stop();
 

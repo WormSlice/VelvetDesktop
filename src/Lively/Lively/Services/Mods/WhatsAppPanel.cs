@@ -1,4 +1,4 @@
-using Microsoft.Web.WebView2.Core;
+﻿using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Newtonsoft.Json.Linq;
 using System;
@@ -73,7 +73,7 @@ namespace Lively.Services.Mods
             try
             {
                 var userData = Path.Combine(Lively.Common.Constants.CommonPaths.AppDataDir, "WebView2", "WhatsApp");
-                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                var env = await CoreWebView2Environment.CreateAsync(null, userData, Helpers.OverlayWebView.Options());
                 await web.EnsureCoreWebView2Async(env);
                 web.ZoomFactor = Zoom;
                 var core = web.CoreWebView2;

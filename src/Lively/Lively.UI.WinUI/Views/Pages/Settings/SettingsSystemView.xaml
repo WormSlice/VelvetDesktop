@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Lively.UI.WinUI.Views.Pages.Settings.SettingsSystemView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -49,7 +49,7 @@
                         IsOpen="True"
                         Severity="Error">
                         <InfoBar.ActionButton>
-                            <HyperlinkButton NavigateUri="https://github.com/wallpaperly" ToolTipService.ToolTip="Documentación de Velvet Desktop">
+                            <HyperlinkButton NavigateUri="https://github.com/WormSlice/VelvetDesktop" ToolTipService.ToolTip="Documentación de Velvet Desktop">
                                 <HyperlinkButton.Content>
                                     <TextBlock x:Uid="TextLearnMore" TextWrapping="Wrap" />
                                 </HyperlinkButton.Content>

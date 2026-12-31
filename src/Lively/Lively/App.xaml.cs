@@ -194,6 +194,11 @@ namespace Lively
 
             _ = WindowsStartup.TrySetStartup(userSettings.Settings.Startup);
 
+            // Updates come from the GitHub releases of WormSlice/VelvetDesktop: a first look a minute after start, then every 12 h.
+            var updater = Services.GetRequiredService<IAppUpdaterService>();
+            _ = updater.CheckUpdate(60 * 1000);
+            updater.Start();
+
             // Need to load theme later stage of startup to update.
             this.Startup += (s, e) => {
                 ChangeTheme(userSettings.Settings.ApplicationTheme);

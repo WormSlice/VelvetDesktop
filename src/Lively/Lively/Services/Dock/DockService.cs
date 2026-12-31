@@ -1,4 +1,4 @@
-using Lively.Common;
+﻿using Lively.Common;
 using Lively.Models;
 using Lively.Services.StartMenu;
 using Lively.Views;
@@ -221,9 +221,13 @@ namespace Lively.Services.Dock
             {
                 // Not when the focus moves to the dock itself: WebView2 takes it on mouse down, and closing the
                 // pop-up then swallowed the click on its entries.
-                GetWindowThreadProcessId(GetForegroundWindow(), out var fgPid);
+                var fg = GetForegroundWindow();
+                GetWindowThreadProcessId(fg, out var fgPid);
                 if (fgPid != Environment.ProcessId)
+                {
+                    lastAppInFront = fg.ToInt64();
                     OnUi(() => window?.Post("closePopup", null));
+                }
                 ForegroundChanged?.Invoke();
             };
             tracker.Start();
@@ -236,6 +240,13 @@ namespace Lively.Services.Dock
             {
                 window = new DockWindow();
                 window.MessageReceived += OnMessage;
+                window.Broken += () =>
+                {
+                    // Never leave the user with a dead taskbar: Windows' own comes back until the next start.
+                    Logger.Error("Dock: the dock page cannot recover, giving the taskbar back to Windows.");
+                    // Off the WebView2 event that reported it: the window closes on its own turn.
+                    ThreadPool.QueueUserWorkItem(_ => { lock (syncLock) Disable(); });
+                };
                 window.Open(edge, thicknessPx);
                 window.ApplyStyle(style, blur, edge);
             });
@@ -630,13 +641,36 @@ namespace Lively.Services.Dock
 
         #region state
 
+        private static int refreshQueued;
+        private static readonly object refreshLock = new();
+
+        /// <summary>
+        /// Rebuilds the app list on a worker, one at a time. Reading other apps' windows and icons can be slow or
+        /// hang: on the UI thread that froze the whole dock (no clicks, no new apps), and several at once
+        /// corrupted the tracker's bookkeeping. A request made while one runs is picked up right after it.
+        /// </summary>
         private static void Refresh()
         {
-            if (!enabled || tracker == null)
+            if (!enabled || Interlocked.Exchange(ref refreshQueued, 1) == 1)
+                return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                lock (refreshLock)
+                {
+                    Interlocked.Exchange(ref refreshQueued, 0);
+                    RefreshNow();
+                }
+            });
+        }
+
+        private static void RefreshNow()
+        {
+            var t = tracker;
+            if (!enabled || t == null)
                 return;
             try
             {
-                running = tracker.Snapshot();
+                running = t.Snapshot();
                 var items = new List<object>();
                 var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -755,7 +789,13 @@ namespace Lively.Services.Dock
                         ActivateOrMinimize(long.Parse((string)msg["hwnd"]));
                         break;
                     case "launch":
-                        Launch((string)msg["key"]);
+                        // Starting an app can take a while (network paths, slow shell handlers): never on the UI thread.
+                        var launchKey = (string)msg["key"];
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            try { Launch(launchKey); }
+                            catch (Exception ex) { Logger.Error(ex, $"Dock: could not start {launchKey}"); }
+                        });
                         break;
                     case "pin":
                         Pin((string)msg["key"]);
@@ -782,6 +822,14 @@ namespace Lively.Services.Dock
                         break;
                     case "trayOverflow":
                         ShowHiddenTrayIcons();
+                        break;
+                    case "taskbarMenu":
+                        if (window != null)
+                            switch (Helpers.NativeMenu.Show(new System.Windows.Interop.WindowInteropHelper(window).Handle, "Administrador de tareas", null, "Configuración de la barra de tareas"))
+                            {
+                                case 0: StartMenuAppsProvider.OpenPath("taskmgr.exe"); break;
+                                case 2: StartMenuAppsProvider.OpenPath("ms-settings:taskbar"); break;
+                            }
                         break;
                     case "taskManager":
                         Logger.Info("Dock: taskbar menu -> Task Manager");
@@ -867,9 +915,16 @@ namespace Lively.Services.Dock
             return true;
         }
 
+        /// <summary>The last window in front that is not ours: a click on the dock can move the focus to it.</summary>
+        private static long lastAppInFront;
+
         private static void ActivateOrMinimize(long hwnd)
         {
-            if (DockWindowTracker.IsForeground(hwnd))
+            // WebView2 may take the focus on mouse down, so the app the user sees in front is no longer the
+            // foreground window by the time the click arrives: count it as in front all the same.
+            GetWindowThreadProcessId(GetForegroundWindow(), out var fgPid);
+            bool inFront = DockWindowTracker.IsForeground(hwnd) || (fgPid == Environment.ProcessId && lastAppInFront == hwnd && !IsIconic(new IntPtr(hwnd)));
+            if (inFront)
                 DockWindowTracker.Minimize(hwnd);
             else
                 DockWindowTracker.Activate(hwnd);
@@ -885,6 +940,9 @@ namespace Lively.Services.Dock
 
         private static void Launch(string key)
         {
+            // Without this the new app opened behind the others, and with the Windows taskbar hidden it looked as
+            // if the click did nothing.
+            DockWindowTracker.AllowNextAppToFront();
             var pin = pins?.FirstOrDefault(p => ("pin:" + p.Key).Equals(key, StringComparison.OrdinalIgnoreCase));
             if (pin != null)
             {
@@ -1013,6 +1071,7 @@ namespace Lively.Services.Dock
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int processId);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder sb, int max);

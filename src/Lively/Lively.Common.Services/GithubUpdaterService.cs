@@ -2,6 +2,7 @@
 using Lively.Models.Services;
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Timer = System.Timers.Timer;
@@ -78,14 +79,9 @@ namespace Lively.Common.Services
                     //update available.
                     Status = AppUpdateStatus.available;
                 }
-                else if (verCompare < 0)
-                {
-                    //beta release.
-                    Status = AppUpdateStatus.invalid;
-                }
                 else
                 {
-                    //up-to-date.
+                    // Same version, or a build newer than the last release.
                     Status = AppUpdateStatus.uptodate;
                 }
                 LastCheckUri = SetupUri;
@@ -110,24 +106,16 @@ namespace Lively.Common.Services
 
         public async Task<(Uri Url, string FileName, Version AppVersion)> GetLatestRelease(bool isBeta)
         {
-            var userName = "rocksdanister";
-            var repositoryName = isBeta ? "lively-beta" : "lively";
-            var gitRelease = await GithubUtil.GetLatestRelease(userName, repositoryName);
+            // Velvet Desktop releases: tag vX.Y.Z with VelvetDesktop_Setup_X.Y.Z_x64.exe attached (tools\build-installer.ps1).
+            // The beta channel also takes pre-releases.
+            var gitRelease = await GithubUtil.GetLatestRelease("WormSlice", "VelvetDesktop", includePrerelease: isBeta);
             Version version = GithubUtil.GetVersion(gitRelease);
-
-            // Get latest installer file
             var arch = GetArchSetupString(ProcessArch);
-            // Format: lively_setup_ARCH_full_vXXXX.exe, XXXX - 4 digit version no and ARCH - x86, arm64
-            var (fileName, url) = GithubUtil.GetAssetUrl(gitRelease, $"lively_setup_{arch}_full");
-            if (fileName == null && ProcessArch == Architecture.X64)
-            {
-                // Fallback, old updater has hardcoded arch value so for backward compatibility initially x64 setup will be named x86.
-                // In the future make an x86 installer that downloads x64 installer and installs.
-                // Lively v2.1 onwards only x64 version is available.
-                (fileName, url) = GithubUtil.GetAssetUrl(gitRelease, $"lively_setup_x86_full");
-            }
+            var asset = gitRelease.Assets.FirstOrDefault(x =>
+                x.Name.StartsWith("VelvetDesktop_Setup_", StringComparison.OrdinalIgnoreCase) &&
+                x.Name.EndsWith($"_{arch}.exe", StringComparison.OrdinalIgnoreCase));
 
-            return (url is null ? null : new Uri(url), fileName, version);
+            return (asset is null ? null : new Uri(asset.BrowserDownloadUrl), asset?.Name, version);
         }
 
         private static string GetArchSetupString(Architecture arch)

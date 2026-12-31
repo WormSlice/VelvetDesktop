@@ -11,6 +11,13 @@ namespace Lively.UI.WinUI.Views.Pages.Settings
         {
             this.InitializeComponent();
             this.DataContext = App.Services.GetRequiredService<SettingsPerformanceViewModel>();
+            OptimizedSwitch.IsOn = Lively.Common.Helpers.PerformanceMode.Optimized;
+        }
+
+        private void OptimizedSwitch_Toggled(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            if (Lively.Common.Helpers.PerformanceMode.Optimized != OptimizedSwitch.IsOn)
+                Lively.Common.Helpers.PerformanceMode.Optimized = OptimizedSwitch.IsOn;
         }
     }
 }

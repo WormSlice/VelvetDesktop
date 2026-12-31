@@ -327,6 +327,7 @@ namespace Lively.UI.WinUI.Views.Pages
             {
                 widget.Scale = diskWidget.Scale;
                 widget.Rotation = diskWidget.Rotation;
+                widget.VizLength = diskWidget.VizLength;
                 widget.Opacity = diskWidget.Opacity;
                 widget.VisualTheme = diskWidget.VisualTheme;
                 widget.AccentColor = diskWidget.AccentColor;
