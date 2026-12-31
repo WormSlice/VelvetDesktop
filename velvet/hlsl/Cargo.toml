@@ -1,0 +1,12 @@
+[package]
+name = "velvet-hlsl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+windows-core = { workspace = true }
+
+[dependencies.windows]
+workspace = true
+features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc"]

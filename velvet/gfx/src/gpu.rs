@@ -10,6 +10,7 @@ use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Imaging::*;
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::System::Com::*;
 use windows_core::Interface;
 
@@ -33,6 +34,8 @@ impl Gpu {
     pub fn new() -> Result<Rc<Gpu>> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            // Before anything asks for the size of a screen.
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
             let mut made = None;
             // Default adapter (the one driving the screen, usually the low-power one); software only as a last resort.
@@ -74,13 +77,8 @@ impl Gpu {
             };
             let mut sampler = None;
             device.CreateSamplerState(&desc, Some(&mut sampler))?;
-            let code = crate::shader::compile(
-                "void main(uint id:SV_VertexID,out float4 p:SV_Position,out float2 uv:TEXCOORD0){uv=float2((id<<1)&2,id&2);p=float4(uv*float2(2,-2)+float2(-1,1),0,1);}",
-                "main",
-                "vs_5_0",
-            )?;
             let mut quad = None;
-            device.CreateVertexShader(&code, None, Some(&mut quad))?;
+            device.CreateVertexShader(crate::shader!("quad.vs"), None, Some(&mut quad))?;
 
             Ok(Rc::new(Gpu {
                 device,

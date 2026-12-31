@@ -1,6 +1,7 @@
 //! Velvet Desktop's data: settings, mods, widgets, island, library and wallpaper layout. Same files and keys as the
 //! C# versions (1.x), so an update keeps everything the user had.
 
+pub mod adjust;
 pub mod island;
 pub mod layout;
 pub mod library;

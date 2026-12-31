@@ -11,6 +11,7 @@ pub mod path;
 pub mod shader;
 pub mod types;
 pub mod ui;
+pub mod video;
 pub mod window;
 
 pub use anim::{Ease, Spring};

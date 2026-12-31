@@ -139,6 +139,7 @@ version = "2.0.0"
 dependencies = [
  "velvet-core",
  "velvet-gfx",
+ "velvet-hlsl",
 ]
 
 [[package]]
@@ -153,9 +154,32 @@ dependencies = [
 name = "velvet-gfx"
 version = "2.0.0"
 dependencies = [
+ "velvet-hlsl",
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "velvet-hlsl"
+version = "2.0.0"
+dependencies = [
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "velvet-shell"
+version = "2.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "velvet-art",
+ "velvet-core",
+ "velvet-gfx",
+ "velvet-hlsl",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

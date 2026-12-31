@@ -4,6 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[build-dependencies]
+velvet-hlsl = { path = "../hlsl" }
+
 [dependencies]
 velvet-gfx = { path = "../gfx" }
 velvet-core = { path = "../core" }

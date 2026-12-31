@@ -1,35 +1,14 @@
 use crate::{Gpu, Result};
 use std::rc::Rc;
-use windows::Win32::Graphics::Direct3D::Fxc::*;
 use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
-use windows_core::PCSTR;
 
-pub(crate) fn compile(src: &str, entry: &str, target: &str) -> Result<Vec<u8>> {
-    let entry = std::ffi::CString::new(entry).unwrap();
-    let target = std::ffi::CString::new(target).unwrap();
-    let (mut code, mut errors) = (None, None);
-    unsafe {
-        let r = D3DCompile(
-            src.as_ptr() as _,
-            src.len(),
-            PCSTR::null(),
-            None,
-            None,
-            PCSTR(entry.as_ptr() as _),
-            PCSTR(target.as_ptr() as _),
-            D3DCOMPILE_OPTIMIZATION_LEVEL3,
-            0,
-            &mut code,
-            Some(&mut errors),
-        );
-        let bytes = |b: &ID3DBlob| std::slice::from_raw_parts(b.GetBufferPointer() as *const u8, b.GetBufferSize()).to_vec();
-        if let Err(e) = r {
-            let text = errors.as_ref().map(|b| String::from_utf8_lossy(&bytes(b)).into_owned()).unwrap_or_default();
-            return Err(windows_core::Error::new(e.code(), format!("shader: {text}")));
-        }
-        Ok(bytes(code.as_ref().unwrap()))
-    }
+/// The compiled form of `name.hlsl` of this crate's shader folder (see `velvet-hlsl`).
+#[macro_export]
+macro_rules! shader {
+    ($name:literal) => {
+        include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".cso"))
+    };
 }
 
 /// A full-target pixel shader. `main(float4 p:SV_Position, float2 uv:TEXCOORD0)`; constants in `cbuffer C:register(b0)`,
@@ -42,12 +21,11 @@ pub struct Shader {
 }
 
 impl Shader {
-    pub fn new(gpu: &Rc<Gpu>, src: &str, constants: usize) -> Result<Shader> {
-        let code = compile(src, "main", "ps_5_0")?;
+    pub fn new(gpu: &Rc<Gpu>, code: &[u8], constants: usize) -> Result<Shader> {
         let len = constants.div_ceil(4) * 4;
         unsafe {
             let mut ps = None;
-            gpu.device.CreatePixelShader(&code, None, Some(&mut ps))?;
+            gpu.device.CreatePixelShader(code, None, Some(&mut ps))?;
             let desc = D3D11_BUFFER_DESC {
                 ByteWidth: (len.max(4) * 4) as u32,
                 Usage: D3D11_USAGE_DEFAULT,

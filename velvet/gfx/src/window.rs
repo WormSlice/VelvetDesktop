@@ -17,7 +17,9 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{
+    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, GetCurrentProcess, GetCurrentThreadId, INFINITE, SetWaitableTimer, TIMER_ALL_ACCESS, TerminateProcess,
+};
 use windows::Win32::System::WinRT::Composition::{ICompositorDesktopInterop, ICompositorInterop};
 use windows::Win32::System::WinRT::{CreateDispatcherQueueController, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT, DispatcherQueueOptions};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -156,7 +158,6 @@ fn class() -> PCWSTR {
     const NAME: PCWSTR = w!("VelvetWindow");
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| unsafe {
-        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let module = GetModuleHandleW(None).unwrap_or_default();
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
@@ -688,6 +689,16 @@ pub fn quit() {
     unsafe { PostQuitMessage(0) };
 }
 
+/// Ends the process at once. Letting go of Windows' media services one by one can hang, and there is nothing left to save.
+pub fn exit() -> ! {
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    unsafe {
+        let _ = TerminateProcess(GetCurrentProcess(), 0);
+    }
+    unreachable!()
+}
+
 /// Paints whatever is due. Returns whether something is moving, and how long the loop may sleep.
 fn step() -> (bool, Duration) {
     for t in std::mem::take(&mut *TASKS.lock().unwrap()) {
@@ -758,6 +769,8 @@ fn step() -> (bool, Duration) {
 pub fn run() {
     unsafe {
         THREAD.store(GetCurrentThreadId(), Ordering::Relaxed);
+        // Plain waits are only good to 15 ms: a precise timer keeps 24 and 30 fps pictures smooth.
+        let alarm = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0).ok();
         let mut m = MSG::default();
         loop {
             while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
@@ -776,8 +789,16 @@ pub fn run() {
                     std::thread::sleep(Duration::from_millis(7));
                 }
             } else if !sleep.is_zero() {
-                let ms = sleep.as_millis().min(60_000) as u32 + 1;
-                MsgWaitForMultipleObjectsEx(None, ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                match alarm {
+                    Some(a) if sleep < Duration::from_millis(500) => {
+                        let _ = SetWaitableTimer(a, &-(sleep.as_nanos() as i64 / 100), 0, None, None, false);
+                        MsgWaitForMultipleObjectsEx(Some(&[a]), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                    }
+                    _ => {
+                        let ms = sleep.as_millis().min(60_000) as u32 + 1;
+                        MsgWaitForMultipleObjectsEx(None, ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                    }
+                }
             }
         }
     }

@@ -8,15 +8,6 @@ use std::rc::Rc;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-// Jimenez's 13-tap half-size filter.
-const DOWN: &str = r#"
-Texture2D t:register(t0);SamplerState s:register(s0);cbuffer C:register(b0){float2 px;};
-float3 g(float2 u,float x,float y){return t.SampleLevel(s,u+px*float2(x,y),0).rgb;}
-float4 main(float4 p:SV_Position,float2 u:TEXCOORD0):SV_Target{
-  float3 c=(g(u,-1,-1)+g(u,1,-1)+g(u,-1,1)+g(u,1,1)+g(u,0,0))*.125+(g(u,0,-2)+g(u,-2,0)+g(u,2,0)+g(u,0,2))*.0625+(g(u,-2,-2)+g(u,2,-2)+g(u,-2,2)+g(u,2,2))*.03125;
-  return float4(c,1);
-}"#;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tone {
     pub lift: f32,
@@ -163,7 +154,7 @@ pub struct GlassPass {
 
 impl GlassPass {
     pub fn new(gpu: &Rc<Gpu>) -> Result<GlassPass> {
-        Ok(GlassPass { down: Shader::new(gpu, DOWN, 2)?, glass: Shader::new(gpu, include_str!("glass.hlsl"), 36 + MAX_SHAPES * 8)? })
+        Ok(GlassPass { down: Shader::new(gpu, crate::shader!("down"), 2)?, glass: Shader::new(gpu, crate::shader!("glass"), 36 + MAX_SHAPES * 8)? })
     }
 }
 

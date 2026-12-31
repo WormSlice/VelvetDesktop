@@ -4,15 +4,15 @@ use crate::Data;
 use std::cell::RefCell;
 use std::rc::Rc;
 use velvet_gfx::windows::Win32::Graphics::Direct3D11::*;
-use velvet_gfx::{Canvas, Color, Gpu, Image, Result, Shader};
+use velvet_gfx::{Canvas, Color, Gpu, Image, Result, Shader, shader};
 
 pub mod painted;
 
 #[derive(Clone, Copy)]
 pub enum Body {
-    Shader(&'static str),
+    Shader(&'static [u8]),
     /// A picture painted once (first), then animated by the shader, which reads it as `tex`.
-    Over(fn(&mut Canvas), &'static str),
+    Over(fn(&mut Canvas), &'static [u8]),
     Painted(fn(&mut Canvas, &Data)),
 }
 
@@ -26,33 +26,28 @@ pub struct Scene {
     pub music: bool,
 }
 
-const fn shader(id: &'static str, title: &'static str, src: &'static str, res: f32) -> Scene {
+const fn shader(id: &'static str, title: &'static str, src: &'static [u8], res: f32) -> Scene {
     Scene { id, title, body: Body::Shader(src), res, fps: 30.0, music: false }
 }
 
-macro_rules! hlsl {
-    ($f:literal) => {
-        concat!(include_str!("common.hlsl"), include_str!($f))
-    };
-}
 
 pub const SCENES: &[Scene] = &[
-    shader("aurora", "Aurora boreal", hlsl!("aurora.hlsl"), 0.6),
-    shader("waves", "Olas al atardecer", hlsl!("waves.hlsl"), 0.75),
-    Scene { body: Body::Over(painted::sakura, hlsl!("sakura.hlsl")), ..shader("sakura", "Sakura nocturno", "", 1.0) },
-    shader("koi", "Estanque koi", hlsl!("koi.hlsl"), 0.6),
-    shader("forest", "Bosque con niebla", hlsl!("forest.hlsl"), 0.75),
-    shader("dunes", "Dunas al atardecer", hlsl!("dunes.hlsl"), 0.8),
-    shader("summer", "Cielo de verano", hlsl!("summer.hlsl"), 0.75),
-    shader("flow", "Gradiente fluido", hlsl!("flow.hlsl"), 0.4),
-    shader("jelly", "Medusas", hlsl!("jelly.hlsl"), 0.75),
-    shader("arcade", "Neón arcade", hlsl!("arcade.hlsl"), 0.8),
-    shader("paper", "Valle de papel", hlsl!("paper.hlsl"), 0.8),
-    shader("stars", "Constelación", hlsl!("stars.hlsl"), 0.75),
-    shader("bubbles", "Burbujas de cristal", hlsl!("bubbles.hlsl"), 0.6),
-    Scene { body: Body::Painted(painted::pixel), fps: 20.0, ..shader("pixel", "Aventura pixel", "", 1.0) },
-    Scene { body: Body::Painted(painted::now_playing), music: true, ..shader("playing", "Ahora suena", "", 1.0) },
-    Scene { body: Body::Painted(painted::vinyl), music: true, ..shader("vinyl", "Vinilo", "", 1.0) },
+    shader("aurora", "Aurora boreal", shader!("aurora"), 0.6),
+    shader("waves", "Olas al atardecer", shader!("waves"), 0.75),
+    Scene { body: Body::Over(painted::sakura, shader!("sakura")), ..shader("sakura", "Sakura nocturno", &[], 1.0) },
+    shader("koi", "Estanque koi", shader!("koi"), 0.6),
+    shader("forest", "Bosque con niebla", shader!("forest"), 0.75),
+    shader("dunes", "Dunas al atardecer", shader!("dunes"), 0.8),
+    shader("summer", "Cielo de verano", shader!("summer"), 0.75),
+    shader("flow", "Gradiente fluido", shader!("flow"), 0.4),
+    shader("jelly", "Medusas", shader!("jelly"), 0.75),
+    shader("arcade", "Neón arcade", shader!("arcade"), 0.8),
+    shader("paper", "Valle de papel", shader!("paper"), 0.8),
+    shader("stars", "Constelación", shader!("stars"), 0.75),
+    shader("bubbles", "Burbujas de cristal", shader!("bubbles"), 0.6),
+    Scene { body: Body::Painted(painted::pixel), fps: 20.0, ..shader("pixel", "Aventura pixel", &[], 1.0) },
+    Scene { body: Body::Painted(painted::now_playing), music: true, ..shader("playing", "Ahora suena", &[], 1.0) },
+    Scene { body: Body::Painted(painted::vinyl), music: true, ..shader("vinyl", "Vinilo", &[], 1.0) },
 ];
 
 /// Folder names of the web versions in 1.x, so a chosen wallpaper keeps showing after the update.
