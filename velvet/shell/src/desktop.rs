@@ -708,6 +708,7 @@ thread_local! {
     static GRID: RefCell<Option<Rc<Window>>> = const { RefCell::new(None) };
     static SPACES: Cell<(usize, usize)> = const { Cell::new((1, 0)) };
     static TRASH: Cell<bool> = const { Cell::new(false) };
+    static BIN: Cell<bool> = const { Cell::new(false) };
     static AWAY: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -1063,11 +1064,18 @@ fn watch() {
     });
     look_at_trash();
     window::timer(20_000, true, || {
-        if is_on() {
+        if is_on() || BIN.get() {
             look_at_trash();
         }
     });
     window::timer(120, true, auto_hide);
+}
+
+/// A widget shows the bin.
+pub fn watch_bin(on: bool) {
+    if !BIN.replace(on) && on {
+        look_at_trash();
+    }
 }
 
 fn look_at_trash() {
@@ -1076,6 +1084,8 @@ fn look_at_trash() {
         let full = unsafe { SHQueryRecycleBinW(None, &mut i) }.is_ok() && i.i64NumItems > 0;
         post(move || {
             if TRASH.replace(full) != full {
+                world::update(Topic::Status, |d| d.pc.bin_full = full);
+                crate::widgets::bin_changed();
                 redraw();
             }
         });

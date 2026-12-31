@@ -114,6 +114,9 @@ pub struct Canvas {
     pub w: f32,
     pub h: f32,
     stack: Vec<Matrix3x2>,
+    lists: Vec<(ID2D1CommandList, Option<ID2D1Image>)>,
+    /// Which of the open clips are layers.
+    turned: std::cell::RefCell<Vec<bool>>,
     now: Matrix3x2,
     shadows: HashMap<ShadowKey, ID2D1Bitmap1>,
     paths: HashMap<(usize, usize, bool), ID2D1PathGeometry1>,
@@ -158,6 +161,8 @@ impl Canvas {
                 w: 0.0,
                 h: 0.0,
                 stack: vec![],
+                lists: vec![],
+                turned: Default::default(),
                 now: Matrix3x2::identity(),
                 shadows: Default::default(),
                 paths: Default::default(),
@@ -231,6 +236,11 @@ impl Canvas {
         self.push(Matrix3x2 { m11: k, m12: 0.0, m21: 0.0, m22: k, m31: cx - cx * k, m32: cy - cy * k });
     }
 
+    /// Flattens towards a horizontal line.
+    pub fn squash(&mut self, k: f32, y: f32) {
+        self.push(Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: k, m31: 0.0, m32: y - y * k });
+    }
+
     /// Upside down, inside a height.
     pub fn flip(&mut self, h: f32) {
         self.push(Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: -1.0, m31: 0.0, m32: h });
@@ -241,11 +251,22 @@ impl Canvas {
     }
 
     pub fn clip(&self, r: Rect) {
-        unsafe { self.dc.PushAxisAlignedClip(&r.into(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) };
+        // Turned, a plain clip would only cut at the box around it.
+        let turned = self.now.m12.abs() + self.now.m21.abs() > 1e-4;
+        self.turned.borrow_mut().push(turned);
+        if turned {
+            self.layer_round(r, 0.0, 1.0);
+        } else {
+            unsafe { self.dc.PushAxisAlignedClip(&r.into(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) };
+        }
     }
 
     pub fn unclip(&self) {
-        unsafe { self.dc.PopAxisAlignedClip() };
+        if self.turned.borrow_mut().pop() == Some(true) {
+            self.unlayer();
+        } else {
+            unsafe { self.dc.PopAxisAlignedClip() };
+        }
     }
 
     /// Everything until `unlayer` is clipped to the shape and drawn with the given opacity.
@@ -430,6 +451,11 @@ impl Canvas {
         self.pop();
     }
 
+    /// The closed shape of an SVG path, to clip with it.
+    pub fn geometry(&self, d: &str) -> Option<ID2D1Geometry> {
+        crate::path::parse(&self.gpu.factory, d, true).ok().map(|g| g.into())
+    }
+
     /// Any SVG path, in canvas coordinates.
     pub fn shape(&self, d: &str, stroke: f32, p: impl Into<Paint>) {
         if let Ok(g) = crate::path::parse(&self.gpu.factory, d, stroke == 0.0) {
@@ -438,6 +464,40 @@ impl Canvas {
     }
 
     // ---------- Shadows and glass ----------
+
+    /// What is drawn from here to `shadow_end` throws one soft shadow with its own shape. No glass inside.
+    pub fn shadow_begin(&mut self) {
+        unsafe {
+            if let Ok(l) = self.dc.CreateCommandList() {
+                let before = self.dc.GetTarget().ok();
+                self.dc.SetTarget(&l);
+                self.lists.push((l, before));
+            }
+        }
+    }
+
+    pub fn shadow_end(&mut self, blur: f32, dy: f32, color: Color) {
+        let Some((l, before)) = self.lists.pop() else { return };
+        unsafe {
+            self.dc.SetTarget(before.as_ref());
+            if l.Close().is_err() {
+                return;
+            }
+            self.dc.SetTransform(&Matrix3x2::identity());
+            if let Ok(e) = self.dc.CreateEffect(&CLSID_D2D1Shadow) {
+                let c = [color.r, color.g, color.b, color.a];
+                let bytes = |v: &[f32]| std::slice::from_raw_parts(v.as_ptr() as *const u8, size_of_val(v)).to_vec();
+                e.SetInput(0, &l, true);
+                let _ = e.SetValue(D2D1_SHADOW_PROP_BLUR_STANDARD_DEVIATION.0 as u32, D2D1_PROPERTY_TYPE_FLOAT, &bytes(&[blur]));
+                let _ = e.SetValue(D2D1_SHADOW_PROP_COLOR.0 as u32, D2D1_PROPERTY_TYPE_VECTOR4, &bytes(&c));
+                if let Ok(o) = e.GetOutput() {
+                    self.dc.DrawImage(&o, Some(&v(0.0, dy)), None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER);
+                }
+            }
+            self.dc.DrawImage(&l, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER);
+            self.dc.SetTransform(&self.now);
+        }
+    }
 
     /// Soft shadow of a rounded box. The blurred corners are made once and stretched, so it costs nine draws.
     pub fn shadow(&mut self, r: Rect, radius: f32, blur: f32, dy: f32, color: Color) {

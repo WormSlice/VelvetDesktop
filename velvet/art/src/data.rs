@@ -57,6 +57,7 @@ pub struct Pc {
     pub volume: f32,
     pub muted: bool,
     pub user: String,
+    pub bin_full: bool,
     pub uptime_min: u64,
     pub cpu_log: Vec<f32>,
 }
@@ -171,6 +172,7 @@ impl Data {
                 volume: 0.45,
                 muted: false,
                 user: "Alex".into(),
+                bin_full: true,
                 uptime_min: 317,
                 cpu_log: (0..60).map(|i| 0.25 + 0.18 * (i as f32 * 0.5).sin() * (i as f32 * 0.17).cos()).collect(),
             },

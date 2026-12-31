@@ -1,5 +1,6 @@
 //! The controls every panel and page shares. Colours come from one ink that reads on the surface, plus an accent.
 use crate::ui::Response;
+use crate::canvas::Paint;
 use crate::{Align, Color, Font, Id, Rect, Ui, VAlign, rect, ui};
 use windows::Win32::Foundation::{HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::*;
@@ -346,6 +347,38 @@ impl Ui {
             if a.clicked && i != now {
                 out = Some(i);
             }
+        }
+        out
+    }
+
+    /// Any colour: a square with its shades and a strip with the hues. The new one while the user drags. `r` is the whole of it.
+    pub fn color_picker(&mut self, id: Id, r: Rect, now: Color) -> Option<Color> {
+        let (h0, s, v) = now.to_hsv();
+        // Greys have no hue of their own: the last one stays.
+        let key = ui::id((id, "hue"));
+        let h = if s * v > 0.02 { h0 } else { self.spring_value(key).unwrap_or(h0) };
+        self.keep(key, h);
+        let strip = rect(r.x, r.bottom() - 14.0, r.w, 14.0);
+        let sq = rect(r.x, r.y, r.w, r.h - 24.0);
+        self.c.fill(sq, 8.0, Paint::across(sq, Color::WHITE, Color::from_hsv(h, 1.0, 1.0)));
+        self.c.fill(sq, 8.0, Paint::down(sq, Color::BLACK.a(0.0), Color::BLACK));
+        let hues = (0..=6).map(|i| (i as f32 / 6.0, Color::from_hsv(i as f32 / 6.0, 1.0, 1.0))).collect();
+        self.c.fill(strip, 7.0, Paint::Linear((strip.x, 0.0), (strip.right(), 0.0), hues));
+        let mut out = None;
+        let a = self.area(ui::id((id, "sq")), sq);
+        if a.held && let Some((x, y)) = self.mouse {
+            out = Some(Color::from_hsv(h, ((x - sq.x) / sq.w).clamp(0.0, 1.0), 1.0 - ((y - sq.y) / sq.h).clamp(0.0, 1.0)));
+        }
+        let b = self.area(ui::id((id, "strip")), strip);
+        if b.held && let Some((x, _)) = self.mouse {
+            let h = ((x - strip.x) / strip.w).clamp(0.0, 0.999);
+            self.keep(key, h);
+            out = Some(Color::from_hsv(h, s.max(0.05), v.max(0.05)));
+        }
+        for (x, y, c) in [(sq.x + s * sq.w, sq.y + (1.0 - v) * sq.h, now), (strip.x + h * strip.w, strip.cy(), Color::from_hsv(h, 1.0, 1.0))] {
+            self.c.circle(x, y, 9.0, Color::BLACK.a(0.25));
+            self.c.circle(x, y, 8.0, Color::WHITE);
+            self.c.circle(x, y, 5.5, c);
         }
         out
     }

@@ -71,6 +71,8 @@ pub struct Window {
     last: Cell<Instant>,
     wake: Cell<Option<Instant>>,
     shown: Cell<bool>,
+    /// Nobody can see it (another window covers it): it is not painted.
+    resting: Cell<bool>,
     /// On its way out: it no longer listens.
     closing: Cell<bool>,
     region: RefCell<Vec<(Rect, f32)>>,
@@ -268,6 +270,7 @@ impl Window {
                 last: Cell::new(Instant::now()),
                 wake: Cell::new(None),
                 shown: Cell::new(false),
+                resting: Cell::new(false),
                 closing: Cell::new(false),
                 region: Default::default(),
                 caption: Cell::new(Rect::default()),
@@ -290,6 +293,16 @@ impl Window {
     /// Asks for a repaint.
     pub fn redraw(&self) {
         self.dirty.set(true);
+    }
+
+    pub fn rest(&self, on: bool) {
+        if self.resting.replace(on) && !on {
+            self.dirty.set(true);
+        }
+    }
+
+    pub fn is_resting(&self) -> bool {
+        self.resting.get()
     }
 
     pub fn is_shown(&self) -> bool {
@@ -766,7 +779,6 @@ pub fn quit() {
     unsafe { PostQuitMessage(0) };
 }
 
-/// Ends the process at once. Letting go of Windows' media services one by one can hang, and there is nothing left to save.
 /// The visible parts of our overlay windows, in screen pixels.
 pub fn shapes() -> Vec<Rect> {
     LOOP.with(|l| {
@@ -782,6 +794,7 @@ pub fn shapes() -> Vec<Rect> {
     })
 }
 
+/// Ends the process at once. Letting go of Windows' media services one by one can hang, and there is nothing left to save.
 pub fn exit() -> ! {
     use std::io::Write;
     let _ = std::io::stdout().flush();
@@ -838,7 +851,7 @@ fn step() -> (bool, Duration) {
 
         let windows = l.windows.borrow().clone();
         for w in windows {
-            if !w.shown.get() {
+            if !w.shown.get() || w.resting.get() {
                 continue;
             }
             let woke = w.wake.get().is_some_and(|t| t <= Instant::now());

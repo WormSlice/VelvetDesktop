@@ -1,6 +1,7 @@
 //! Everything asked of Windows. Slow questions run on workers, which hand the answer over with `window::post`.
 pub mod audio;
 pub mod brightness;
+pub mod files;
 pub mod http;
 pub mod music;
 pub mod net;

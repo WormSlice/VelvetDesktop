@@ -25,6 +25,8 @@ pub mod taskbar;
 pub mod tasks;
 pub mod tray;
 pub mod walls;
+pub mod widget_editor;
+pub mod widgets;
 pub mod wins;
 pub mod world;
 
@@ -122,6 +124,7 @@ pub fn explorer_restarted() {
 pub fn shutdown() {
     tray::set(false);
     island::stop();
+    widgets::stop();
     explorer::stop();
     small::stop();
     desktop::stop();
@@ -151,6 +154,7 @@ pub fn order(v: Value) -> Value {
         }
         "next" => next_wallpaper(),
         "screensaver" => saver::show(false),
+        w if w.starts_with("widget") => return widgets::handle(&v),
         "pause" => return json!({ "paused": rules::toggle() }),
         "settings" => {
             rules::reload();
@@ -191,6 +195,7 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     island::start();
     desktop::start();
     saver::start();
+    widgets::start();
     tray::start(Settings::load().tray_icon && !desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed));
     let music = || {
         if let Some(w) = walls::get() {

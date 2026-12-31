@@ -77,6 +77,8 @@ pub struct Ui {
     pub hand: bool,
     /// Keeps apart things with the same names: several copies of one view in the same window.
     pub scope: Id,
+    /// Where a point of the window falls in what is painted, when all of it is turned or enlarged: x' = ax + by + c.
+    pub lens: Option<[f32; 6]>,
 }
 
 impl Ui {
@@ -106,6 +108,7 @@ impl Ui {
             shapes: vec![],
             hand: false,
             scope: 0,
+            lens: None,
         }
     }
 
@@ -115,7 +118,12 @@ impl Ui {
 
     pub fn event(&mut self, e: Event) {
         match e {
-            Event::Move(x, y) => self.mouse = Some((x, y)),
+            Event::Move(x, y) => {
+                self.mouse = Some(match self.lens {
+                    Some([a, b, c, d, e, f]) => (a * x + b * y + c, d * x + e * y + f),
+                    None => (x, y),
+                })
+            }
             Event::Leave => self.mouse = None,
             Event::Down(b) => {
                 let Some((x, y)) = self.mouse else { return };
@@ -174,6 +182,12 @@ impl Ui {
         self.springs.retain(|_, s| s.1 + 240 > f);
         // What a click changed is painted by the next frame.
         self.animating || had_click
+    }
+
+    /// The press under way is no longer a click (it became a drag).
+    pub fn cancel(&mut self) {
+        self.active = None;
+        self.clicks.clear();
     }
 
     /// Asks for another frame.
@@ -257,6 +271,11 @@ impl Ui {
     /// Where a spring is now.
     pub fn spring_value(&self, id: Id) -> Option<f32> {
         self.springs.get(&(id ^ self.scope)).map(|s| s.0.value)
+    }
+
+    /// Remembers a number between frames, without any motion.
+    pub fn keep(&mut self, id: Id, v: f32) {
+        self.springs.insert(id ^ self.scope, (Spring::new(v), self.frame));
     }
 
     pub fn forget(&mut self, id: Id) {
