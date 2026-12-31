@@ -1,10 +1,17 @@
 //! Velvet Desktop's background program: wallpapers, bar, menus, island, widgets and mods. One process, one GPU device.
+pub mod apps;
+pub mod bar;
 pub mod desk;
 pub mod monitors;
 pub mod pipe;
+pub mod popup;
+pub mod preview;
 pub mod program;
 pub mod rules;
+pub mod skin;
 pub mod sys;
+pub mod taskbar;
+pub mod tasks;
 pub mod tray;
 pub mod walls;
 pub mod wins;
@@ -87,6 +94,7 @@ pub fn explorer_restarted() {
 /// Puts everything of Windows back and ends.
 pub fn shutdown() {
     tray::set(false);
+    bar::stop();
     if let Some(w) = walls::get() {
         w.stop();
     }
@@ -144,6 +152,7 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     sys::start();
     walls::Walls::start(&g)?;
     rules::start();
+    bar::start();
     tray::start(Settings::load().tray_icon && !desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed));
     let music = || {
         if let Some(w) = walls::get() {

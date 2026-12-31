@@ -8,6 +8,9 @@ use windows_core::HSTRING;
 /// velvet.exe [--quit | --next | --pause | --state | --set <wallpaper>] [--test]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(p) = args.iter().position(|a| a == "--guard").and_then(|i| args.get(i + 1)?.parse().ok()) {
+        return velvet_shell::taskbar::guard(p);
+    }
     let has = |a: &str| args.iter().any(|x| x == a);
     let order = if has("--quit") {
         Some(json!({ "do": "quit" }))

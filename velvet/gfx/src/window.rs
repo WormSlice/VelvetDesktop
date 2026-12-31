@@ -71,6 +71,8 @@ pub struct Window {
     last: Cell<Instant>,
     wake: Cell<Option<Instant>>,
     shown: Cell<bool>,
+    /// On its way out: it no longer listens.
+    closing: Cell<bool>,
     region: RefCell<Vec<(Rect, f32)>>,
     /// App windows: strip that moves the window, wherever no control is.
     pub caption: Cell<Rect>,
@@ -266,6 +268,7 @@ impl Window {
                 last: Cell::new(Instant::now()),
                 wake: Cell::new(None),
                 shown: Cell::new(false),
+                closing: Cell::new(false),
                 region: Default::default(),
                 caption: Cell::new(Rect::default()),
                 min_size: Cell::new((0.0, 0.0)),
@@ -344,6 +347,77 @@ impl Window {
     pub fn set_offset(&self, x: f32, y: f32) {
         let s = self.scale();
         let _ = self.root.SetOffset(Vector3 { x: x * s, y: y * s, z: 0.0 });
+    }
+
+    /// Fades in from `scale`, moved by `from` (logical pixels). Windows' compositor does it: no repaints.
+    pub fn enter(&self, from: (f32, f32), scale: f32, seconds: f32) {
+        let _ = self.motion(from, scale, seconds, true);
+    }
+
+    /// The opposite, and then the window is destroyed.
+    pub fn leave(&self, to: (f32, f32), scale: f32, seconds: f32) {
+        self.closing.set(true);
+        let _ = self.motion(to, scale, seconds, false);
+        let h = self.hwnd.0 as isize;
+        timer((seconds * 1000.0) as u64 + 10, false, move || unsafe {
+            let _ = DestroyWindow(HWND(h as _));
+        });
+    }
+
+    fn motion(&self, away: (f32, f32), scale: f32, seconds: f32, enter: bool) -> Result<()> {
+        let c = compositor()?;
+        let (w, h) = self.size.get();
+        let s = self.scale();
+        self.root.SetCenterPoint(Vector3 { x: w as f32 / 2.0, y: h as f32 / 2.0, z: 0.0 })?;
+        let time = windows::Foundation::TimeSpan { duration: (seconds * 1e7) as i64 };
+        // Quick start and a soft landing; leaving is shorter and plainer.
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.16, y: 1.0 }, Vector2 { x: 0.3, y: 1.0 })?;
+        let (out, one, zero) = (Vector3 { x: away.0 * s, y: away.1 * s, z: 0.0 }, Vector3 { x: 1.0, y: 1.0, z: 1.0 }, Vector3::default());
+        let small = Vector3 { x: scale, y: scale, z: 1.0 };
+        let vector = |a: Vector3, b: Vector3| -> Result<_> {
+            let k = c.CreateVector3KeyFrameAnimation()?;
+            k.InsertKeyFrame(0.0, a)?;
+            k.InsertKeyFrameWithEasingFunction(1.0, b, &ease)?;
+            k.SetDuration(time)?;
+            Ok(k)
+        };
+        let o = c.CreateScalarKeyFrameAnimation()?;
+        o.InsertKeyFrame(0.0, if enter { 0.0 } else { 1.0 })?;
+        o.InsertKeyFrameWithEasingFunction(1.0, if enter { 1.0 } else { 0.0 }, &ease)?;
+        o.SetDuration(time)?;
+        self.root.StartAnimation(&HSTRING::from("Opacity"), &o)?;
+        let (a, b) = if enter { (out, zero) } else { (zero, out) };
+        self.root.StartAnimation(&HSTRING::from("Offset"), &vector(a, b)?)?;
+        let (a, b) = if enter { (small, one) } else { (one, small) };
+        self.root.StartAnimation(&HSTRING::from("Scale"), &vector(a, b)?)
+    }
+
+    /// Moves what the window shows (logical pixels) and leaves it there.
+    pub fn slide(&self, to: (f32, f32), seconds: f32) {
+        let s = self.scale();
+        let r = (|| -> Result<()> {
+            let c = compositor()?;
+            let k = c.CreateVector3KeyFrameAnimation()?;
+            let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.2, y: 0.9 }, Vector2 { x: 0.3, y: 1.0 })?;
+            k.InsertKeyFrameWithEasingFunction(1.0, Vector3 { x: to.0 * s, y: to.1 * s, z: 0.0 }, &ease)?;
+            k.SetDuration(windows::Foundation::TimeSpan { duration: (seconds * 1e7) as i64 })?;
+            self.root.StartAnimation(&HSTRING::from("Offset"), &k)
+        })();
+        if let Err(e) = r {
+            eprintln!("slide: {e}");
+        }
+    }
+
+    /// Lets the pointer reach what is below, while there is nothing to see here.
+    pub fn let_through(&self, on: bool) {
+        unsafe {
+            let ex = GetWindowLongW(self.hwnd, GWL_EXSTYLE) as u32;
+            let bits = (WS_EX_TRANSPARENT | WS_EX_LAYERED).0;
+            SetWindowLongW(self.hwnd, GWL_EXSTYLE, if on { ex | bits } else { ex & !bits } as i32);
+            if on {
+                let _ = SetLayeredWindowAttributes(self.hwnd, COLORREF(0), 255, LWA_ALPHA);
+            }
+        }
     }
 
     /// Frosted panels behind the content.
@@ -468,6 +542,9 @@ impl Window {
     }
 
     fn push(&self, e: Event) {
+        if self.closing.get() {
+            return;
+        }
         self.queue.borrow_mut().push(e);
         self.dirty.set(true);
     }

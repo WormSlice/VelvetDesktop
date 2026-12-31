@@ -4,6 +4,7 @@
 
 pub mod anim;
 pub mod canvas;
+pub mod controls;
 pub mod glass;
 pub mod gpu;
 pub mod image;
@@ -21,6 +22,6 @@ pub use gpu::Gpu;
 pub use image::Image;
 pub use shader::Shader;
 pub use types::{Color, Rect, rect};
-pub use ui::{Button, Event, Response, Ui};
+pub use ui::{Button, Event, Id, Response, Ui};
 pub use windows;
 pub use windows_core::Result;

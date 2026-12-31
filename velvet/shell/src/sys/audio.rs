@@ -10,7 +10,7 @@ use windows::Win32::Media::Audio::Endpoints::*;
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Threading::GetCurrentProcessId;
-use windows_core::{GUID, HSTRING, Interface, PCWSTR, Result, implement};
+use windows_core::{HSTRING, Interface, PCWSTR, Result, implement};
 
 #[implement(IAudioEndpointVolumeCallback)]
 struct OnVolume;
@@ -330,8 +330,6 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
     }
 }
 
-#[allow(unused)]
-const NO_CONTEXT: GUID = GUID::zeroed();
 
 #[test]
 fn a_pure_tone_lights_one_place() {

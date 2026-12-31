@@ -93,7 +93,7 @@ float4 main(float4 pos:SV_Position,float2 uv:TEXCOORD0):SV_Target{
     c=float3(frost(p-n*r*bend(s,ETA-ds),optics.z).r,frost(p-n*r*bend(s,ETA),optics.z).g,frost(p-n*r*bend(s,ETA+ds),optics.z).b);
   }else c=frost(p,optics.z);
   float3 g=tone(c*(1-edge.z));
-  if(tint.w>0){float3 lab=oklab(dec(g));g=lerp(g,enc(unlab(float3(clamp(tint.x+(lab.x-.65)*.6,.05,.98),tint.yz))),tint.w);}
+  if(tint.w>0){float3 lab=oklab(dec(g));g=lerp(g,enc(unlab(float3(clamp(tint.x+(lab.x-.5)*.3,.05,.98),tint.yz))),tint.w);}
   // A line of light just inside the edge, in the colour of what is behind.
   float fa=dot(n,LIGHT),sp=lighting.x;
   float dir=fa>0?sp+(1-sp)*fa*fa:sp+(.4-sp)*fa*fa;

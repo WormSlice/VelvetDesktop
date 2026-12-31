@@ -75,6 +75,8 @@ pub struct Ui {
     /// Boxes outside of which the window lets the mouse through; empty = the whole window.
     pub shapes: Vec<(Rect, f32)>,
     pub hand: bool,
+    /// Keeps apart things with the same names: several copies of one view in the same window.
+    pub scope: Id,
 }
 
 impl Ui {
@@ -103,6 +105,7 @@ impl Ui {
             wake: None,
             shapes: vec![],
             hand: false,
+            scope: 0,
         }
     }
 
@@ -189,6 +192,7 @@ impl Ui {
 
     /// Declares an area that reacts to the pointer. Later areas are on top.
     pub fn area(&mut self, id: Id, r: Rect) -> Response {
+        let id = id ^ self.scope;
         let seen = match self.clips.last() {
             Some(c) if !c.intersects(&r) => return Response { rect: r, ..Default::default() },
             Some(c) => {
@@ -235,7 +239,7 @@ impl Ui {
 
     /// Like `spring`, but the first time it starts at `from`.
     pub fn spring_from(&mut self, id: Id, from: f32, target: f32, response: f32, damping: f32) -> f32 {
-        let (dt, frame) = (self.dt, self.frame);
+        let (id, dt, frame) = (id ^ self.scope, self.dt, self.frame);
         let s = self.springs.entry(id).or_insert_with(|| (Spring::new(from), frame));
         s.1 = frame;
         s.0.target = target;
@@ -250,8 +254,13 @@ impl Ui {
         self.spring(id, on as u8 as f32, 0.18, 1.0).clamp(0.0, 1.0)
     }
 
+    /// Where a spring is now.
+    pub fn spring_value(&self, id: Id) -> Option<f32> {
+        self.springs.get(&(id ^ self.scope)).map(|s| s.0.value)
+    }
+
     pub fn forget(&mut self, id: Id) {
-        self.springs.remove(&id);
+        self.springs.remove(&(id ^ self.scope));
     }
 
     pub fn key(&self, vk: u16) -> bool {
@@ -278,4 +287,26 @@ impl Ui {
     pub fn busy_at(&self, x: f32, y: f32) -> bool {
         self.at(x, y).is_some()
     }
+}
+
+/// Paints a view several times, so its springs settle, and returns the last picture: the way to review it without a
+/// window. `behind` is drawn first and is what the glass shows.
+pub fn snapshot(gpu: &std::rc::Rc<crate::Gpu>, w: f32, h: f32, scale: f32, behind: &crate::Image, frames: usize, mut paint: impl FnMut(&mut Ui)) -> crate::Result<crate::Image> {
+    use crate::{Backdrop, GlassPass};
+    let wall = Canvas::offscreen(gpu, w, h, scale, crate::Color::BLACK, |c| c.cover(behind, c.bounds(), 0.0, 1.0))?;
+    let pass = std::rc::Rc::new(GlassPass::new(gpu)?);
+    let back = std::rc::Rc::new(Backdrop::from_image(gpu, &pass, &wall)?);
+    let t = gpu.texture((w * scale).round() as u32, (h * scale).round() as u32, false)?;
+    let mut ui = Ui::new(Canvas::new(gpu, scale)?);
+    ui.window_focus = true;
+    ui.c.backdrop = Some(back);
+    for _ in 0..frames.max(1) {
+        ui.c.begin(&t, crate::Color::BLACK)?;
+        ui.c.image(&wall, rect(0.0, 0.0, w, h), 1.0);
+        ui.begin(1.0 / 20.0);
+        paint(&mut ui);
+        ui.end();
+        ui.c.end()?;
+    }
+    crate::Image::wrap(gpu, t)
 }

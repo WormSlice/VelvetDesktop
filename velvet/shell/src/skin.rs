@@ -1,0 +1,88 @@
+//! What panels are made of: glass over the wallpaper, or a plain colour the person chose.
+use crate::monitors::Monitor;
+use velvet_core::mods::Mod;
+use velvet_gfx::controls::Ink;
+use velvet_gfx::{Canvas, Color, Face, GlassStyle, Rect, Ui, window::Window};
+
+/// Windows' accent colour.
+pub fn accent() -> Color {
+    use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
+    let (mut c, mut b) = (0u32, windows_core::BOOL(0));
+    unsafe {
+        let _ = DwmGetColorizationColor(&mut c, &mut b);
+    }
+    let (h, s, v) = Color::hex(c & 0xFFFFFF).to_hsv();
+    // Very dark accents would not be seen on dark panels.
+    Color::from_hsv(h, s, v.max(0.72))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Skin {
+    Glass(GlassStyle),
+    Solid(Color),
+}
+
+impl Skin {
+    pub const GRAPHITE: Color = Color::hex(0x17181C);
+
+    /// For panels that open from the bar: they match it.
+    pub fn of_bar(m: &Mod) -> Skin {
+        let own = Color::parse(&m.bar_color);
+        match m.theme() {
+            "Lisa" | "Relieve" | "Línea" => Skin::Solid(own.unwrap_or(Self::GRAPHITE)),
+            _ => Skin::glass(m.glass_blur as f32 / 100.0, own),
+        }
+    }
+
+    /// 0 clear .. 1 nearly solid.
+    pub fn glass(solid: f32, tint: Option<Color>) -> Skin {
+        // Text has to read over any wallpaper: panels never get as clear as the bar.
+        let g = GlassStyle::REGULAR.solid(0.45 + solid * 0.5).sized(300.0);
+        Skin::Glass(match tint {
+            Some(c) => g.tint(c.a(0.72)),
+            None => g,
+        })
+    }
+
+    pub fn face(self, f: Option<Face>) -> Skin {
+        match self {
+            Skin::Glass(g) => Skin::Glass(GlassStyle { face: f, ..g }),
+            s => s,
+        }
+    }
+
+    /// Paints the panel and returns the colour that reads on it.
+    pub fn panel(&self, c: &mut Canvas, r: Rect, radius: f32) -> Color {
+        match self {
+            Skin::Glass(g) => {
+                c.shadow(r, radius, 26.0, 9.0, Color::BLACK.a(0.26));
+                c.glass(r, radius, &GlassStyle { shadow: (0.0, 1.0, 0.0), ..*g })
+            }
+            Skin::Solid(p) => {
+                c.shadow(r, radius, 26.0, 9.0, Color::BLACK.a(0.34));
+                c.fill(r, radius, *p);
+                c.stroke(r, radius, 1.0, p.ink().fade(0.09));
+                p.ink()
+            }
+        }
+    }
+
+    pub fn ink(&self, c: &mut Canvas, r: Rect, radius: f32) -> Ink {
+        Ink::new(self.panel(c, r, radius), accent())
+    }
+}
+
+/// Puts the wallpaper behind this window's glass. Call it at the start of each paint.
+pub fn behind(ui: &mut Ui, win: &Window) {
+    let r = win.rect();
+    if let Some((b, m)) = crate::walls::backdrop_at(r.cx(), r.cy()) {
+        ui.c.backdrop = Some(b);
+        ui.c.origin = (r.x - m.x, r.y - m.y);
+    }
+}
+
+/// The monitor a window or point is on.
+pub fn monitor_at(x: f32, y: f32) -> Option<Monitor> {
+    let v = crate::monitors::all();
+    v.iter().find(|m| m.rect.contains(x, y)).or(v.iter().find(|m| m.primary)).cloned()
+}

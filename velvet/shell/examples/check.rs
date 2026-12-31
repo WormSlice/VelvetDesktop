@@ -15,6 +15,7 @@ fn main() -> velvet_gfx::Result<()> {
     sys::start();
     let w = walls::Walls::start(&g)?;
     rules::start();
+    bar::start();
     for t in [Topic::Pc, Topic::Weather, Topic::Bands] {
         world::need(t, "prueba", true);
     }

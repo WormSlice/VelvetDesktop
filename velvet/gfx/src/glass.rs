@@ -266,7 +266,11 @@ impl Backdrop {
 
     /// The face glass of this style shows there.
     pub fn face(&self, r: Rect, st: &GlassStyle) -> Face {
-        st.face.unwrap_or(if self.brightness(r) > 0.5 { Face::Light } else { Face::Dark })
+        st.face.unwrap_or_else(|| {
+            // Coloured glass is as bright as its colour.
+            let b = self.brightness(r);
+            if b + (st.tint.luma() - b) * st.tint.a > 0.5 { Face::Light } else { Face::Dark }
+        })
     }
 
     /// Glass made of `shapes` into a texture that covers `area`; both in pixels of the backdrop.
