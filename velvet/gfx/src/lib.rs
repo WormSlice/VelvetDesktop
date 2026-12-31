@@ -15,7 +15,7 @@ pub mod window;
 
 pub use anim::{Ease, Spring};
 pub use canvas::{Align, Canvas, Font, VAlign};
-pub use glass::{Backdrop, GlassStyle};
+pub use glass::{Backdrop, Face, GlassPass, GlassStyle};
 pub use gpu::Gpu;
 pub use image::Image;
 pub use shader::Shader;

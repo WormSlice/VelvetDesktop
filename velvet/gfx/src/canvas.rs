@@ -1,4 +1,4 @@
-use crate::glass::{Panel, Panels};
+use crate::glass::{Face, Panel, Panels, Shape};
 use crate::{Backdrop, Color, GlassStyle, Gpu, Image, Rect, Result, rect};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -494,45 +494,63 @@ impl Canvas {
         }
     }
 
-    /// Glass over the wallpaper. Without a backdrop it draws the tint, so a panel never disappears.
-    pub fn glass(&mut self, r: Rect, radius: f32, st: &GlassStyle) {
-        let Some(back) = self.backdrop.clone() else {
-            self.fill(r, radius, st.tint.a(st.tint.a.max(0.55)));
-            return;
+    /// Glass over the wallpaper. Returns the colour that reads on it: near black or white.
+    pub fn glass(&mut self, r: Rect, radius: f32, st: &GlassStyle) -> Color {
+        self.glass_group(&[(r, radius)], st)
+    }
+
+    /// Several shapes of one piece of glass; the ones close together join like drops (`GlassStyle::merge`).
+    pub fn glass_group(&mut self, shapes: &[(Rect, f32)], st: &GlassStyle) -> Color {
+        let ink = |f: Face| if f == Face::Light { Color::hex(0x111114) } else { Color::WHITE };
+        let Some(back) = self.backdrop.clone().filter(|_| !shapes.is_empty()) else {
+            // No wallpaper known: a plain panel, so nothing disappears.
+            let face = st.face.unwrap_or(Face::Dark);
+            for (r, k) in shapes {
+                self.fill(*r, *k, if face == Face::Light { Color::hex(0xF2F2F5).a(0.92) } else { Color::hex(0x1A1A1E).a(0.92) });
+            }
+            return ink(face);
         };
         let s = self.scale;
-        // The panel may be inside a translated or scaled group: look at the part of the wallpaper it really covers.
+        // The panel may be inside a moved or scaled group: look at the part of the wallpaper it really covers.
         let (m, k) = (self.now, self.now.m11.abs().max(0.01));
-        let (px, py) = (r.x * m.m11 + m.m31, r.y * m.m22 + m.m32);
-        let on = rect(self.origin.0 + px * s, self.origin.1 + py * s, r.w * k * s, r.h * k * s);
-        let radius_px = radius.min(r.w / 2.0).min(r.h / 2.0) * k * s;
-        let key = [on.x, on.y, on.w, on.h, radius_px, 0.0].map(|f| f.round() as i32 as u32);
+        let to = |r: &Rect| {
+            rect(
+                self.origin.0 + (r.x * m.m11 + m.m31) * s,
+                self.origin.1 + (r.y * m.m22 + m.m32) * s,
+                r.w * k * s,
+                r.h * k * s,
+            )
+        };
+        let px: Vec<Shape> = shapes.iter().map(|(r, rad)| Shape { rect: to(r), radius: rad * k * s }).collect();
+        let all = px.iter().skip(1).fold(px[0].rect, |a, b| a.union(&b.rect));
+        // Room around for the shadow.
+        let room = (st.shadow.0 + st.shadow.1 * 1.4 + 3.0) * k * s;
+        let (x0, y0) = ((all.x - room).floor(), (all.y - room).floor());
+        let area = rect(x0, y0, (all.right() + room).ceil() - x0, (all.bottom() + room).ceil() - y0);
+        // Quarter-pixel steps are enough to notice a change.
+        let q = |f: f32| (f * 4.0).round() as i32;
+        let key: Vec<i32> = px.iter().flat_map(|p| [q(p.rect.x), q(p.rect.y), q(p.rect.w), q(p.rect.h), q(p.radius)]).collect();
         let (ver, frame) = (back.version.get(), self.frame);
+        let face = back.face(all, st);
         let mut panels = self.panels.borrow_mut();
         let i = match panels.iter().position(|p| p.key == key && p.style == *st) {
             Some(i) if panels[i].version == ver => i,
             found => {
-                let (w, h) = (on.w.ceil().max(1.0) as u32, on.h.ceil().max(1.0) as u32);
-                let i = match found {
+                let (w, h) = (area.w as u32, area.h as u32);
+                // Else, reuse the texture of a panel no longer on screen if it has the same size.
+                let i = match found.or_else(|| panels.iter().position(|p| p.used < frame && Gpu::size(&p.image.tex) == (w, h))) {
                     Some(i) => i,
                     None => {
-                        // Reuse the texture of a panel that is no longer on screen if it has the same size.
-                        let old = panels.iter().position(|p| p.used < frame && Gpu::size(&p.image.tex) == (w, h));
-                        match old {
-                            Some(i) => i,
-                            None => {
-                                let made = self.gpu.texture(w, h, false).and_then(|t| Ok((self.gpu.rtv(&t)?, Image::wrap(&self.gpu, t)?)));
-                                let Ok((target, image)) = made else { return };
-                                panels.push(Panel { key, style: *st, version: 0, used: frame, target, image });
-                                panels.len() - 1
-                            }
-                        }
+                        let made = self.gpu.texture(w, h, false).and_then(|t| Ok((self.gpu.rtv(&t)?, Image::wrap(&self.gpu, t)?)));
+                        let Ok((target, image)) = made else { return ink(face) };
+                        panels.push(Panel { key: vec![], style: *st, version: 0, used: frame, target, image });
+                        panels.len() - 1
                     }
                 };
                 unsafe {
                     let _ = self.dc.Flush(None, None);
                 }
-                back.render(&panels[i].target, on, radius_px, st, k * s);
+                back.render(&panels[i].target, area, &px, st, k * s);
                 let p = &mut panels[i];
                 (p.key, p.style, p.version) = (key, *st, ver);
                 i
@@ -541,7 +559,10 @@ impl Canvas {
         panels[i].used = frame;
         let bmp = panels[i].image.bmp.clone();
         drop(panels);
-        self.bitmap(&bmp, r, 1.0, None);
+        let back_to = |v: f32, o: f32, d: f32, m: f32| ((v - o) / s - d) / m;
+        let (x, y) = (back_to(area.x, self.origin.0, m.m31, m.m11), back_to(area.y, self.origin.1, m.m32, m.m22));
+        self.bitmap(&bmp, rect(x, y, area.w / (k * s), area.h / (k * s)), 1.0, None);
+        ink(face)
     }
 
     // ---------- Pictures ----------
@@ -724,7 +745,12 @@ impl Canvas {
             let sink = g.Open().ok()?;
             face.GetGlyphRunOutline(f.size, gi.as_ptr(), Some(adv.as_ptr()), None, gi.len() as u32, false, false, &sink).ok()?;
             sink.Close().ok()?;
-            Some((g, adv.iter().sum()))
+            // Variable fonts overlap their strokes: join them, or the outline shows the inner lines.
+            let joined = self.gpu.factory.CreatePathGeometry().ok()?;
+            let to = joined.Open().ok()?;
+            g.Outline(None, D2D1_DEFAULT_FLATTENING_TOLERANCE, &to).ok()?;
+            to.Close().ok()?;
+            Some((joined, adv.iter().sum()))
         }
     }
 

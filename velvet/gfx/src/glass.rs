@@ -1,107 +1,227 @@
 //! Liquid glass over the wallpaper. Velvet draws the wallpaper itself, so the glass samples that same picture:
-//! no screen capture and nothing to do while the picture behind stays still.
+//! no screen capture, and nothing to do while the picture behind stays still.
+//!
+//! The materials and the shader are a port of liquid-rust (MIT, see licenses/liquid-rust-MIT.txt).
 use crate::{Color, Gpu, Image, Rect, Result, Shader};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use windows::Win32::Graphics::Direct3D11::*;
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-const BLUR: &str = r#"
-cbuffer C:register(b0){float2 dir;float sigma;};
-Texture2D t:register(t0);SamplerState s:register(s0);
-float4 main(float4 p:SV_Position,float2 uv:TEXCOORD0):SV_Target{
-  float3 c=0;float n=0;
-  [loop] for(int i=-12;i<=12;i++){float w=exp(-i*i/(2*sigma*sigma));c+=t.SampleLevel(s,uv+dir*i,0).rgb*w;n+=w;}
-  return float4(c/n,1);
-}"#;
-
-const GLASS: &str = r#"
-cbuffer C:register(b0){float4 box;float2 screen;float radius;float blur;float4 tint;float bend;float bevel;float rim;float sat;float lift;float2 pad;};
-Texture2D sharp:register(t0);Texture2D soft:register(t1);SamplerState s:register(s0);
-float sd(float2 p,float2 b,float r){float2 q=abs(p)-b+r;return min(max(q.x,q.y),0)+length(max(q,0))-r;}
-float3 look(float2 p){
-  float2 uv=(box.xy+p)/screen;
-  float3 a=sharp.SampleLevel(s,uv,0).rgb;
-  return lerp(a,soft.SampleLevel(s,uv,0).rgb,smoothstep(0,.45,blur));
-}
-float4 main(float4 pos:SV_Position,float2 uv:TEXCOORD0):SV_Target{
-  float2 p=uv*box.zw,c=box.zw*.5,q=p-c;
-  float d=sd(q,c,radius);
-  float2 n=float2(sd(q+float2(1,0),c,radius)-sd(q-float2(1,0),c,radius),sd(q+float2(0,1),c,radius)-sd(q-float2(0,1),c,radius));
-  n/=max(length(n),1e-4);
-  float t=saturate(1+d/bevel),k=1-sqrt(saturate(1-t*t));
-  float2 off=-n*k*bend;
-  float3 col=float3(look(p+off*1.06).r,look(p+off).g,look(p+off*.94).b);
-  float l=dot(col,float3(.299,.587,.114));
-  col=saturate(lerp(l.xxx,col,sat)+lift);
-  col=lerp(col,tint.rgb,tint.a);
-  float edge=saturate(1.6+d)*saturate(.8-d*1.2);
-  float lit=pow(saturate(dot(n,normalize(float2(-.55,-.83)))),1.5)+.55*pow(saturate(dot(n,normalize(float2(.55,.83)))),2.);
-  col+=rim*(edge*(.18+lit*.9)+k*lit*.10);
-  float a=saturate(.5-d);
-  return float4(saturate(col)*a,a);
+// Jimenez's 13-tap half-size filter.
+const DOWN: &str = r#"
+Texture2D t:register(t0);SamplerState s:register(s0);cbuffer C:register(b0){float2 px;};
+float3 g(float2 u,float x,float y){return t.SampleLevel(s,u+px*float2(x,y),0).rgb;}
+float4 main(float4 p:SV_Position,float2 u:TEXCOORD0):SV_Target{
+  float3 c=(g(u,-1,-1)+g(u,1,-1)+g(u,-1,1)+g(u,1,1)+g(u,0,0))*.125+(g(u,0,-2)+g(u,-2,0)+g(u,2,0)+g(u,0,2))*.0625+(g(u,-2,-2)+g(u,2,-2)+g(u,-2,2)+g(u,2,2))*.03125;
+  return float4(c,1);
 }"#;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GlassStyle {
-    /// 0 clear .. 1 fully frosted.
-    pub blur: f32,
-    pub tint: Color,
-    /// How far the edge bends what is behind it, in logical pixels.
-    pub bend: f32,
-    pub bevel: f32,
-    pub rim: f32,
-    pub saturation: f32,
+pub struct Tone {
     pub lift: f32,
+    pub luminance: f32,
+    pub luminance_mix: f32,
+    pub lighten: f32,
+    pub darken_to: f32,
+    pub darken: f32,
 }
+
+/// Lengths in logical pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassStyle {
+    pub refraction: f32,
+    pub depth: f32,
+    pub dispersion: f32,
+    pub frost: f32,
+    pub splay: f32,
+    pub specular: f32,
+    pub rim: f32,
+    pub rim_shade: f32,
+    pub hairline: f32,
+    pub edge: f32,
+    /// Offset down, blur, opacity.
+    pub shadow: (f32, f32, f32),
+    pub light: Tone,
+    pub dark: Tone,
+    /// Colour of the glass; its alpha is how much.
+    pub tint: Color,
+    pub dim: f32,
+    /// Which face it shows: None picks it from what is behind.
+    pub face: Option<Face>,
+    /// Lit from inside while pressed, 0..1.
+    pub press: f32,
+    /// Small shapes of one group join with a liquid neck closer than half of this.
+    pub merge: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Face {
+    Light,
+    Dark,
+}
+
+const PLAIN: Tone = Tone { lift: 0.0, luminance: 0.0, luminance_mix: 0.0, lighten: 0.0, darken_to: 1.0, darken: 0.0 };
 
 impl GlassStyle {
-    pub const CLEAR: GlassStyle =
-        GlassStyle { blur: 0.12, tint: Color::WHITE.a(0.07), bend: 26.0, bevel: 18.0, rim: 0.75, saturation: 1.25, lift: 0.02 };
-    pub const FROST: GlassStyle =
-        GlassStyle { blur: 1.0, tint: Color::hex(0x101014).a(0.38), bend: 14.0, bevel: 12.0, rim: 0.32, saturation: 1.5, lift: 0.0 };
-    pub const LIGHT: GlassStyle =
-        GlassStyle { blur: 1.0, tint: Color::hex(0xFFFFFF).a(0.62), bend: 14.0, bevel: 12.0, rim: 0.6, saturation: 1.5, lift: 0.0 };
+    /// Frosted glass for bars, panels and menus.
+    pub const REGULAR: GlassStyle = GlassStyle {
+        refraction: 0.7,
+        depth: 30.0,
+        dispersion: 0.2,
+        frost: 10.0,
+        splay: 0.2,
+        specular: 0.3,
+        rim: 0.157,
+        rim_shade: 0.05,
+        hairline: 0.0,
+        edge: 0.2,
+        shadow: (8.0, 15.0, 0.10),
+        light: Tone { lift: 0.0, luminance: 0.92, luminance_mix: 0.3, lighten: 0.2, darken_to: 0.75, darken: 0.1 },
+        dark: Tone { lift: 0.03, luminance: 0.25, luminance_mix: 0.2, lighten: 0.0, darken_to: 0.0, darken: 0.25 },
+        tint: Color::CLEAR,
+        dim: 0.0,
+        face: None,
+        press: 0.0,
+        merge: 0.0,
+    };
+
+    /// Almost pure lens.
+    pub const CLEAR: GlassStyle = {
+        let t = Tone { lift: 0.063, luminance: 1.0, luminance_mix: 0.04, ..PLAIN };
+        GlassStyle { frost: 6.0, specular: 0.4, rim_shade: 0.098, light: t, dark: t, shadow: (8.0, 15.0, 0.06), ..Self::REGULAR }
+    };
+
+    /// For long thin things: the dock, a search field.
+    pub const BAR: GlassStyle = {
+        let t = Tone { lift: 0.0, luminance: 0.6, luminance_mix: 0.33, ..PLAIN };
+        GlassStyle { frost: 3.0, specular: 0.2, rim_shade: 0.0, hairline: 0.157, light: t, dark: t, ..Self::CLEAR }
+    };
+
+    pub const fn tint(self, c: Color) -> GlassStyle {
+        GlassStyle { tint: c, ..self }
+    }
+
+    pub const fn face(self, f: Face) -> GlassStyle {
+        GlassStyle { face: Some(f), ..self }
+    }
+
+    pub const fn merge(self, k: f32) -> GlassStyle {
+        GlassStyle { merge: k, ..self }
+    }
+
+    /// 0 clearest .. 0.5 as designed .. 1 nearly solid.
+    pub fn solid(mut self, v: f32) -> GlassStyle {
+        let more = |a: f32, k: f32| if k >= 0.0 { a + (1.0 - a) * k } else { a * (1.0 + k) };
+        let k = (v.clamp(0.0, 1.0) - 0.5) * 2.0;
+        if k > 0.0 {
+            self.frost *= (0.5 * k).exp2();
+            self.dark.darken_to += (0.11 - self.dark.darken_to) * k;
+            self.dark.darken = more(self.dark.darken, 0.6 * k).min(0.88);
+            self.light.lighten = more(self.light.lighten, 0.6 * k).min(0.88);
+            self.edge = (self.edge + 0.25 * k).min(1.0);
+        } else {
+            self.frost *= (1.1 * k).exp2();
+            for t in [&mut self.light, &mut self.dark] {
+                t.luminance_mix = more(t.luminance_mix, 0.45 * k);
+                t.lighten = more(t.lighten, 0.35 * k);
+                t.darken = more(t.darken, 0.45 * k);
+            }
+        }
+        self
+    }
+
+    /// Bigger glass is thicker: more frost, a deeper shadow and a more opaque face.
+    pub fn sized(mut self, min_side: f32) -> GlassStyle {
+        let t = ((min_side - 44.0) / 276.0).clamp(0.0, 1.0);
+        let t = t * t * (3.0 - 2.0 * t);
+        self.frost *= 1.0 + 0.6 * t;
+        self.depth *= 1.0 + 0.25 * t;
+        self.specular -= 0.05 * t;
+        self.shadow.1 += 33.0 * t;
+        self.shadow.2 += 0.19 * t;
+        self.light.lighten += 0.55 * t;
+        self.light.luminance_mix += 0.15 * t;
+        self.dark.darken += 0.27 * t;
+        self
+    }
 }
 
+/// One of the shapes of a piece of glass, in pixels of the backdrop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shape {
+    pub rect: Rect,
+    pub radius: f32,
+}
+
+pub const MAX_SHAPES: usize = 8;
+
 pub struct GlassPass {
-    blur: Shader,
+    down: Shader,
     glass: Shader,
 }
 
 impl GlassPass {
     pub fn new(gpu: &Rc<Gpu>) -> Result<GlassPass> {
-        Ok(GlassPass { blur: Shader::new(gpu, BLUR, 3)?, glass: Shader::new(gpu, GLASS, 20)? })
+        Ok(GlassPass { down: Shader::new(gpu, DOWN, 2)?, glass: Shader::new(gpu, include_str!("glass.hlsl"), 36 + MAX_SHAPES * 8)? })
     }
 }
 
-/// What is behind the glass: the wallpaper of one monitor and a blurred copy at an eighth of its size.
+/// What is behind the glass: the wallpaper of one monitor and smaller and smaller blurred copies of it.
 pub struct Backdrop {
     gpu: Rc<Gpu>,
     pass: Rc<GlassPass>,
     sharp: ID3D11ShaderResourceView,
-    soft: [(ID3D11Texture2D, ID3D11ShaderResourceView, ID3D11RenderTargetView); 2],
+    pyramid: ID3D11Texture2D,
+    all: ID3D11ShaderResourceView,
+    levels: Vec<(ID3D11ShaderResourceView, ID3D11RenderTargetView, u32, u32)>,
     size: (u32, u32),
+    /// Brightness of the wallpaper on a small grid.
+    luma: RefCell<(usize, usize, Vec<f32>)>,
     /// Goes up with every new frame, so cached glass knows it is out of date.
-    pub version: std::cell::Cell<u64>,
+    pub version: Cell<u64>,
 }
 
 impl Backdrop {
     pub fn new(gpu: &Rc<Gpu>, pass: &Rc<GlassPass>, tex: &ID3D11Texture2D) -> Result<Backdrop> {
         let size = Gpu::size(tex);
-        let half = || -> Result<_> {
-            let t = gpu.texture(size.0 / 8, size.1 / 8, false)?;
-            let (s, r) = (gpu.srv(&t)?, gpu.rtv(&t)?);
-            Ok((t, s, r))
-        };
+        let (w, h) = ((size.0 / 2).max(8), (size.1 / 2).max(8));
+        let pyramid = gpu.texture(w, h, true)?;
+        let all = gpu.srv(&pyramid)?;
+        let count = (w.min(h).ilog2()).saturating_sub(2).clamp(1, 8);
+        let mut levels = vec![];
+        for i in 0..count {
+            let mut srv = D3D11_SHADER_RESOURCE_VIEW_DESC {
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                ViewDimension: windows::Win32::Graphics::Direct3D::D3D11_SRV_DIMENSION_TEXTURE2D,
+                ..Default::default()
+            };
+            srv.Anonymous.Texture2D = D3D11_TEX2D_SRV { MostDetailedMip: i, MipLevels: 1 };
+            let mut rtv = D3D11_RENDER_TARGET_VIEW_DESC {
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                ViewDimension: D3D11_RTV_DIMENSION_TEXTURE2D,
+                ..Default::default()
+            };
+            rtv.Anonymous.Texture2D = D3D11_TEX2D_RTV { MipSlice: i };
+            let (mut s, mut r) = (None, None);
+            unsafe {
+                gpu.device.CreateShaderResourceView(&pyramid, Some(&srv), Some(&mut s))?;
+                gpu.device.CreateRenderTargetView(&pyramid, Some(&rtv), Some(&mut r))?;
+            }
+            levels.push((s.unwrap(), r.unwrap(), (w >> i).max(1), (h >> i).max(1)));
+        }
         let b = Backdrop {
             gpu: gpu.clone(),
             pass: pass.clone(),
             sharp: gpu.srv(tex)?,
-            soft: [half()?, half()?],
+            pyramid,
+            all,
+            levels,
             size,
+            luma: Default::default(),
             version: Default::default(),
         };
-        b.refresh();
+        b.refresh(true);
         Ok(b)
     }
 
@@ -109,39 +229,111 @@ impl Backdrop {
         Self::new(gpu, pass, &img.tex)
     }
 
-    /// The picture changed: blur it again.
-    pub fn refresh(&self) {
-        let (w, h) = (self.size.0 / 8, self.size.1 / 8);
-        // The first pass starts wide enough to skip no pixels of the full picture.
-        let steps = [([1.0, 0.0], 4.5), ([0.0, 1.0], 4.5), ([1.0, 0.0], 3.0), ([0.0, 1.0], 3.0)];
-        for (i, (d, sigma)) in steps.iter().enumerate() {
-            let src = if i == 0 { &self.sharp } else { &self.soft[(i + 1) % 2].1 };
-            self.pass.blur.draw(&self.soft[i % 2].2, w, h, &[d[0] / w as f32, d[1] / h as f32, *sigma], &[Some(src.clone())]);
+    /// The picture changed: blur it again. `measure` also reads its brightness back (slower: not on every video frame).
+    pub fn refresh(&self, measure: bool) {
+        let (mut src, mut sw, mut sh) = (&self.sharp, self.size.0, self.size.1);
+        for (srv, rtv, w, h) in &self.levels {
+            self.pass.down.draw(rtv, *w, *h, &[1.0 / sw as f32, 1.0 / sh as f32], &[Some(src.clone())]);
+            (src, sw, sh) = (srv, *w, *h);
+        }
+        if measure {
+            let _ = self.measure();
         }
         self.version.set(self.version.get() + 1);
     }
 
-    /// Glass panel `r` (pixels, from this backdrop's corner) into a texture of the panel's size.
-    pub fn render(&self, target: &ID3D11RenderTargetView, r: Rect, radius: f32, st: &GlassStyle, scale: f32) {
-        let t = st.tint;
-        let c = [
-            r.x, r.y, r.w, r.h, self.size.0 as f32, self.size.1 as f32, radius, st.blur, t.r, t.g, t.b, t.a, st.bend * scale,
-            (st.bevel * scale).min(r.w.min(r.h) / 2.0).max(1.0), st.rim, st.saturation, st.lift,
-        ];
-        let inputs = [Some(self.sharp.clone()), Some(self.soft[1].1.clone())];
-        self.pass.glass.draw(target, r.w.ceil() as u32, r.h.ceil() as u32, &c, &inputs);
+    fn measure(&self) -> Result<()> {
+        let i = self.levels.iter().position(|l| l.2 <= 64).unwrap_or(self.levels.len() - 1);
+        let (w, h) = (self.levels[i].2, self.levels[i].3);
+        let small = self.gpu.texture(w, h, false)?;
+        unsafe { self.gpu.ctx.CopySubresourceRegion(&small, 0, 0, 0, 0, &self.pyramid, i as u32, None) };
+        let px = crate::image::read(&self.gpu, &small)?;
+        let v = px.data.as_chunks::<4>().0.iter().map(|p| (0.0722 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.2126 * p[2] as f32) / 255.0).collect();
+        *self.luma.borrow_mut() = (w as usize, h as usize, v);
+        Ok(())
     }
 
-    pub fn gpu(&self) -> &Rc<Gpu> {
-        &self.gpu
+    /// Average brightness behind a box (pixels), 0..1.
+    pub fn brightness(&self, r: Rect) -> f32 {
+        let l = self.luma.borrow();
+        let (w, h, v) = (l.0, l.1, &l.2);
+        if v.is_empty() {
+            return 0.3;
+        }
+        let at = |p: f32, full: u32, n: usize| ((p / full as f32 * n as f32) as isize).clamp(0, n as isize - 1) as usize;
+        let (x0, x1) = (at(r.x, self.size.0, w), at(r.right(), self.size.0, w));
+        let (y0, y1) = (at(r.y, self.size.1, h), at(r.bottom(), self.size.1, h));
+        let (mut s, mut n) = (0.0, 0.0);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                s += v[y * w + x];
+                n += 1.0;
+            }
+        }
+        s / n
     }
+
+    /// The face glass of this style shows there.
+    pub fn face(&self, r: Rect, st: &GlassStyle) -> Face {
+        st.face.unwrap_or(if self.brightness(r) > 0.5 { Face::Light } else { Face::Dark })
+    }
+
+    /// Glass made of `shapes` into a texture that covers `area`; both in pixels of the backdrop.
+    pub fn render(&self, target: &ID3D11RenderTargetView, area: Rect, shapes: &[Shape], st: &GlassStyle, scale: f32) {
+        let all = shapes.iter().skip(1).fold(shapes[0].rect, |a, s| a.union(&s.rect));
+        let t = if self.face(all, st) == Face::Light { st.light } else { st.dark };
+        let smallest = shapes.iter().map(|s| s.rect.w.min(s.rect.h)).fold(f32::MAX, f32::min);
+        let lab = oklab(st.tint);
+        let mut c = vec![
+            area.x, area.y, area.w, area.h, self.size.0 as f32, self.size.1 as f32, scale, self.levels.len() as f32,
+            st.refraction, st.dispersion, st.frost * scale, (st.depth * scale).min(smallest / 2.0),
+            st.splay, st.specular, st.rim, st.rim_shade, st.hairline, st.edge, st.dim, self.brightness(all),
+            st.shadow.0 * scale, st.shadow.1 * scale / 2.0, st.shadow.2, st.merge * scale,
+            t.lift, t.luminance, t.luminance_mix, t.lighten, t.darken_to, t.darken, shapes.len().min(MAX_SHAPES) as f32, st.press * 0.22,
+            lab[0], lab[1], lab[2], st.tint.a,
+        ];
+        let start = c.len();
+        c.resize(start + MAX_SHAPES * 8, 0.0);
+        for (i, s) in shapes.iter().take(MAX_SHAPES).enumerate() {
+            let half = (s.rect.w / 2.0, s.rect.h / 2.0);
+            c[start + i * 4..][..4].copy_from_slice(&[s.rect.cx() - area.x, s.rect.cy() - area.y, half.0, half.1]);
+            let (r, n) = smooth_corner(s.radius, half.0.min(half.1));
+            c[start + MAX_SHAPES * 4 + i * 4..][..2].copy_from_slice(&[r, n]);
+        }
+        let inputs = [Some(self.sharp.clone()), Some(self.all.clone())];
+        self.pass.glass.draw(target, area.w.ceil() as u32, area.h.ceil() as u32, &c, &inputs);
+    }
+
     pub fn size(&self) -> (u32, u32) {
         self.size
     }
 }
 
+/// iOS-like corners (60 % smoothing) as a superellipse: extent along the edge and exponent.
+fn smooth_corner(radius: f32, budget: f32) -> (f32, f32) {
+    let r = radius.min(budget).max(0.0);
+    if r <= 0.0 {
+        return (0.0, 2.0);
+    }
+    let s = 0.6f32.min((budget / r - 1.0).max(0.0));
+    (r * (1.0 + 0.42 * s + 0.18 * s * s), 2.0 + 0.95 * s + 0.6 * s * s)
+}
+
+fn oklab(c: Color) -> [f32; 3] {
+    let lin = |c: f32| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    let (r, g, b) = (lin(c.r), lin(c.g), lin(c.b));
+    let l = (0.41222146 * r + 0.53633255 * g + 0.051445995 * b).cbrt();
+    let m = (0.2119035 * r + 0.6806995 * g + 0.10739696 * b).cbrt();
+    let s = (0.08830246 * r + 0.28171885 * g + 0.6299787 * b).cbrt();
+    [
+        0.21045426 * l + 0.7936178 * m - 0.004072047 * s,
+        1.9779985 * l - 2.4285922 * m + 0.4505937 * s,
+        0.025904037 * l + 0.78277177 * m - 0.80867577 * s,
+    ]
+}
+
 pub(crate) struct Panel {
-    pub key: [u32; 6],
+    pub key: Vec<i32>,
     pub style: GlassStyle,
     pub version: u64,
     pub used: u64,
