@@ -769,7 +769,7 @@ impl Bar {
 }
 
 /// Four tiles that open a little when hovered.
-fn start_mark(ui: &mut Ui, r: Rect, accent: Color, ink: Color, on: f32) {
+pub fn start_mark(ui: &mut Ui, r: Rect, accent: Color, ink: Color, on: f32) {
     let s = r.w;
     let gap = s * (0.09 + 0.05 * on);
     let t = (s - gap) / 2.0;
@@ -868,7 +868,7 @@ impl View for BarView {
             let item = self.bar.items.iter().find(|i| i.key == key).cloned();
             let cfg = self.bar.cfg.clone();
             // Outside of the painting: these open other windows.
-            window::timer(0, false, move || act(&a, item.clone(), place, &cfg));
+            window::timer(0, false, move || act(&a, item.clone(), place, Skin::of_bar(&cfg)));
         }
     }
 
@@ -907,7 +907,10 @@ fn edge_of(m: &Mod) -> u32 {
 
 /// Shows, changes or takes away the bar, as the mods say.
 pub fn apply() {
-    let m = mods::load().into_iter().find(|m| m.id == mods::TASKBAR).filter(|m| m.is_enabled);
+    let all = mods::load();
+    let full = crate::desktop::chosen(&all).is_some();
+    // A full desktop brings its own bars.
+    let m = all.into_iter().find(|m| m.id == mods::TASKBAR).filter(|m| m.is_enabled && !full);
     if CFG.with(|c| *c.borrow() == m) && BARS.with(|b| b.borrow().is_empty()) == m.is_none() {
         return;
     }
@@ -915,7 +918,7 @@ pub fn apply() {
     watch_pointer(m.as_ref().is_some_and(|m| m.autohide));
     close_bars();
     let Some(m) = m else {
-        if was.is_some() {
+        if was.is_some() && !full {
             taskbar::show();
         }
         return;
@@ -948,6 +951,14 @@ pub fn apply() {
             Err(e) => crate::log(&format!("barra: {e}")),
         }
     }
+}
+
+pub fn set_places(v: Vec<(String, Place)>) {
+    PLACES.with(|p| *p.borrow_mut() = v);
+}
+
+pub fn is_on() -> bool {
+    CFG.with(|c| c.borrow().is_some())
 }
 
 /// Where one of the parts of the bar is on the main screen, to open its panel next to it.
@@ -1072,8 +1083,7 @@ fn auto_hide() {
     });
 }
 
-fn act(a: &Act, item: Option<Item>, place: Place, cfg: &Mod) {
-    let skin = Skin::of_bar(cfg);
+pub fn act(a: &Act, item: Option<Item>, place: Place, skin: Skin) {
     if !matches!(a, Act::Hover(_) | Act::Label(_) | Act::HoverEnd | Act::Volume(_)) {
         end_hover();
     }

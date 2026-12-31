@@ -3,6 +3,7 @@ pub mod apps;
 pub mod bar;
 pub mod control;
 pub mod desk;
+pub mod desktop;
 pub mod explorer;
 pub mod find;
 pub mod fx;
@@ -15,6 +16,7 @@ pub mod popup;
 pub mod preview;
 pub mod program;
 pub mod rules;
+pub mod saver;
 pub mod skin;
 pub mod small;
 pub mod start;
@@ -122,6 +124,7 @@ pub fn shutdown() {
     island::stop();
     explorer::stop();
     small::stop();
+    desktop::stop();
     bar::stop();
     if let Some(w) = walls::get() {
         w.stop();
@@ -147,6 +150,7 @@ pub fn order(v: Value) -> Value {
             }
         }
         "next" => next_wallpaper(),
+        "screensaver" => saver::show(false),
         "pause" => return json!({ "paused": rules::toggle() }),
         "settings" => {
             rules::reload();
@@ -185,6 +189,8 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     small::start();
     explorer::start();
     island::start();
+    desktop::start();
+    saver::start();
     tray::start(Settings::load().tray_icon && !desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed));
     let music = || {
         if let Some(w) = walls::get() {

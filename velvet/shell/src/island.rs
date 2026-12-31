@@ -783,7 +783,7 @@ fn line(ui: &mut Ui, id: ui::Id, r: Rect, v: f32, ink: Ink) -> Option<f32> {
 
 /// The bottom profile of pieces that touch, hanging from the edge: round corners, and hollow ones where they meet.
 /// Each piece: left, right, height, roundness.
-fn outline(run: &[(f32, f32, f32, f32)], s: f32) -> String {
+pub fn outline(run: &[(f32, f32, f32, f32)], s: f32) -> String {
     use std::fmt::Write;
     let mut d = String::with_capacity(400);
     // A quarter turn from (x,y): first along one axis, then the other. 0.58 is a little fuller than a circle.

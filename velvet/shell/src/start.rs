@@ -715,6 +715,9 @@ pub fn music_buttons(ui: &mut Ui, x: f32, y: f32, s: f32, playing: bool, ink: In
 
 /// Opens or closes it next to the start button.
 pub fn toggle() {
+    if crate::desktop::launch() {
+        return;
+    }
     let m = velvet_core::mods::load().into_iter().find(|m| m.id == velvet_core::mods::START).unwrap_or_default();
     let place = crate::bar::place_of("start");
     let skin = Skin::of_panel(&m);

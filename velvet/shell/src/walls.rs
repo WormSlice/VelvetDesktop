@@ -183,6 +183,8 @@ pub struct Walls {
     pub settings: RefCell<Settings>,
     /// Someone shows glass over a moving wallpaper and wants it live.
     pub live_glass: Cell<bool>,
+    /// The arrangement and wallpapers of the screensaver, while it shows its own.
+    pub instead: RefCell<Option<(i32, Vec<Entry>)>>,
     stale: Cell<u64>,
     /// Called when the picture behind the glass changes.
     on_backdrop: RefCell<Vec<Box<dyn Fn()>>>,
@@ -216,6 +218,7 @@ impl Walls {
             walls: Default::default(),
             settings: RefCell::new(Settings::load()),
             live_glass: Cell::new(false),
+            instead: Default::default(),
             stale: Cell::new(0),
             on_backdrop: Default::default(),
         });
@@ -325,8 +328,13 @@ impl Walls {
 
     /// Reads the layout and shows it. `animate` = the user just chose it.
     pub fn apply(&self, animate: bool) {
-        let s = self.settings.borrow().clone();
-        let list = layout::load();
+        let mut s = self.settings.borrow().clone();
+        let mut list = layout::load();
+        if let Some((a, l)) = &*self.instead.borrow() {
+            (s.arrangement, list) = (*a, l.clone());
+        } else if animate {
+            window::timer(3000, false, crate::saver::pictures);
+        }
         let walls = self.walls.borrow().clone();
         let open = |e: Option<&Entry>| -> Wallpaper { e.and_then(|e| resolve(&e.wallpaper)).unwrap_or_else(default_wallpaper) };
         let find = |m: &Monitor| layout::find(&list, &m.id, &m.name, m.primary);
@@ -560,6 +568,15 @@ impl Walls {
         if self.layer.borrow().is_some() {
             crate::desk::restore();
         }
+    }
+
+    /// A copy of what a monitor shows, retouched.
+    pub fn still(&self, m: &Monitor, a: Adjust) -> Option<Image> {
+        let (w, h) = (m.rect.w as u32, m.rect.h as u32);
+        let t = self.gpu.texture(w, h, false).ok()?;
+        let k = [1.0, 1.0, 0.0, 0.0, a.brightness, a.contrast, a.saturation, a.hue, 1.0, m.rect.w / m.rect.h, 0.5, 0.5, 0.0, 0.0, 0.0, a.blur * 0.03];
+        self.blit.draw(&self.gpu.rtv(&t).ok()?, w, h, &k, &[Some(self.gpu.srv(&self.picture_at(m)?).ok()?), None]);
+        Image::wrap(&self.gpu, t).ok()
     }
 
     pub fn picture_at(&self, m: &Monitor) -> Option<ID3D11Texture2D> {

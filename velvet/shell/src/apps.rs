@@ -195,8 +195,43 @@ fn load(path: &str, size: u32) -> Result<Pixels> {
         let b = f.GetImage(SIZE { cx: n, cy: n }, flags)?;
         let p = pixels(b);
         let _ = DeleteObject(b.into());
-        p.ok_or_else(windows_core::Error::empty)
+        p.map(|p| if size == 0 { unframe(p) } else { p }).ok_or_else(windows_core::Error::empty)
     }
+}
+
+/// Windows centres small old icons inside a white frame: only the icon is wanted.
+fn unframe(p: Pixels) -> Pixels {
+    let (w, h) = (p.w as usize, p.h as usize);
+    let solid = |x: usize, y: usize| p.data[(y * w + x) * 4 + 3] > 40;
+    let edge = |d: usize| [(w / 3, d), (w / 3, h - 1 - d), (d, h / 3), (w - 1 - d, h / 3)];
+    if w < 48 || h < 48 || !(0..3).any(|d| edge(d).iter().all(|q| solid(q.0, q.1))) || edge(6).iter().any(|q| solid(q.0, q.1)) {
+        return p;
+    }
+    let inside: Vec<(usize, usize)> = (6..h - 6).flat_map(|y| (6..w - 6).map(move |x| (x, y))).filter(|q| solid(q.0, q.1)).collect();
+    let (Some(x0), Some(x1)) = (inside.iter().map(|q| q.0).min(), inside.iter().map(|q| q.0).max()) else { return p };
+    let (y0, y1) = (inside.iter().map(|q| q.1).min().unwrap_or(0), inside.iter().map(|q| q.1).max().unwrap_or(0));
+    let n = (x1 - x0).max(y1 - y0) + 1;
+    let (left, top) = (((x0 + x1 + 1 - n) / 2).min(w - n), ((y0 + y1 + 1 - n) / 2).min(h - n));
+    let data = (top..top + n).flat_map(|y| p.data[(y * w + left) * 4..(y * w + left + n) * 4].iter().copied()).collect();
+    Pixels { w: n as u32, h: n as u32, data }
+}
+
+#[test]
+fn only_framed_icons_are_cut() {
+    let make = |frame: bool| {
+        let mut p = Pixels { w: 96, h: 96, data: vec![0; 96 * 96 * 4] };
+        for y in 0..96usize {
+            for x in 0..96usize {
+                let ring = x < 2 || y < 2 || x > 93 || y > 93;
+                if (frame && ring) || ((30..60).contains(&x) && (40..60).contains(&y)) {
+                    p.data[(y * 96 + x) * 4 + 3] = 255;
+                }
+            }
+        }
+        unframe(p)
+    };
+    assert_eq!((make(true).w, make(true).h, make(true).data.len()), (30, 30, 3600));
+    assert_eq!(make(false).w, 96);
 }
 
 pub fn pixels(b: HBITMAP) -> Option<Pixels> {

@@ -116,7 +116,7 @@ pub fn plain(s: &str) -> String {
 }
 
 /// How well a name answers, 0 = not at all. Both already plain.
-fn score(name: &str, q: &str) -> u32 {
+pub fn score(name: &str, q: &str) -> u32 {
     if name == q {
         return 100;
     }

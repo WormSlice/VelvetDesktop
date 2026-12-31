@@ -39,7 +39,7 @@ fn apply() {
     keys::CONTROL.store(control || full, Relaxed);
     keys::GUIDE.store(get(mods::GUIDE).is_some(), Relaxed);
     keys::OWN_BAR.store(get(mods::TASKBAR).is_some() || full, Relaxed);
-    let bits = get(mods::ON_TOP).is_some() as u32 | get(mods::SCREENFX).map_or(0, |m| if m.theme().contains("F1") { 8 } else { 2 }) | (get(mods::GLASSOS).is_some() as u32) << 2;
+    let bits = get(mods::ON_TOP).is_some() as u32 | get(mods::SCREENFX).map_or(0, |m| if m.theme().contains("F1") { 8 } else { 2 }) | (full as u32) << 2;
     if keys::WANTED.swap(bits, Relaxed) != bits {
         keys::wanted_changed();
     }
@@ -63,6 +63,7 @@ fn awake(m: Option<&Mod>) {
 pub fn hotkey(id: i32) {
     match id {
         1 => on_top(),
+        31 => crate::desktop::search(),
         11..=13 | 21..=23 => {
             use crate::fx::Effect::*;
             crate::fx::play([Sword, Hole, Dust][(id % 10 - 1) as usize]);

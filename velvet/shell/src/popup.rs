@@ -223,6 +223,13 @@ impl Menu {
     }
 }
 
+impl Menu {
+    /// Room for the icons, if any of them has one.
+    fn gutter(&self) -> f32 {
+        if self.entries.iter().any(|e| matches!(e, Entry::Item { glyph, on, .. } if *on || !glyph.is_empty()) || matches!(e, Entry::Title(_, Some(_)))) { 40.0 } else { 14.0 }
+    }
+}
+
 const MENU_FONT: Font = Font::ui(13.0);
 
 impl Panel for Menu {
@@ -238,7 +245,7 @@ impl Panel for Menu {
                 Entry::Line => 0.0,
             })
             .fold(110.0, f32::max);
-        ((w + 66.0).min(420.0), self.entries.iter().map(Entry::height).sum::<f32>() + 12.0)
+        ((w + 26.0 + self.gutter()).min(420.0), self.entries.iter().map(Entry::height).sum::<f32>() + 12.0)
     }
 
     fn paint(&mut self, ui: &mut Ui, r: Rect, skin: &Skin) {
@@ -255,6 +262,7 @@ impl Panel for Menu {
                 (Some(i), false) => (i + n - 1) % n,
             }]);
         }
+        let gutter = self.gutter() - 2.0;
         let mut b = r.inset(6.0);
         for (i, e) in self.entries.iter().enumerate() {
             let l = b.cut_top(e.height());
@@ -275,7 +283,7 @@ impl Panel for Menu {
                     ui.c.fill(l, 8.0, ink.text.fade(0.11 * h));
                     let g = if *on { "\u{E73E}" } else { glyph };
                     ui.c.icon(g, rect(l.x + 9.0, l.y, 18.0, l.h), 14.0, if *on { ink.accent } else { ink.text.fade(0.85) });
-                    ui.c.text(text, rect(l.x + 38.0, l.y, l.w - 48.0, l.h), &MENU_FONT, ink.text, Align::Left, VAlign::Middle);
+                    ui.c.text(text, rect(l.x + gutter, l.y, l.w - gutter - 10.0, l.h), &MENU_FONT, ink.text, Align::Left, VAlign::Middle);
                     ui.c.text(hint, rect(l.x, l.y, l.w - 12.0, l.h), &MENU_FONT, ink.faint(), Align::Right, VAlign::Middle);
                     if a.clicked || (self.at == Some(i) && ui.key(VK_RETURN.0)) {
                         run = Some(f.clone());

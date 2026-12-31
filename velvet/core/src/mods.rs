@@ -117,6 +117,12 @@ pub const CONTROL_THEMES: &[&str] =
 pub const EXPLORER_TONES: &[&str] = &["Negro", "Grafito", "Azul noche", "Morado", "Vino"];
 pub const PALETTES: &[&str] = &["Negro", "Grafito", "Medianoche", "Aurora", "Océano", "Bosque", "Atardecer", "Blanco"];
 
+/// Accents of Escritorio Velvet.
+pub const ACCENTS: &[(&str, &str)] = &[
+    ("Del tema", ""), ("Coral", "#FF6A45"), ("Malva", "#B79CFF"), ("Rosa", "#FF8FB3"), ("Rojo", "#FF5F6D"), ("Melocotón", "#FFA26B"),
+    ("Amarillo", "#F7C948"), ("Verde", "#5ED39A"), ("Turquesa", "#4FD1C5"), ("Azul", "#6AA7FF"),
+];
+
 pub const CATALOG: &[Info] = &[
     Info {
         on: true,

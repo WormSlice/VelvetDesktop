@@ -231,6 +231,11 @@ impl Canvas {
         self.push(Matrix3x2 { m11: k, m12: 0.0, m21: 0.0, m22: k, m31: cx - cx * k, m32: cy - cy * k });
     }
 
+    /// Upside down, inside a height.
+    pub fn flip(&mut self, h: f32) {
+        self.push(Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: -1.0, m31: 0.0, m32: h });
+    }
+
     pub fn rotate(&mut self, degrees: f32, cx: f32, cy: f32) {
         self.push(Matrix3x2::rotation_around(degrees, v(cx, cy)));
     }

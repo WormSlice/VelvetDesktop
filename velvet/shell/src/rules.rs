@@ -43,6 +43,10 @@ pub fn set_locked(on: bool) {
     check();
 }
 
+pub fn is_locked() -> bool {
+    LOCKED.with(|l| l.get())
+}
+
 /// The screensaver shows the wallpaper itself: it must keep moving.
 pub fn set_screensaver(on: bool) {
     SAVER.with(|l| l.set(on));

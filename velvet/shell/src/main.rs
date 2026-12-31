@@ -5,7 +5,7 @@ use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
 use windows_core::HSTRING;
 
-/// velvet.exe [--quit | --next | --pause | --state | --set <wallpaper>] [--test]
+/// velvet.exe [--quit | --next | --pause | --screensaver | --state | --set <wallpaper>] [--test]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(p) = args.iter().position(|a| a == "--guard").and_then(|i| args.get(i + 1)?.parse().ok()) {
@@ -18,6 +18,8 @@ fn main() {
         Some(json!({ "do": "next" }))
     } else if has("--pause") {
         Some(json!({ "do": "pause" }))
+    } else if has("--screensaver") {
+        Some(json!({ "do": "screensaver" }))
     } else if has("--state") {
         Some(json!({ "do": "state" }))
     } else {
