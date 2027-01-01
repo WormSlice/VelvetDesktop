@@ -13,8 +13,10 @@ fn name() -> HSTRING {
 /// velvet.exe [--quit | --next | --pause | --screensaver | --state | --set <wallpaper> | --open <start, control or search>] [--test]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(p) = args.iter().position(|a| a == "--guard").and_then(|i| args.get(i + 1)?.parse().ok()) {
-        return velvet_shell::taskbar::guard(p);
+    if let [a, pid, auto] = &args[..]
+        && a == "--guard"
+    {
+        return velvet_shell::taskbar::guard(pid.parse().unwrap_or(0), auto == "true");
     }
     let has = |a: &str| args.iter().any(|x| x == a);
     let order = if has("--quit") {

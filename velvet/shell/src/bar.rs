@@ -1001,7 +1001,7 @@ fn close_bars() {
 pub fn stop() {
     close_bars();
     CFG.with(|c| *c.borrow_mut() = None);
-    taskbar::show();
+    taskbar::leave();
 }
 
 pub fn start() {

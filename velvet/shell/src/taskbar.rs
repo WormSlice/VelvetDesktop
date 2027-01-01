@@ -1,6 +1,7 @@
 //! Windows' own bar: hidden while ours is on, and always given back, also after a crash.
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use velvet_gfx::{Rect, window};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
@@ -16,8 +17,15 @@ struct Before {
     was_auto_hide: bool,
 }
 
+/// On the way out: nothing hides it again.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
 thread_local! {
     static GUARD: Cell<Option<u64>> = const { Cell::new(None) };
+    /// As it was before us, also in memory: the file can disappear.
+    static BEFORE: Cell<bool> = const { Cell::new(false) };
+    /// The copy that watches over this one while the bar is hidden.
+    static WATCHER: RefCell<Option<std::process::Child>> = const { RefCell::new(None) };
     static BARS: RefCell<Vec<isize>> = Default::default();
 }
 
@@ -51,7 +59,7 @@ pub fn place() -> Option<(u32, f32)> {
 }
 
 pub fn hide() {
-    if crate::desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed) || GUARD.with(|g| g.get()).is_some() {
+    if LEAVING.load(Relaxed) || crate::desk::DETACHED.load(Relaxed) || GUARD.with(|g| g.get()).is_some() {
         return;
     }
     unsafe {
@@ -59,9 +67,8 @@ pub fn hide() {
         let mut d = data(tray);
         let auto = SHAppBarMessage(ABM_GETSTATE, &mut d) & ABS_AUTOHIDE as usize != 0;
         // A file left by a crash holds the real state from before.
-        if !velvet_core::data_dir().join(FILE).exists() {
-            let _ = velvet_core::save(FILE, &Before { was_auto_hide: auto });
-        }
+        remember(auto);
+        BEFORE.set(velvet_core::load::<Before>(FILE).was_auto_hide);
         d.lParam = LPARAM(ABS_AUTOHIDE as isize);
         SHAppBarMessage(ABM_SETSTATE, &mut d);
     }
@@ -70,7 +77,9 @@ pub fn hide() {
     GUARD.with(|g| g.set(Some(window::timer(400, true, keep_hidden))));
     // If this program dies, another copy of it puts Windows' bar back.
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).args(["--guard", &std::process::id().to_string()]).spawn();
+        let auto = BEFORE.get().to_string();
+        let child = std::process::Command::new(exe).args(["--guard", &std::process::id().to_string(), &auto]).spawn();
+        WATCHER.with(|w| *w.borrow_mut() = child.ok());
     }
 }
 
@@ -87,46 +96,70 @@ fn keep_hidden() {
 pub fn show() {
     if let Some(t) = GUARD.with(|g| g.take()) {
         window::stop_timer(t);
+        remember(BEFORE.get());
         give_back();
+        if let Some(mut w) = WATCHER.with(|w| w.borrow_mut().take()).filter(|_| !LEAVING.load(Relaxed)) {
+            let _ = w.kill();
+        }
     }
 }
 
-/// Undoes `hide`, whoever did it.
+/// Writes how it was, unless it is already written.
+fn remember(was_auto_hide: bool) {
+    if !velvet_core::data_dir().join(FILE).exists() {
+        let _ = velvet_core::save(FILE, &Before { was_auto_hide });
+    }
+}
+
+/// The program ends: the bar goes back for good.
+pub fn leave() {
+    LEAVING.store(true, Relaxed);
+    show();
+    give_back();
+}
+
+/// Undoes `hide`, whoever did it. The bar is shown even if the file is gone: another copy may have taken it, and a
+/// person without a taskbar has nothing to get it back with.
 pub fn give_back() {
-    let path = velvet_core::data_dir().join(FILE);
-    if !path.exists() {
+    if crate::desk::DETACHED.load(Relaxed) {
         return;
     }
-    let b: Before = velvet_core::load(FILE);
+    let path = velvet_core::data_dir().join(FILE);
+    let before = path.exists().then(|| velvet_core::load::<Before>(FILE));
     for (i, h) in windows_bars().into_iter().enumerate() {
         unsafe {
-            if i == 0 {
+            if let (0, Some(b)) = (i, &before) {
                 let mut d = data(h);
                 d.lParam = LPARAM(if b.was_auto_hide { ABS_AUTOHIDE as isize } else { 0 });
                 SHAppBarMessage(ABM_SETSTATE, &mut d);
             }
-            let _ = ShowWindow(h, SW_SHOWNA);
+            if !IsWindowVisible(h).as_bool() {
+                let _ = ShowWindow(h, SW_SHOWNA);
+            }
         }
     }
     let _ = std::fs::remove_file(path);
 }
 
-/// `velvet.exe --guard <pid>`: waits for that program to end and cleans up if it could not.
-pub fn guard(pid: u32) {
+/// `velvet.exe --guard <pid> <auto>`: waits for that program to end, in order or not, and makes sure the bar is back.
+pub fn guard(pid: u32, auto: bool) {
+    let mut code = 1;
     unsafe {
         if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
             WaitForSingleObject(p, INFINITE);
-            let mut code = 1;
-            if GetExitCodeProcess(p, &mut code).is_ok() && code == 0 {
-                // It left in order: everything is already back.
-                return;
-            }
+            let _ = GetExitCodeProcess(p, &mut code);
         }
+    }
+    for i in 0..2 {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
         // An update or restart starts another copy, which takes over.
-        std::thread::sleep(std::time::Duration::from_millis(1500));
-        if crate::pipe::ask(&serde_json::json!({ "do": "state" })).is_none() {
-            give_back();
+        if crate::pipe::ask(&serde_json::json!({ "do": "state" })).is_some() {
+            return;
         }
+        if code != 0 && i == 0 {
+            remember(auto);
+        }
+        give_back();
     }
 }
 
@@ -149,7 +182,7 @@ pub fn reserve(h: HWND, screen: Rect, edge: u32, size: f32) -> Rect {
         _ => rc.top = rc.bottom - n,
     };
     cut(&mut d.rc);
-    if crate::desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed) {
+    if crate::desk::DETACHED.load(Relaxed) {
         return crate::monitors::from_win(&d.rc);
     }
     unsafe {
