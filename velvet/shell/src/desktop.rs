@@ -23,12 +23,14 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows_core::{HSTRING, w};
 
+pub mod views;
+
 /// Material and colours, the same for every piece.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     pub velvet: bool,
     pub dark: bool,
-    solid: f32,
+    pub solid: f32,
     pub base: Color,
     pub accent: Color,
 }
@@ -56,13 +58,15 @@ impl Style {
         }
     }
 
-    fn glass(&self) -> GlassStyle {
-        let (tint, face) = if self.dark { (Color::hex(0x14151A).a(0.34), Face::Dark) } else { (Color::WHITE.a(0.30), Face::Light) };
-        GlassStyle::REGULAR.solid(self.solid).tint(tint).face(face)
+    /// The glass of this desktop at that opacity; `size` is the short side of what it is for.
+    pub fn glass(&self, v: f32, size: f32) -> GlassStyle {
+        let (c, face) = if self.dark { (Color::hex(0x14151A), Face::Dark) } else { (Color::WHITE, Face::Light) };
+        // Almost clear, what reads on it depends on the wallpaper and no longer on the theme.
+        GlassStyle { face: (v > 0.3).then_some(face), ..GlassStyle::REGULAR }.sized(size).solid(v).tint(c.a(0.62 * v))
     }
 
     pub fn skin(&self) -> Skin {
-        if self.velvet { Skin::Solid(self.base) } else { Skin::Glass(GlassStyle { ..self.glass() }.sized(300.0)) }
+        if self.velvet { Skin::Solid(self.base) } else { Skin::Glass(self.glass(self.solid, 300.0)) }
     }
 }
 
@@ -126,6 +130,7 @@ impl Top {
         }
         right.push(("network".into(), Piece::Icon(bar::net_glyph(s))));
         right.push(("volume".into(), Piece::Icon(bar::volume_glyph(s.volume, s.muted))));
+        right.push(("windows".into(), Piece::Icon("\u{E7C4}")));
         right.push(("search".into(), Piece::Icon("\u{E721}")));
         right.push(("quick".into(), Piece::Icon("\u{E9E9}")));
         right.push(("clock".into(), Piece::Text(format!("{}   {}", s.date, s.time), 600)));
@@ -139,11 +144,11 @@ impl Top {
             }
             self.style.base.ink()
         } else {
-            let px = ui.c.scale;
-            let under = rect(ui.c.origin.0, ui.c.origin.1, full.w * px, full.h * px);
-            let light = ui.c.backdrop.as_ref().is_some_and(|b| b.brightness(under) > 0.6);
-            let ink = if light { Color::hex(0x101014) } else { Color::WHITE };
-            ui.c.fill(full, 0.0, velvet_gfx::canvas::Paint::down(full, ink.ink().a(0.26), ink.ink().a(0.0)));
+            // A strip of glass from side to side, with its edges out of sight.
+            let (v, flat) = (self.style.solid, GlassStyle { refraction: 0.0, dispersion: 0.0, specular: 0.0, rim: 0.0, rim_shade: 0.0, edge: 0.0, shadow: (0.0, 1.0, 0.0), ..self.style.glass(self.style.solid, 160.0) });
+            let ink = ui.c.glass(rect(-40.0, -40.0, full.w + 80.0, full.h + 40.0), 0.0, &flat);
+            ui.c.fill(full, 0.0, velvet_gfx::canvas::Paint::down(full, ink.ink().a(0.22 * (1.0 - v)), ink.ink().a(0.0)));
+            ui.c.fill(rect(0.0, full.h - 1.0, full.w, 1.0), 0.0, ink.fade(0.10 * v));
             ink
         };
         let ink = Ink::new(ink, self.style.accent);
@@ -209,7 +214,7 @@ impl Top {
 }
 
 fn is_menu(key: &str) -> bool {
-    matches!(key, "logo" | "app" | "battery") || MENUS.contains(&key)
+    matches!(key, "logo" | "app") || MENUS.contains(&key)
 }
 
 /// What each name of the bar opens. The keys go to the program that was in front.
@@ -295,14 +300,9 @@ pub fn entries(key: &str, app: &str, target: isize) -> Vec<Entry> {
             keys("Ajustar a la izquierda", "Win ←", &[VK_LWIN, VK_LEFT]),
             keys("Ajustar a la derecha", "Win →", &[VK_LWIN, VK_RIGHT]),
             Entry::Line,
-            keys("Vista de tareas", "Win Tab", &[VK_LWIN, VK_TAB]),
+            item("Ver todas las ventanas", "", Rc::new(views::overview)),
             keys("Mostrar el escritorio", "Win D", &[VK_LWIN, VK_D]),
         ],
-        "battery" => {
-            let (b, c) = crate::sys::pc::battery();
-            let t = format!("Batería {:.0} %{}", b.unwrap_or(0.0) * 100.0, if c { ", conectada" } else { "" });
-            vec![Entry::Title(t, None), Entry::Line, open("Opciones de batería", "ms-settings:batterysaver")]
-        }
         _ => vec![keys(&format!("Ayuda de {app}"), "F1", &[VK_F1]), open("Consejos de Windows", "ms-get-started:")],
     }
 }
@@ -413,7 +413,7 @@ impl Dock {
             self.style.base.ink()
         } else {
             ui.c.shadow(p, thick * 0.34, 22.0, 6.0, Color::BLACK.a(0.22));
-            ui.c.glass(p, thick * 0.34, &self.style.glass())
+            ui.c.glass(p, thick * 0.34, &self.style.glass(self.style.solid, 60.0))
         };
         let top = if k > 0.01 { p.y - self.size * 0.5 - 40.0 } else { p.y };
         ui.shapes.push((rect(p.x - 18.0, top - 8.0, p.w + 36.0, full.h - top + 8.0), 0.0));
@@ -516,7 +516,7 @@ impl Dock {
                         ui.c.fill(l, 9.0, c);
                         c.ink()
                     }
-                    Skin::Glass(_) => ui.c.glass(l, 10.0, &self.style.glass().solid(0.8)),
+                    Skin::Glass(_) => ui.c.glass(l, 10.0, &self.style.glass(0.85, 44.0)),
                 };
                 ui.c.text(&name, l, &f, ink, Align::Center, VAlign::Middle);
                 ui.c.unlayer();
@@ -594,8 +594,8 @@ impl Grid {
         let (cols, rows) = (((full.w - 160.0) / 172.0).floor().clamp(4.0, 8.0) as usize, ((full.h - 230.0) / 142.0).floor().clamp(2.0, 6.0) as usize);
         let per = cols * rows;
         // The wallpaper, out of focus.
-        let g = self.style.glass().solid(0.62);
-        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { tint: g.tint.a(g.tint.a + 0.12), refraction: 0.0, rim: 0.0, specular: 0.0, ..g });
+        let g = self.style.glass(0.35 + 0.5 * self.style.solid, 300.0);
+        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { refraction: 0.0, rim: 0.0, specular: 0.0, ..g });
         let ink = Ink::new(text, self.style.accent);
         let ground = ui.area(ui::id("ground"), full);
 
@@ -762,10 +762,14 @@ fn press(key: &str, place: Place, target: isize, app: &str) {
     let skin = LIVE.with(|l| l.borrow().as_ref().map(|l| l.style.skin()));
     let Some(skin) = skin else { return };
     match key {
-        "network" | "quick" | "volume" => crate::control::toggle(place),
+        "quick" => crate::control::toggle(place),
+        "network" => crate::control::section(place, "network", 0),
+        "volume" => crate::control::section(place, "volume", 1),
+        "battery" => crate::control::section(place, "battery", 4),
+        "windows" => views::overview(),
         "search" => search(),
         "hidden" => taskbar::open_hidden_icons(),
-        "clock" => tasks::press(&[VK_LWIN, VK_N]),
+        "clock" => views::today(place),
         k if is_menu(k) => {
             // The menu opens from the left end of its name.
             let mut v = entries(k, app, target);
@@ -872,17 +876,26 @@ pub fn launch() -> bool {
         return true;
     }
     popup::close_all();
+    cover("Aplicaciones", &mon, 1.06, Box::new(GridView(Grid::new(style))));
+    true
+}
+
+/// Something that takes the whole screen for a moment.
+fn cover(title: &str, mon: &Monitor, from: f32, view: Box<dyn View>) {
     let kind = Kind::Overlay { topmost: true, activate: true, click_through: false };
-    match Window::new(&crate::gpu(), "Aplicaciones", kind, mon.rect, Box::new(GridView(Grid::new(style)))) {
+    match Window::new(&crate::gpu(), title, kind, mon.rect, view) {
         Ok(win) => {
             tasks::let_others_come_forward();
             win.show(true);
-            win.enter((0.0, 0.0), 1.06, 0.22);
+            win.enter((0.0, 0.0), from, 0.22);
             GRID.with(|g| *g.borrow_mut() = Some(win));
         }
-        Err(e) => crate::log(&format!("aplicaciones: {e}")),
+        Err(e) => crate::log(&format!("{title}: {e}")),
     }
-    true
+}
+
+pub fn redraw_cover() {
+    GRID.with(|g| g.borrow().iter().for_each(|w| w.redraw()));
 }
 
 /// Alt+Space: a field in the upper third, with the answers under it.
@@ -891,6 +904,11 @@ pub fn search() {
     let m = Mod { selected_theme: Some("Solo búsqueda".into()), ..Default::default() };
     let anchor = rect(mon.rect.cx(), mon.rect.y + mon.rect.h * 0.2, 1.0, 1.0);
     popup::toggle("search", Place { anchor, edge: 1, gap: 0.0 }, style.skin(), Box::new(Start::new(&m)));
+}
+
+/// The look of the one that is on.
+pub fn style() -> Option<Style> {
+    LIVE.with(|l| l.borrow().as_ref().map(|l| l.style))
 }
 
 /// Whether one of the two is on.

@@ -25,6 +25,11 @@ pub fn get() -> Net {
     NET.with(|n| n.borrow().clone())
 }
 
+/// An invented one, for previews and the pictures for review.
+pub fn set_sample() {
+    NET.with(|n| *n.borrow_mut() = Net { online: true, wifi: Some(4), name: "Casa".into(), wifi_on: Some(true), bluetooth_on: Some(true) });
+}
+
 pub fn start() {
     refresh();
     let _ = NetworkInformation::NetworkStatusChanged(&NetworkStatusChangedEventHandler::new(|_| {

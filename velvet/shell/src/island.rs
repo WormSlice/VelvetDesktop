@@ -13,7 +13,7 @@ use velvet_core::island::{Island, Pod};
 use velvet_gfx::canvas::Paint;
 use velvet_gfx::controls::{Ink, Scroll};
 use velvet_gfx::window::{self, Kind, View, Window};
-use velvet_gfx::{Align, Color, Font, GlassStyle, Image, Rect, Ui, VAlign, rect, ui};
+use velvet_gfx::{Align, Color, Face, Font, GlassStyle, Image, Rect, Ui, VAlign, rect, ui};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -107,6 +107,8 @@ pub struct View_ {
     /// For the reviewing pictures.
     pub force: Option<State>,
     tall: bool,
+    /// The glass shows its light face.
+    light: Option<bool>,
 }
 
 struct Live {
@@ -136,7 +138,23 @@ impl View_ {
             state: State::Idle,
             force: None,
             tall: false,
+            light: None,
         }
+    }
+
+    /// Light or dark glass, by what is behind the island at rest: opening a piece never changes the colour of the whole.
+    fn lit(&mut self, ui: &Ui) -> Face {
+        let (s, o) = (ui.c.scale, ui.c.origin);
+        let strip = rect(ui.c.w / 2.0 - 130.0, 0.0, 260.0, BAR);
+        let b = ui.c.backdrop.as_ref().map_or(0.0, |b| b.brightness(rect(o.0 + strip.x * s, o.1 + strip.y * s, strip.w * s, strip.h * s)));
+        // It takes a clear change to turn: videos move around the middle.
+        let light = b > match self.light {
+            None => 0.5,
+            Some(true) => 0.42,
+            Some(false) => 0.58,
+        };
+        self.light = Some(light);
+        if light { Face::Light } else { Face::Dark }
     }
 
     /// For the reviewing pictures.
@@ -343,7 +361,7 @@ impl View_ {
         }
         let mut text = if (c1.luma() + c2.luma()) / 2.0 > 0.62 { Color::hex(0x141418) } else { Color::WHITE };
         if glass {
-            let g = GlassStyle { merge: 26.0, ..GlassStyle::REGULAR.solid(self.cfg.glass_opacity as f32 / 100.0) };
+            let g = GlassStyle { merge: 26.0, face: Some(self.lit(ui)), ..GlassStyle::REGULAR.solid(self.cfg.glass_opacity as f32 / 100.0) };
             let shapes: Vec<(Rect, f32)> = pieces.iter().map(|p| (rect(p.r.x, -40.0, p.r.w, p.r.h + 40.0), p.k)).collect();
             text = ui.c.glass_group(&shapes, &g);
         } else {

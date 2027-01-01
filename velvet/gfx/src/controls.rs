@@ -317,10 +317,14 @@ impl Ui {
             out = Some((value + self.wheel * 0.05).clamp(0.0, 1.0));
         }
         let v = out.unwrap_or(value).clamp(0.0, 1.0);
-        let shown = if a.held { v } else { self.spring(ui::id((id, "v")), v, 0.2, 1.0) };
-        if a.held {
-            self.spring(ui::id((id, "v")), v, 0.01, 1.0);
-        }
+        let key = ui::id((id, "v"));
+        let shown = if a.held {
+            // The mark is where the finger is, and stays there when it lets go.
+            self.keep(key, v);
+            v
+        } else {
+            self.spring(key, v, 0.2, 1.0).clamp(0.0, 1.0)
+        };
         let h = self.on(ui::id((id, "h")), a.hover || a.held);
         let line = rect(x0, r.cy() - 2.0, w, 4.0);
         self.c.fill(line, 2.0, ink.text.fade(0.16));

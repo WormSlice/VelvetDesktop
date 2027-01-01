@@ -89,6 +89,7 @@ fn sample_world(gpu: &std::rc::Rc<velvet_gfx::Gpu>) {
     d.music.cover = scenes::find("dunes").and_then(|s| scenes::Player::new(gpu, s).ok()?.still(360, 360, &d).ok());
     world::update(Topic::Config, |w| *w = d);
     velvet_shell::control::set_brightness_shown(Some(0.7));
+    velvet_shell::sys::net::set_sample();
 }
 
 impl App {

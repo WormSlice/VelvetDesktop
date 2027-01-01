@@ -6,7 +6,7 @@ use velvet_gfx::{Align, Color, Font, Image, Rect, Response, Ui, VAlign, rect, ui
 mod life;
 mod sound;
 mod time;
-pub use life::bin;
+pub use life::{bin, weather_icon};
 pub use time::time_words;
 
 /// What the person did on a widget, for the desktop to carry out.

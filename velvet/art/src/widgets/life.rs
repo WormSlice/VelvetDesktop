@@ -144,7 +144,7 @@ pub fn sky(x: &mut Cx) {
 }
 
 /// Small flat drawing of the weather, one colour.
-fn mini(c: &Canvas, code: u32, day: bool, x: f32, y: f32, k: f32, ink: Color, sun: Color) {
+pub fn weather_icon(c: &Canvas, code: u32, day: bool, x: f32, y: f32, k: f32, ink: Color, sun: Color) {
     let kind = sky_of(code).0;
     let disc = |cx: f32, cy: f32, r: f32| {
         c.circle(cx, cy, r, if day { sun } else { ink });
@@ -193,7 +193,7 @@ pub fn days(x: &mut Cx) {
         let cx = (i as f32 + 0.5) * step;
         let name = if i == 0 { "Hoy".into() } else { cap(&crate::Clock::DAYS[d.0 as usize % 7].chars().take(3).collect::<String>()) };
         x.text(&name, cx, 0.0, &Font::new(DISPLAY, 16.0, 600), if i == 0 { x.accent } else { x.ink.fade(0.8) }, Align::Center);
-        mini(&x.ui.c, d.3, true, cx, 48.0, 1.15, x.ink, SUN);
+        weather_icon(&x.ui.c, d.3, true, cx, 48.0, 1.15, x.ink, SUN);
         let y = |t: f32| 176.0 - (t - lo) / (hi - lo).max(1.0) * 62.0;
         x.ui.c.line(cx, y(d.2), cx, y(d.1), 5.0, Paint::Linear((0.0, 112.0), (0.0, 178.0), vec![(0.0, x.accent), (1.0, Color::hex(0x5BB8F5))]));
         x.text(&format!("{:.0}°", d.2), cx + 2.0, y(d.2) - 27.0, &Font::new(DISPLAY, 16.0, 600), x.ink, Align::Center);
@@ -217,7 +217,7 @@ pub fn hours(x: &mut Cx) {
         x.ui.c.circle(p.0, p.1, if i == 0 { 6.0 } else { 3.6 }, x.ink);
         x.text(&format!("{:.0}°", d.1), p.0 + 2.0, p.1 - 32.0, &Font::new(DISPLAY, 16.0, 600), x.ink, Align::Center);
         let day = d.0 as u32 * 60 >= w.sunrise && (d.0 as u32 * 60) < w.sunset;
-        mini(&x.ui.c, d.2, day, p.0, 142.0, 0.8, x.ink.fade(0.9), SUN);
+        weather_icon(&x.ui.c, d.2, day, p.0, 142.0, 0.8, x.ink.fade(0.9), SUN);
         x.text(&if i == 0 { "Ahora".into() } else { format!("{}:00", d.0) }, p.0, 164.0, &Font::new(DISPLAY, 14.0, 500), x.ink.fade(0.75), Align::Center);
     }
     x.after(600.0);

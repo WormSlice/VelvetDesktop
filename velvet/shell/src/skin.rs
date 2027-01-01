@@ -41,12 +41,17 @@ impl Skin {
 
     /// 0 clear .. 1 nearly solid.
     pub fn glass(solid: f32, tint: Option<Color>) -> Skin {
-        // Text has to read over any wallpaper: panels never get as clear as the bar.
-        let g = GlassStyle::REGULAR.solid(0.45 + solid * 0.5).sized(300.0);
-        Skin::Glass(match tint {
-            Some(c) => g.tint(c.a(0.72)),
-            None => g,
-        })
+        Skin::Glass(GlassStyle::REGULAR.sized(300.0).solid(solid).dye(tint, solid))
+    }
+
+    /// A plain colour that also lets the wallpaper through, as much as the person wants.
+    pub fn plain(c: Color, solid: f32) -> Skin {
+        if solid > 0.97 {
+            return Skin::Solid(c);
+        }
+        let g = GlassStyle { refraction: 0.0, rim: 0.05, rim_shade: 0.0, ..GlassStyle::REGULAR }.sized(300.0).solid(solid).tint(c.a(0.06 + 0.92 * solid.powf(0.8)));
+        // Almost without colour, what reads on it depends on the wallpaper.
+        Skin::Glass(GlassStyle { face: (solid > 0.2).then_some(if c.luma() > 0.5 { Face::Light } else { Face::Dark }), ..g })
     }
 
     pub fn face(self, f: Option<Face>) -> Skin {

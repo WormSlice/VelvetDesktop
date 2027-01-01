@@ -25,6 +25,7 @@ fn main() -> velvet_gfx::Result<()> {
         *d = s;
     });
     control::set_brightness_shown(Some(0.7));
+    sys::net::set_sample();
     let warm = |f: &dyn Fn()| f();
     warm(&|| {
         for p in start::pins() {
@@ -96,6 +97,28 @@ fn main() -> velvet_gfx::Result<()> {
             }
         });
         let mut c: Vec<_> = CONTROL_THEMES.iter().map(|t| (*t, Control::new(&Mod { selected_theme: Some(t.to_string()), glass_blur: 45, ..Default::default() }, 960.0))).collect();
+        // Those of other systems: as they come, and with the colour and the opacity changed.
+        let styles: Vec<&str> = CONTROL_THEMES.iter().copied().filter(|t| t.starts_with("Estilo")).collect();
+        for (name, color, v) in [("estilos", "", 85), ("estilos-otros", "alt", 50), ("estilos-claros", "", 0)] {
+            let mut e: Vec<_> = styles
+                .iter()
+                .map(|t| {
+                    let other = if color.is_empty() { "" } else if matches!(*t, "Estilo macOS" | "Estilo Galaxy") { "#1C1D22" } else { "#F3F4F7" };
+                    Control::new(&Mod { selected_theme: Some(t.to_string()), bar_color: other.into(), glass_blur: v, ..Default::default() }, 960.0)
+                })
+                .collect();
+            shot(name, 1560.0, 1320.0, &mut |ui| {
+                for (i, c) in e.iter_mut().enumerate() {
+                    let (x, y) = [(20.0, 40.0), (400.0, 40.0), (830.0, 40.0), (20.0, 640.0), (460.0, 640.0), (900.0, 700.0)][i];
+                    ui.scope = i as u64 + 1;
+                    title(ui, styles[i], x, y - 24.0);
+                    popup::preview(ui, c, &Skin::glass(0.5, None), x, y);
+                }
+            });
+        }
+        c.retain(|c| !c.0.starts_with("Estilo"));
+        let order = ["Liquid Glass", "Liquid Glass Burbujas", "Mosaico", "Velvet", "Grafito", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral"];
+        c.sort_by_key(|c| order.iter().position(|o| *o == c.0));
         shot("control", 2060.0, 1160.0, &mut |ui| {
             for (i, (n, c)) in c.iter_mut().enumerate() {
                 let (x, y) = [(30.0, 40.0), (420.0, 40.0), (810.0, 40.0), (30.0, 580.0), (460.0, 580.0), (860.0, 580.0), (1240.0, 580.0), (1240.0, 40.0), (1660.0, 40.0)][i];

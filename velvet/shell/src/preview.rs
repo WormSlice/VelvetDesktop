@@ -45,7 +45,7 @@ pub fn has_mouse() -> bool {
 
 /// Keeps how a window looks as it goes away, for when it is minimized.
 pub fn keep(h: isize) {
-    if let Some(p) = shoot(HWND(h as _))
+    if let Some(p) = shoot(HWND(h as _), PICTURE)
         && let Ok(i) = Image::from_pixels(&crate::gpu(), &p)
     {
         SHOTS.with(|s| s.borrow_mut().insert(h, i));
@@ -53,13 +53,46 @@ pub fn keep(h: isize) {
 }
 
 /// What a window shows right now, small. Minimized windows have nothing to give.
-fn shoot(h: HWND) -> Option<Pixels> {
+fn shoot(h: HWND, size: (f32, f32)) -> Option<Pixels> {
     let f = crate::wins::frame(h);
     if f.w < 40.0 || f.h < 40.0 {
         return None;
     }
-    let k = (PICTURE.0 * 2.0 / f.w).max(PICTURE.1 * 2.0 / f.h).min(1.0);
+    let k = (size.0 * 2.0 / f.w).max(size.1 * 2.0 / f.h).min(1.0);
     draw(h, f, k)
+}
+
+/// The last picture taken of a window.
+pub fn shot(h: isize) -> Option<Image> {
+    SHOTS.with(|s| s.borrow().get(&h).cloned())
+}
+
+/// Takes them all at once and goes on when they are ready, or after a moment if some program does not answer.
+pub fn shoot_all(list: Vec<isize>, size: (f32, f32), then: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let n = list.len();
+        for h in list {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let p = unsafe { !windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow(HWND(h as _)).as_bool() }.then(|| shoot(HWND(h as _), (size.0 / 2.0, size.1 / 2.0))).flatten();
+                post(move || {
+                    if let Some(i) = p.and_then(|p| Image::from_pixels(&crate::gpu(), &p).ok()) {
+                        SHOTS.with(|s| s.borrow_mut().insert(h, i));
+                        crate::desktop::redraw_cover();
+                    }
+                });
+                let _ = tx.send(());
+            });
+        }
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        for _ in 0..n {
+            if rx.recv_timeout(end.saturating_duration_since(std::time::Instant::now())).is_err() {
+                break;
+            }
+        }
+        post(then);
+    });
 }
 
 /// The part `r` of the screen of a window, even if others cover it.
@@ -119,7 +152,7 @@ impl Panel for Previews {
             if hs.len() <= 5 && !hs.is_empty() {
                 std::thread::spawn(move || {
                     for h in hs {
-                        if let Some(p) = shoot(HWND(h as _)) {
+                        if let Some(p) = shoot(HWND(h as _), PICTURE) {
                             post(move || {
                                 if let Ok(i) = Image::from_pixels(&crate::gpu(), &p) {
                                     SHOTS.with(|s| s.borrow_mut().insert(h, i));

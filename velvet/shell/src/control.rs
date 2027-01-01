@@ -1,4 +1,4 @@
-//! The control centre: network, sound, brightness, music and shortcuts, in nine looks.
+//! The control centre: network, sound, brightness, music and shortcuts, in fifteen looks.
 use crate::bar::{battery, volume_glyph};
 use crate::popup::{self, Panel, Place};
 use crate::skin::{self, Skin};
@@ -10,12 +10,22 @@ use velvet_gfx::controls::Ink;
 use velvet_gfx::ui::Id;
 use velvet_gfx::{Align, Color, Font, GlassStyle, Rect, Ui, VAlign, rect, ui, window};
 
+mod looks;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Shape {
     Grid,
     Bubbles,
     Bento,
     List,
+    Mac,
+    Gnome,
+    Kde,
+    Android,
+    Galaxy,
+    Iphone,
+    /// Only one section, for the top bar of a full desktop.
+    Page,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -55,8 +65,13 @@ pub struct Control {
     /// Loose blocks of glass, instead of one panel.
     loose: Option<GlassStyle>,
     plain: Skin,
+    accent: Color,
+    /// Corner of the panel.
+    round: f32,
     height: f32,
     mixer: bool,
+    /// Page of the one that has pages.
+    tab: usize,
     sessions: Vec<(audio::Session, String, String)>,
     read_at: f64,
 }
@@ -73,9 +88,16 @@ pub fn set_brightness_shown(v: Option<f32>) {
 impl Control {
     pub fn new(m: &Mod, height: f32) -> Control {
         let own = Color::parse(&m.bar_color);
-        let glass = GlassStyle::REGULAR.solid(0.42 + m.glass_blur as f32 / 250.0);
-        let glass = own.map_or(glass, |c| glass.tint(c.a(0.7)));
+        let v = m.glass_blur as f32 / 100.0;
+        let glass = GlassStyle::REGULAR.solid(v).dye(own, v);
+        let mut accent = skin::accent();
         let (shape, plain) = match m.theme() {
+            "Estilo macOS" => (Shape::Mac, Some(Color::hex(0xECEDF1))),
+            "Estilo GNOME" => (Shape::Gnome, Some(Color::hex(0x2F2F33))),
+            "Estilo KDE" => (Shape::Kde, Some(Color::hex(0x2A2E33))),
+            "Estilo Android" => (Shape::Android, Some(Color::hex(0x16181D))),
+            "Estilo Galaxy" => (Shape::Galaxy, Some(Color::hex(0xDFE4EE))),
+            "Estilo iPhone" => (Shape::Iphone, None),
             "Liquid Glass Burbujas" => (Shape::Bubbles, None),
             "Mosaico" => (Shape::Bento, None),
             "Velvet" => (Shape::Bento, Some(Color::hex(0x2B1220))),
@@ -87,12 +109,32 @@ impl Control {
             _ => (Shape::Grid, None),
         };
         let side = m.theme() == "Panel Lateral";
+        // Those of other systems come with their own blue.
+        if let Some(c) = match shape {
+            Shape::Mac | Shape::Iphone => Some(0x0A84FF),
+            Shape::Gnome => Some(0x3584E4),
+            Shape::Kde => Some(0x3DAEE9),
+            Shape::Galaxy => Some(0x387AFF),
+            _ => None,
+        } {
+            accent = Color::hex(c);
+        }
+        let round = match shape {
+            Shape::Gnome => 32.0,
+            Shape::Kde => 8.0,
+            Shape::Android => 38.0,
+            Shape::Galaxy => 36.0,
+            _ => 24.0,
+        };
         Control {
             shape,
             side,
+            accent,
+            round,
+            tab: 0,
             loose: (plain.is_none() && !side).then_some(glass),
             plain: match plain {
-                Some(c) => Skin::Solid(own.unwrap_or(c)),
+                Some(c) => Skin::plain(own.unwrap_or(c), v),
                 None => Skin::of_panel(m),
             },
             height,
@@ -102,10 +144,22 @@ impl Control {
         }
     }
 
+    /// The one that belongs to a full desktop, made of the same as the rest of it.
+    pub fn of_desktop(s: &crate::desktop::Style, height: f32) -> Control {
+        let c = Control::new(&Mod::default(), height);
+        let (shape, loose) = if s.velvet { (Shape::Bento, None) } else { (Shape::Mac, Some(s.glass(s.solid, 130.0))) };
+        Control { shape, loose, plain: s.skin(), accent: s.accent, ..c }
+    }
+
+    /// One section of it: 0 networks, 1 sound, 4 power.
+    pub fn section(s: &crate::desktop::Style, tab: usize) -> Control {
+        Control { shape: Shape::Page, loose: None, tab, ..Control::of_desktop(s, 600.0) }
+    }
+
     /// A block of the panel's material, and the ink that reads on it.
     fn block(&self, ui: &mut Ui, r: Rect, k: f32, ink: Ink) -> Ink {
         match self.loose {
-            Some(g) => Ink::new(ui.c.glass(r, k, &g), skin::accent()),
+            Some(g) => Ink::new(ui.c.glass(r, k, &g), self.accent),
             None => {
                 ui.c.fill(r, k, ink.text.fade(0.075));
                 ink
@@ -349,7 +403,7 @@ const GAP: f32 = 10.0;
 impl Panel for Control {
     fn size(&mut self, ui: &mut Ui) -> (f32, f32) {
         let bright = BRIGHT.with(|b| b.get()).is_some() as u8 as f32;
-        let more = if self.mixer { self.mixer_height() + GAP } else { 0.0 };
+        let more = if self.mixer && !matches!(self.shape, Shape::Kde | Shape::Page) { self.mixer_height() + GAP } else { 0.0 };
         let more = ui.spring(ui::id("more"), more, 0.28, 1.0).round();
         let pad = if self.loose.is_some() { 0.0 } else { 14.0 };
         let (w, h) = match self.shape {
@@ -357,6 +411,7 @@ impl Panel for Control {
             Shape::Bubbles => (348.0, 2.0 * (76.0 + 12.0) + 84.0 + GAP + 56.0 + (56.0 + GAP) * bright + GAP + 42.0),
             Shape::Bento => (384.0, 84.0 + GAP + 186.0 + GAP + 60.0 + GAP + 42.0),
             Shape::List if self.side => return (360.0, self.height),
+            Shape::Mac | Shape::Gnome | Shape::Kde | Shape::Android | Shape::Galaxy | Shape::Iphone | Shape::Page => self.look_size(bright),
             Shape::List => (324.0, 9.0 * 46.0 + 84.0 + GAP + 44.0 * (1.0 + bright) + GAP * (1.0 + bright) + 42.0),
         };
         (w + 2.0 * pad, h + 2.0 * pad + more)
@@ -364,11 +419,12 @@ impl Panel for Control {
 
     fn paint(&mut self, ui: &mut Ui, r: Rect, _: &Skin) {
         let loose = self.loose.is_some();
+        // All the blocks show the same face. Kept apart: what is behind may change while it is open.
+        let own = self.loose;
         if let Some(g) = &mut self.loose {
-            g.face = None;
             g.face = Some(ui.c.glass_face(r, g));
         }
-        let ink = if loose { Ink::new(Color::WHITE, skin::accent()) } else { self.plain.ink(&mut ui.c, r, 24.0) };
+        let ink = if loose { Ink::new(Color::WHITE, self.accent) } else { Ink::new(self.plain.panel(&mut ui.c, r, self.round), self.accent) };
         let mut b = if loose { r } else { r.inset(14.0) };
         let bright = BRIGHT.with(|b| b.get()).is_some();
         match self.shape {
@@ -439,6 +495,7 @@ impl Panel for Control {
                 }
                 b.cut_top(GAP);
             }
+            Shape::Mac | Shape::Gnome | Shape::Kde | Shape::Android | Shape::Galaxy | Shape::Iphone | Shape::Page => self.look(ui, &mut b, ink, bright),
             Shape::List => {
                 let m = b.cut_top(84.0);
                 let i = self.block(ui, m, 18.0, ink);
@@ -460,19 +517,22 @@ impl Panel for Control {
                 }
             }
         }
-        let mut f = b.cut_top(42.0);
-        let i = if loose { self.block(ui, f, 21.0, ink) } else { ink };
-        if loose {
-            f = f.pad(8.0, 0.0);
+        if matches!(self.shape, Shape::Grid | Shape::Bubbles | Shape::Bento | Shape::List) {
+            let mut f = b.cut_top(42.0);
+            let i = if loose { self.block(ui, f, 21.0, ink) } else { ink };
+            if loose {
+                f = f.pad(8.0, 0.0);
+            }
+            self.foot(ui, f, i);
         }
-        self.foot(ui, f, i);
-        if b.h > 20.0 {
+        if b.h > 20.0 && !matches!(self.shape, Shape::Kde | Shape::Page) {
             b.cut_top(GAP);
             let i = if loose { self.block(ui, b, 22.0, ink) } else { ink };
             ui.clip(b);
             self.mixer(ui, if loose { b.inset(12.0) } else { b }, i);
             ui.unclip();
         }
+        self.loose = own;
     }
 }
 
@@ -490,16 +550,26 @@ impl Control {
     }
 }
 
+/// A section on its own, in a full desktop.
+pub fn section(place: Place, name: &str, tab: usize) {
+    let Some(s) = crate::desktop::style() else { return };
+    net::refresh();
+    let c = Control::section(&s, tab);
+    popup::toggle(name, place, c.plain, Box::new(c));
+}
+
 pub fn toggle(place: Place) {
     let m = velvet_core::mods::load().into_iter().find(|m| m.id == velvet_core::mods::CONTROL).unwrap_or_default();
     let Some(mon) = skin::monitor_at(place.anchor.cx(), place.anchor.cy()) else { return };
-    let place = if m.theme() == "Panel Lateral" { Place { anchor: rect(mon.work.right() - 1.0, mon.work.cy(), 1.0, 1.0), edge: 2, gap: 10.0 } } else { place };
+    let style = crate::desktop::style();
+    let place = if style.is_none() && m.theme() == "Panel Lateral" { Place { anchor: rect(mon.work.right() - 1.0, mon.work.cy(), 1.0, 1.0), edge: 2, gap: 10.0 } } else { place };
     net::refresh();
     brightness::ask(|b| {
         BRIGHT.with(|x| x.set(b));
         popup::redraw_all();
     });
-    let c = Control::new(&m, mon.work.h / mon.scale - 20.0);
+    let h = mon.work.h / mon.scale - 20.0;
+    let c = style.map_or_else(|| Control::new(&m, h), |s| Control::of_desktop(&s, h));
     popup::toggle("control", place, c.plain, Box::new(c));
     crate::bar::redraw();
 }

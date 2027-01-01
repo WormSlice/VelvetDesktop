@@ -113,7 +113,7 @@ const fn info(id: &'static str, name: &'static str, group: &'static str, glyph: 
 pub const TASKBAR_THEMES: &[&str] = &["Lisa", "Cristal", "Transparente", "Isla", "Tres islas", "Cápsulas", "Línea", "Relieve"];
 pub const START_THEMES: &[&str] = &["Liquid Glass", "Una hoja", "Lado a lado", "Solo búsqueda", "Columna", "Mosaico"];
 pub const CONTROL_THEMES: &[&str] =
-    &["Liquid Glass", "Liquid Glass Burbujas", "Mosaico", "Velvet", "Grafito", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral"];
+    &["Liquid Glass", "Estilo macOS", "Estilo GNOME", "Estilo KDE", "Estilo Android", "Estilo Galaxy", "Estilo iPhone", "Mosaico", "Liquid Glass Burbujas", "Velvet", "Grafito", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral"];
 pub const EXPLORER_TONES: &[&str] = &["Negro", "Grafito", "Azul noche", "Morado", "Vino"];
 pub const PALETTES: &[&str] = &["Negro", "Grafito", "Medianoche", "Aurora", "Océano", "Bosque", "Atardecer", "Blanco"];
 

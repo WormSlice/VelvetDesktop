@@ -17,7 +17,7 @@ impl Spring {
         // Fixed small steps keep the spring stable when a frame arrives late.
         let mut left = dt.min(0.1);
         while left > 0.0 {
-            let h = left.min(1.0 / 240.0);
+            let h = left.min(1.0 / 240.0).min(0.35 / w);
             let acc = w * w * (self.target - self.value) - 2.0 * damping * w * self.velocity;
             self.velocity += acc * h;
             self.value += self.velocity * h;
@@ -53,6 +53,19 @@ impl Ease {
     /// Progress of a piece that starts at `from` and ends at `to` inside a longer animation.
     pub fn span(t: f32, from: f32, to: f32) -> f32 {
         ((t - from) / (to - from)).clamp(0.0, 1.0)
+    }
+}
+
+#[test]
+fn quick_springs_do_not_run_away() {
+    for (response, damping) in [(0.01, 1.0), (0.04, 0.9), (0.05, 1.0), (0.3, 0.7)] {
+        let mut s = Spring::new(0.0);
+        s.target = 1.0;
+        for _ in 0..240 {
+            s.step(1.0 / 60.0, response, damping);
+            assert!((-0.01..1.2).contains(&s.value), "{response}: {}", s.value);
+        }
+        assert_eq!(s.value, 1.0, "{response}");
     }
 }
 

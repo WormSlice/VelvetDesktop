@@ -205,11 +205,8 @@ impl Bar {
     }
 
     fn glass(&self, base: GlassStyle) -> GlassStyle {
-        let g = base.solid(self.cfg.glass_blur as f32 / 100.0);
-        match Color::parse(&self.cfg.bar_color) {
-            Some(c) => g.tint(c.a(0.75)),
-            None => g,
-        }
+        let v = self.cfg.glass_blur as f32 / 100.0;
+        base.solid(v).dye(Color::parse(&self.cfg.bar_color), v)
     }
 
     /// One piece of the bar's material. Returns the colour that reads on it.

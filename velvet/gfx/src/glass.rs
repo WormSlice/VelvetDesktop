@@ -101,25 +101,35 @@ impl GlassStyle {
         GlassStyle { merge: k, ..self }
     }
 
-    /// 0 clearest .. 0.5 as designed .. 1 nearly solid.
+    /// 0 a clear lens .. 0.5 as designed .. 1 nearly solid.
     pub fn solid(mut self, v: f32) -> GlassStyle {
-        let more = |a: f32, k: f32| if k >= 0.0 { a + (1.0 - a) * k } else { a * (1.0 + k) };
-        let k = (v.clamp(0.0, 1.0) - 0.5) * 2.0;
-        if k > 0.0 {
-            self.frost *= (0.5 * k).exp2();
-            self.dark.darken_to += (0.11 - self.dark.darken_to) * k;
-            self.dark.darken = more(self.dark.darken, 0.6 * k).min(0.88);
-            self.light.lighten = more(self.light.lighten, 0.6 * k).min(0.88);
-            self.edge = (self.edge + 0.25 * k).min(1.0);
-        } else {
-            self.frost *= (1.1 * k).exp2();
+        let to = |a: f32, b: f32, k: f32| a + (b - a) * k;
+        let v = v.clamp(0.0, 1.0);
+        if v < 0.5 {
+            let k = v * 2.0;
+            self.frost = to(0.8, self.frost, k.powf(1.5));
             for t in [&mut self.light, &mut self.dark] {
-                t.luminance_mix = more(t.luminance_mix, 0.45 * k);
-                t.lighten = more(t.lighten, 0.35 * k);
-                t.darken = more(t.darken, 0.45 * k);
+                let k = 0.05 + 0.95 * k;
+                // A trace of shade or light always stays: small text has to read over a busy wallpaper.
+                let least = |a: f32| to(a.min(0.13), a, k);
+                (t.lift, t.luminance_mix, t.lighten, t.darken) = (t.lift * k, t.luminance_mix * k, least(t.lighten), least(t.darken));
             }
+            self.shadow.2 *= 0.5 + 0.5 * k;
+        } else {
+            let k = (v - 0.5) * 2.0;
+            self.frost *= (0.8 * k).exp2();
+            self.dark.darken_to = to(self.dark.darken_to, 0.11, k);
+            self.dark.darken = to(self.dark.darken, 0.96, k);
+            self.dark.luminance_mix = to(self.dark.luminance_mix, 0.7, k);
+            self.light.lighten = to(self.light.lighten, 0.96, k);
+            self.edge = (self.edge + 0.25 * k).min(1.0);
         }
         self
+    }
+
+    /// Coloured by the person: the more solid, the more of that colour.
+    pub fn dye(self, c: Option<Color>, v: f32) -> GlassStyle {
+        c.map_or(self, |c| self.tint(c.a(0.10 + 0.86 * v.clamp(0.0, 1.0))))
     }
 
     /// Bigger glass is thicker: more frost, a deeper shadow and a more opaque face.
@@ -337,3 +347,17 @@ pub(crate) struct Panel {
 }
 
 pub(crate) type Panels = RefCell<Vec<Panel>>;
+
+#[test]
+fn opacity_goes_from_a_lens_to_a_wall() {
+    let at = |v: f32| GlassStyle::REGULAR.sized(300.0).solid(v);
+    let same = at(0.5);
+    assert_eq!((same.frost, same.light, same.dark), { let g = GlassStyle::REGULAR.sized(300.0); (g.frost, g.light, g.dark) });
+    assert!(at(0.0).frost < 1.0 && at(0.0).light.lighten < 0.2 && at(0.0).dark.darken < 0.2);
+    assert!(at(1.0).light.lighten > 0.9 && at(1.0).dark.darken > 0.9);
+    // Every step is seen: nothing stays still on the way.
+    for i in 0..10 {
+        let (a, b) = (at(i as f32 / 10.0), at((i + 1) as f32 / 10.0));
+        assert!(b.frost > a.frost && b.light.lighten > a.light.lighten && b.dark.darken > a.dark.darken, "{i}");
+    }
+}
