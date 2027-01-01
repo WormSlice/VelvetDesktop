@@ -50,7 +50,8 @@ pub struct Mods {
 
 impl Mods {
     pub fn select(&mut self, id: &str) {
-        self.at = id.into();
+        // What arrives from outside may not exist.
+        self.at = if GROUPS.iter().any(|g| g.1.contains(&id)) { id.into() } else { String::new() };
         self.scroll = Scroll::default();
         self.palette = None;
     }

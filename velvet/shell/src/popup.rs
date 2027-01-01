@@ -112,6 +112,8 @@ pub fn toggle(name: &str, place: Place, skin: Skin, panel: Box<dyn Panel>) {
     if is_open(name) {
         close(name);
     } else if !just {
+        // One at a time: the bars never take the focus, so the one before would not notice.
+        close_all();
         open(name, place, skin, panel, true);
     }
 }

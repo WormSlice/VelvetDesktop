@@ -134,7 +134,11 @@ pub fn taskbar(ui: &mut Ui, m: &Mod, room: Rect) {
 fn panel(ui: &mut Ui, p: &mut dyn Panel, skin: &Skin) {
     let (w, h) = p.size(ui);
     let r = ui.c.bounds();
+    // The tall ones are shown smaller, whole.
+    let k = (r.h * 0.97 / h).min(1.0);
+    ui.c.zoom(k, r.cx(), r.cy());
     popup::preview(ui, p, skin, ((r.w - w) / 2.0).round(), ((r.h - h) / 2.0).round());
+    ui.c.pop();
 }
 
 fn draw(ui: &mut Ui, what: &What) {
