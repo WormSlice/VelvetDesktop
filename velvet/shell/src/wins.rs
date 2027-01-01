@@ -108,7 +108,9 @@ pub fn visible() -> Vec<HWND> {
 /// Whether a program has the whole of its monitor (video, game).
 pub fn fullscreen() -> Option<isize> {
     let h = unsafe { GetForegroundWindow() };
-    if !is_app_window(h) {
+    // With a bar that hides, a maximized window fills the screen too. Films and games take their frame off.
+    let framed = unsafe { IsZoomed(h).as_bool() && GetWindowLongW(h, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0 };
+    if framed || !is_app_window(h) {
         return None;
     }
     let (m, f) = (crate::monitors::of_window(h), frame(h));

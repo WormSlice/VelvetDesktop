@@ -1,5 +1,6 @@
-//! The welcome. A velvet curtain comes out of the dark, embers gather into the logo and the curtain opens on the
-//! wallpaper; then the desktop is dressed step by step, in front of the person, with the real pieces.
+//! The welcome. A camera travels close over velvet, draws back and finds the name under it; somebody pulls the sheet
+//! away and the desktop is there, alive. Then it is dressed step by step, in front of the person, with the real pieces.
+use crate::drape::{self, Drape, Shot};
 use crate::kit::{DISPLAY, Look};
 use crate::mods::widgets_of;
 use crate::preview::{self, What};
@@ -11,34 +12,22 @@ use velvet_core::mods::{LOOKS, TASKBAR, TASKBAR_THEMES};
 use velvet_core::settings::rule;
 use velvet_core::widgets::Placed;
 use velvet_gfx::controls::{Ink, Kind};
-use velvet_gfx::{Align, Backdrop, Color, Font, GlassPass, Image, Paint, Rect, Result, Shader, Ui, VAlign, image, rect, shader, ui};
+use velvet_gfx::{Align, Backdrop, Color, Font, GlassPass, Image, Paint, Rect, Ui, VAlign, rect, ui};
 use velvet_shell::skin;
-use windows::Win32::Graphics::Direct3D11::ID3D11RenderTargetView;
+use velvet_shell::walls::{self, Show};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-/// When the embers become the logo.
-const HIT: f64 = 3.0;
+/// When the sheet starts to be pulled, and how long it takes to leave.
+const TUG: f64 = 4.55;
+const AWAY: f64 = 1.05;
+/// What is under it, and what comes after while nobody presses anything.
+const WORLDS: &[&str] = &["sakura", "aurora", "waves", "koi", "jelly", "stars"];
+const EACH: f64 = 2.8;
 const WALL: usize = 1;
 pub const BAR: usize = 2;
 const WIDGETS: usize = 3;
 const PACE: usize = 4;
 const END: usize = 5;
-
-/// Where a mote starts, where it ends (around the centre of the logo) and its colour there.
-struct Ember {
-    angle: f32,
-    far: f32,
-    late: f32,
-    to: (f32, f32),
-    color: Color,
-}
-
-struct Cloth {
-    shader: Shader,
-    size: (u32, u32),
-    target: ID3D11RenderTargetView,
-    image: Image,
-}
 
 /// The wallpaper as it lies behind the glass of the little desktop.
 struct Behind {
@@ -49,12 +38,12 @@ struct Behind {
 pub struct Intro {
     began: Option<f64>,
     pub step: usize,
-    /// When the curtain started to open, and when it came down again.
-    opened: Option<f64>,
+    /// When the sheet came down again, and when it hid everything.
     closed: Option<f64>,
     over: Option<f64>,
-    cloth: Option<Cloth>,
-    embers: Vec<Ember>,
+    drape: Option<Drape>,
+    /// The worlds already open: the one seen and the next, with their numbers.
+    worlds: Vec<(usize, Show)>,
     /// The wallpaper leaving, the place the new one grows from and since when.
     old: Option<(Image, (f32, f32), f64)>,
     behind: Option<Behind>,
@@ -83,16 +72,21 @@ fn both(t: f64) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// From rest to rest, without a jolt at either end.
+fn smoother(t: f64) -> f32 {
+    let t = t.clamp(0.0, 1.0) as f32;
+    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+
 impl Intro {
     pub fn new() -> Intro {
         Intro {
             began: None,
             step: 0,
-            opened: None,
             closed: None,
             over: None,
-            cloth: None,
-            embers: vec![],
+            drape: None,
+            worlds: vec![],
             old: None,
             behind: None,
             pass: None,
@@ -106,10 +100,10 @@ impl Intro {
 
     /// Straight to one of the steps, for the review pictures.
     pub fn at(step: usize) -> Intro {
-        Intro { step, began: Some(-100.0), opened: Some(-100.0), ..Intro::new() }
+        Intro { step, began: Some(-100.0), ..Intro::new() }
     }
 
-    /// The app is already there; only the curtain is left in front.
+    /// The app is already there; only the sheet is left in front.
     pub fn is_over(&self) -> bool {
         self.over.is_some()
     }
@@ -132,165 +126,163 @@ impl Intro {
         }
         let look = Look::new(true, app.look().ink.accent);
         ui.c.fill(ui.c.bounds(), 0.0, Color::BLACK);
-        let open = self.opened.map_or(0.0, |o| both((now - o) / 1.9));
-        if self.step > 0 && open > 0.0 {
-            self.steps(ui, app, &look);
+        if self.drape.is_none() {
+            self.drape = Drape::new(&velvet_shell::gpu(), "Velvet").inspect_err(|e| velvet_shell::log(&format!("tela: {}", e.message()))).ok();
         }
-        let shut = self.closed.map_or(0.0, |c| both((now - c) / 1.0));
-        if open < 1.0 || shut > 0.0 {
-            let hit = if self.closed.is_some() { 0.0 } else { (t - HIT).max(0.0) };
-            let lit = if self.closed.is_some() { 1.0 } else { both((t - 0.35) / 1.5) };
-            self.curtain(ui, if shut > 0.0 { 1.0 - shut } else { open }, lit, hit as f32);
-        }
-        if open < 0.6 && self.closed.is_none() {
-            self.opening(ui, app, t, open, &look);
-        }
-        if shut >= 1.0 {
-            app.page = Page::Walls;
-            self.over = Some(now);
+        if self.step == 0 { self.opening(ui, app, t) } else { self.steps(ui, app, &look) }
+        if let Some(c) = self.closed {
+            let k = ((now - c) / 0.8).min(1.0);
+            self.sheet(ui, 1.0 - k as f32);
+            if k >= 1.0 {
+                app.page = Page::Walls;
+                self.over = Some(now);
+            }
         }
     }
 
-    /// The curtain opening over the app. True when nothing is left of it.
+    /// The sheet leaving the app in sight. True when nothing is left of it.
     pub fn reveal(&mut self, ui: &mut Ui) -> bool {
-        let k = both((ui.time - self.over.unwrap_or(0.0) - 0.15) / 1.5);
-        self.curtain(ui, k, 1.0, 0.0);
+        let k = ((ui.time - self.over.unwrap_or(0.0) - 0.12) / AWAY).clamp(0.0, 1.0);
+        self.sheet(ui, k as f32);
         ui.animate();
         k >= 1.0
     }
 
-    fn curtain(&mut self, ui: &mut Ui, open: f32, lit: f32, hit: f32) {
-        // Soft cloth does not need every pixel.
-        let k = ui.c.scale * 0.8;
-        let size = ((ui.c.w * k) as u32, (ui.c.h * k) as u32);
-        if self.cloth.as_ref().is_none_or(|c| c.size != size) {
-            let made = || -> Result<Cloth> {
-                let gpu = velvet_shell::gpu();
-                let t = gpu.texture(size.0, size.1, false)?;
-                Ok(Cloth { shader: Shader::new(&gpu, shader!("curtain"), 12)?, size, target: gpu.rtv(&t)?, image: Image::wrap(&gpu, t)? })
-            };
-            self.cloth = made().inspect_err(|e| velvet_shell::log(&format!("telón: {}", e.message()))).ok();
-        }
-        // The lamp follows the pointer, slowly.
-        let (mx, my) = ui.mouse.map_or((0.5, 0.36), |(x, y)| (0.5 + (x / ui.c.w - 0.5) * 0.55, 0.36 + (y / ui.c.h - 0.4) * 0.4));
-        let (lx, ly) = (ui.spring(ui::id("lamp x"), mx, 0.9, 1.0), ui.spring(ui::id("lamp y"), my, 0.9, 1.0));
-        let all = ui.c.bounds();
-        if let Some(c) = &self.cloth {
-            let time = ui.time.rem_euclid(3600.0) as f32;
-            c.shader.draw(&c.target, size.0, size.1, &[size.0 as f32, size.1 as f32, time, open, lx, ly, lit * 1.35, hit, 0.23, 0.012, 0.055, 1.0 - open], &[]);
-            ui.c.image(&c.image, all, 1.0);
+    /// Plain cloth, seen from the front.
+    fn sheet(&mut self, ui: &Ui, pull: f32) {
+        if let Some(d) = self.drape.as_mut().filter(|_| pull < 1.0) {
+            let s = Shot { centre: (0.0, 0.0), zoom: 1.0, tilt: 0.0, roll: 0.0, relief: 0.0, tense: 0.0, pull, light: 1.0, from: 0.60, high: 0.5, glint: -3.0 };
+            d.paint(&ui.c, ui.time.rem_euclid(3600.0) as f32, &s);
         }
     }
 
     // ---------- The opening ----------
 
-    fn gather(&mut self, app: &App) {
+    /// What the sheet was hiding: one world after another, each opening over the last like an iris.
+    fn world(&mut self, ui: &mut Ui, bare: f64, near: f32) {
+        let all = ui.c.bounds();
         let gpu = velvet_shell::gpu();
-        let Some(p) = app.logo.as_ref().and_then(|l| image::read(&gpu, &l.tex).ok()) else { return };
-        const N: u32 = 46;
-        let mut n = 0u32;
-        let mut dice = || {
-            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
-            (n >> 8) as f32 / (1 << 24) as f32
-        };
-        for j in 0..N {
-            for i in 0..N {
-                let (x, y) = ((i * 2 + 1) * p.w / (N * 2), (j * 2 + 1) * p.h / (N * 2));
-                let q = &p.data[((y * p.w + x) * 4) as usize..][..4];
-                if q[3] > 110 {
-                    let k = 1.0 / q[3] as f32;
-                    self.embers.push(Ember {
-                        angle: dice() * 6.2832,
-                        far: 330.0 + 620.0 * dice(),
-                        late: dice() * 0.75,
-                        to: ((i as f32 + 0.5) / N as f32 - 0.5, (j as f32 + 0.5) / N as f32 - 0.5),
-                        color: Color { r: q[2] as f32 * k, g: q[1] as f32 * k, b: q[0] as f32 * k, a: 1.0 },
-                    });
-                }
+        // The first stays a little longer: the name is still arriving.
+        let turn = ((bare - 0.9) / EACH).max(0.0);
+        let now = turn as usize;
+        let k = if now == 0 { 1.0 } else { smoother(turn.fract() * EACH / 1.25) };
+        self.worlds.retain(|w| w.0 >= now || (w.0 + 1 == now && k < 1.0));
+        // The next one is opened while nothing moves.
+        let next = if k >= 1.0 && (now > 0 || bare > AWAY) { now + 1 } else { now };
+        for n in now..=next {
+            if !self.worlds.iter().any(|w| w.0 == n)
+                && let Some(s) = walls::resolve(&format!("scene:{}", WORLDS[n % WORLDS.len()])).and_then(|w| Show::open(&gpu, &w, (1600, 900)).ok())
+            {
+                self.worlds.push((n, s));
             }
+        }
+        self.worlds.sort_by_key(|w| w.0);
+        for (n, s) in &mut self.worlds {
+            s.tick((0.5, 0.5), &Default::default(), velvet_core::settings::scaler::UNIFORM_FILL);
+            let Some(i) = s.image().filter(|_| bare > 0.0 && *n <= now) else { continue };
+            let mine = *n == now && k < 1.0;
+            let z = near * if mine { 1.10 - 0.10 * k } else { 1.0 };
+            let (w, h) = (all.w * z, all.h * z);
+            let r = all.w.hypot(all.h) * 0.62 * k;
+            if mine {
+                ui.c.layer_mask(&Paint::Radial((all.cx(), all.cy()), (r.max(1.0), r.max(1.0)), vec![(0.0, Color::WHITE), (0.86, Color::WHITE), (1.0, Color::WHITE.a(0.0))]));
+            }
+            ui.c.cover(i, rect(all.cx() - w / 2.0, all.cy() - h / 2.0, w, h), 0.0, 1.0);
+            if mine {
+                ui.c.unlayer();
+                ui.c.ring(all.cx(), all.cy(), r * 0.93, 0.10 * r * (1.0 - k) + 1.0, Color::WHITE.a(0.22 * (1.0 - k)));
+            }
+        }
+        if bare > 0.0 {
+            ui.c.fill(all, 0.0, Paint::down(all, Color::BLACK.a(0.08), Color::BLACK.a(0.58)));
+            let dark = Paint::Radial((all.cx(), all.cy()), (all.w * 0.46, all.h * 0.42), vec![(0.0, Color::BLACK.a(0.20)), (1.0, Color::BLACK.a(0.0))]);
+            ui.c.fill(all, 0.0, dark);
         }
     }
 
-    fn opening(&mut self, ui: &mut Ui, app: &mut App, t: f64, open: f32, look: &Look) {
-        if self.embers.is_empty() {
-            self.gather(app);
-        }
+    fn opening(&mut self, ui: &mut Ui, app: &mut App, t: f64) {
         let all = ui.c.bounds();
-        // Leaving, everything goes up with the curtain.
-        let gone = (open / 0.35).min(1.0);
-        ui.c.layer(None, 1.0 - gone);
-        ui.c.translate(0.0, -90.0 * gone * gone);
-        let (cx, cy) = (all.cx(), all.h * 0.40);
-        let side = 212.0;
-        if t < HIT + 0.35 {
-            let cell = side / 46.0;
-            let gold = Color::hex(0xFFC98A);
-            for e in &self.embers {
-                let p = ((t - 0.55 - e.late as f64) / (HIT - 1.4)).clamp(0.0, 1.0) as f32;
-                if p <= 0.0 {
-                    continue;
-                }
-                // A whirl that closes on its place.
-                let k = 1.0 - p;
-                let (a, r) = (e.angle + 3.4 * k * k + 0.4, e.far * k.powf(1.7));
-                let (x, y) = (cx + e.to.0 * side * p * p + a.cos() * r, cy + e.to.1 * side * p * p + a.sin() * r * 0.72);
-                let near = p.powi(6);
-                let s = (2.0 + 1.6 * (e.late * 1.4)) * (1.0 - near) + (cell + 0.7) * near;
-                let o = (p * 5.0).min(1.0);
-                ui.c.fill(rect(x - s / 2.0, y - s / 2.0, s, s), s / 2.0 * (1.0 - near), gold.mix(e.color, near).a(o));
-            }
+        let bare = t - TUG;
+        // The camera is still arriving when the sheet leaves.
+        let near = 1.0 + 0.16 * (1.0 - out(bare / 2.6));
+        self.world(ui, bare, near);
+        // The letters that were under it.
+        let up = both((bare - 0.75) / 0.9);
+        if bare > 0.0 {
+            let b = drape::place(all);
+            let b = Rect { y: b.y - 0.085 * all.h * up, ..b };
+            let ink = Paint::down(rect(b.x, b.cy() - 0.13 * all.h, b.w, 0.26 * all.h), Color::WHITE, Color::hex(0xFFD9E2));
+            ui.c.shadow_begin();
+            ui.c.text("Velvet", b, &drape::font(all.h), Color::BLACK, Align::Center, VAlign::Middle);
+            ui.c.shadow_end(0.05 * all.h, 0.018 * all.h, Color::hex(0x1A0420).a(0.55));
+            ui.c.text("Velvet", b, &drape::font(all.h), ink, Align::Center, VAlign::Middle);
         }
-        if t > HIT {
-            let k = out((t - HIT) / 0.9);
-            let s = side * (1.0 + 0.16 * (1.0 - k));
-            if let Some(l) = &app.logo {
-                ui.c.image(l, rect(cx - s / 2.0, cy - s / 2.0, s, s), out((t - HIT) / 0.25));
-            }
-        }
-        // The name, letter by letter, and a light that crosses it.
-        let f = Font::new(DISPLAY, (all.w * 0.058).clamp(50.0, 84.0), 720);
-        let name = "Velvet Desktop";
-        let total = ui.c.measure(name, &f, 4000.0).0;
-        let (x0, y0) = (cx - total / 2.0, cy + side / 2.0 + 22.0);
-        let from = HIT + 0.25;
-        if t > from {
-            let glint = x0 - 200.0 + (total + 700.0) * (((t - from - 0.9) / 1.5).clamp(0.0, 1.0) as f32);
-            let ink = Paint::Linear((glint - 130.0, 0.0), (glint + 130.0, 60.0), vec![(0.0, Color::hex(0xFFF3EC)), (0.5, Color::hex(0xFF8FA0)), (1.0, Color::hex(0xFFF3EC))]);
-            for (i, (at, ch)) in name.char_indices().enumerate() {
-                let k = out((t - from - i as f64 * 0.045) / 0.7);
-                if k <= 0.0 || ch == ' ' {
-                    continue;
-                }
-                // Letters are drawn alone but stand where the whole word has them.
-                let (end, one) = (at + ch.len_utf8(), &name[at..at + ch.len_utf8()]);
-                let x = x0 + ui.c.measure(&name[..end], &f, 4000.0).0 - ui.c.measure(one, &f, 4000.0).0;
-                ui.c.layer(None, k);
-                ui.c.text(one, rect(x, y0 + 44.0 * (1.0 - k), f.size * 1.5, f.size * 1.4), &f, ink.clone(), Align::Left, VAlign::Top);
-                ui.c.unlayer();
-            }
-        }
-        let late = out((t - HIT - 1.3) / 0.8);
-        ui.c.text("Tu escritorio, con vida propia", rect(0.0, y0 + f.size * 1.42 + 14.0 * (1.0 - late), all.w, 34.0), &Font::ui(18.0), Color::hex(0xFFE4DC).a(0.82 * late), Align::Center, VAlign::Middle);
+        // Somebody in a hurry goes straight to the pull.
         let ink = Ink::new(Color::WHITE, Color::hex(0xFFF1EA));
+        if t < TUG && (ui.area(ui::id("hurry"), all).clicked || ui.key(VK_RETURN.0) || ui.key(VK_SPACE.0)) {
+            self.began = Some(ui.time - TUG);
+        }
+        if bare < AWAY
+            && let Some(d) = &mut self.drape
+        {
+            let k = smoother(t / 3.9);
+            let mix = |a: f32, b: f32| a + (b - a) * k;
+            let s = Shot {
+                centre: (mix(-0.47, 0.0), mix(0.06, 0.0)),
+                zoom: 0.17 * (1.0f32 / 0.17).powf(k),
+                tilt: mix(1.02, 0.0),
+                roll: mix(-0.42, 0.0),
+                relief: 1.0,
+                tense: both((bare + 0.42) / 0.5),
+                pull: (bare / AWAY).max(0.0) as f32,
+                light: both((t - 0.05) / 1.1),
+                from: mix(0.86, 0.60),
+                high: mix(0.30, 0.50),
+                glint: -1.3 + 2.6 * ((t - 3.3) / 1.15) as f32,
+            };
+            d.paint(&ui.c, ui.time.rem_euclid(3600.0) as f32, &s);
+        }
+        let y = all.cy() + 0.085 * all.h;
+        if bare > 0.9 {
+            // The rest of the name, as wide as the word above it.
+            let (size, wide) = (0.047 * all.h, ui.c.measure("Velvet", &drape::font(all.h), 4000.0).0);
+            let (f, rest) = (Font::new(DISPLAY, size, 560), "DESKTOP");
+            let widths: Vec<f32> = rest.char_indices().map(|(i, c)| ui.c.measure(&rest[i..i + c.len_utf8()], &f, 400.0).0).collect();
+            let gap = (wide * 0.965 - widths.iter().sum::<f32>()) / (rest.len() - 1) as f32;
+            let mut x = all.cx() - wide * 0.965 / 2.0;
+            for (i, w) in widths.iter().enumerate() {
+                let k = out((bare - 0.95 - i as f64 * 0.06) / 0.8);
+                ui.c.text(&rest[i..=i], rect(x, y - 0.012 * all.h + 14.0 * (1.0 - k), w + 4.0, size * 1.4), &f, Color::WHITE.a(k), Align::Left, VAlign::Middle);
+                x += w + gap;
+            }
+        }
+        let late = out((bare - 1.75) / 0.8);
         if late > 0.0 {
             ui.c.layer(None, late);
-            let b = rect(cx - 88.0, all.h - 96.0, 176.0, 48.0);
-            let go = ui.button(ui::id("begin"), b, "Empezar", "", Kind::Primary, ink);
-            if (go || ui.key(VK_RETURN.0)) && self.step == 0 {
-                self.step = WALL;
-                self.opened = Some(ui.time);
+            let y = y + 16.0 * (1.0 - late);
+            let (line, place) = ("Fondos vivos, widgets y una barra a tu gusto", rect(0.0, y + 0.078 * all.h, all.w, 40.0));
+            let f = Font::new(DISPLAY, 0.030 * all.h, 560);
+            for deep in [0.03, 0.008] {
+                ui.c.shadow_begin();
+                ui.c.text(line, place, &f, Color::BLACK, Align::Center, VAlign::Middle);
+                ui.c.shadow_end(deep * all.h, 0.0, Color::hex(0x120318).a(0.75));
             }
-            if ui.button(ui::id("skip"), rect(24.0, all.h - 58.0, 92.0, 36.0), "Saltar", "", Kind::Ghost, ink) || ui.key(VK_ESCAPE.0) {
-                self.finish(ui, app);
+            ui.c.text(line, place, &f, Color::WHITE, Align::Center, VAlign::Middle);
+            let b = rect(all.cx() - 92.0, all.h - 118.0, 184.0, 50.0);
+            if ui.button(ui::id("begin"), b, "Empezar", "", Kind::Primary, ink) || ui.key(VK_RETURN.0) {
+                self.step = WALL;
+                // The person's own wallpaper grows out of the button.
+                self.old = self.worlds.iter().find_map(|w| w.1.image().cloned()).map(|i| (i, (b.cx(), b.cy()), ui.time));
+                self.worlds.clear();
             }
             ui.c.unlayer();
-        } else if ui.area(ui::id("hurry"), all).clicked || ui.key(VK_RETURN.0) || ui.key(VK_SPACE.0) {
-            // In a hurry.
-            self.began = Some(ui.time - (HIT + 1.7).max(t));
         }
-        ui.c.pop();
+        let skip = both((t - 1.0) / 0.6);
+        ui.c.layer(None, 0.75 * skip);
+        if self.closed.is_none() && (ui.button(ui::id("skip"), rect(24.0, all.h - 58.0, 92.0, 36.0), "Saltar", "", Kind::Ghost, ink) || ui.key(VK_ESCAPE.0)) {
+            self.finish(ui, app);
+        }
         ui.c.unlayer();
-        let _ = look;
     }
 
     // ---------- The steps ----------
@@ -403,12 +395,14 @@ impl Intro {
         if self.step >= WIDGETS {
             let list = self.chosen(self.set);
             let light = app.wall.brightness(room, room);
+            // The last step has words where they stand.
+            let seen = ui.on(ui::id("widgets seen"), self.step != END);
             for (i, p) in list.iter().enumerate() {
                 let Some(d) = art::find(&p.id) else { continue };
                 let t = ui.spring_from(ui::id(("falls", self.set, i)), 0.0, 1.0, 0.55 + 0.09 * i as f32, 0.72);
                 let s = p.scale * (0.7 + 0.3 * t);
                 let (w, h) = (d.size.0 * s, d.size.1 * s);
-                ui.c.layer(None, t.clamp(0.0, 1.0));
+                ui.c.layer(None, t.clamp(0.0, 1.0) * seen);
                 ui.scope = 50 + i as u64;
                 preview::widget(ui, d, p, rect(room.w * p.x - w / 2.0, room.h * p.y - h / 2.0 + 40.0 * (1.0 - t), w, h), light);
                 ui.c.unlayer();
@@ -657,7 +651,7 @@ impl Intro {
 
     fn farewell(&mut self, ui: &mut Ui, look: &Look) {
         let (all, ink) = (ui.c.bounds(), look.ink);
-        ui.c.fill(all, 0.0, Paint::down(all, Color::BLACK.a(0.10), Color::BLACK.a(0.78)));
+        ui.c.fill(all, 0.0, Paint::down(all, Color::BLACK.a(0.42), Color::BLACK.a(0.86)));
         ui.c.text("Ya es tuyo", rect(0.0, all.h * 0.30, all.w, 96.0), &Font::new(DISPLAY, (all.w * 0.062).clamp(54.0, 92.0), 740), ink.text, Align::Center, VAlign::Middle);
         ui.c.text("Tu escritorio ya se ve así. Estas tres cosas te vendrán bien:", rect(0.0, all.h * 0.30 + 104.0, all.w, 28.0), &Font::ui(16.0), ink.text.fade(0.82), Align::Center, VAlign::Middle);
         let w = (all.w - 80.0).min(960.0) / 3.0;
@@ -665,7 +659,7 @@ impl Intro {
             let t0 = ui.spring_from(ui::id(("tip", i)), 0.0, 1.0, 0.6 + 0.16 * i as f32, 0.9);
             let b = rect(all.cx() - 1.5 * w + i as f32 * w, all.h * 0.30 + 168.0 + 30.0 * (1.0 - t0), w, 120.0);
             ui.c.layer(None, t0.clamp(0.0, 1.0));
-            ui.c.icon(g, rect(b.x, b.y, b.w, 30.0), 22.0, ink.accent);
+            ui.c.icon(g, rect(b.x, b.y, b.w, 30.0), 22.0, ink.text);
             ui.c.text(t, rect(b.x, b.y + 36.0, b.w, 24.0), &Font::ui(15.0).weight(640), ink.text, Align::Center, VAlign::Middle);
             ui.c.text(s, rect(b.x + 28.0, b.y + 62.0, b.w - 56.0, 44.0), &Font::ui(13.0).wrap().lead(1.3), ink.text.fade(0.78), Align::Center, VAlign::Top);
             ui.c.unlayer();

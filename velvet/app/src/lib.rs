@@ -1,5 +1,6 @@
 //! The window of Velvet Desktop: wallpapers, widgets, mods and settings. It draws with the same engine as the desktop and
 //! talks to the program that runs there through its pipe.
+pub mod drape;
 pub mod gallery;
 pub mod intro;
 pub mod kit;

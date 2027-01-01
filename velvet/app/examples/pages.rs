@@ -47,7 +47,7 @@ thread_local! {
 
 /// The welcome: seconds since it opens, or since its step began.
 const INTRO: &[(&str, usize, f32)] = &[
-    ("intro-a", 0, 1.3), ("intro-b", 0, 2.1), ("intro-c", 0, 2.75), ("intro-d", 0, 3.18), ("intro-e", 0, 6.2),
+    ("intro-a", 0, 1.3), ("intro-b", 0, 3.5), ("intro-c", 0, 4.9), ("intro-d", 0, 5.15), ("intro-e", 0, 7.2),
     ("intro-1", 1, 3.0), ("intro-2", 2, 4.0), ("intro-3", 3, 4.0), ("intro-4", 4, 3.0), ("intro-5", 5, 3.0),
 ];
 
