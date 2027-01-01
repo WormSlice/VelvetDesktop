@@ -11,7 +11,8 @@ dist/
 # Nunca se suben
 /redes/
 /website/public/downloads/
-.claude/
+.*/
+!.github/
 .env
 *.pfx
 *.snk

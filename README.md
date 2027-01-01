@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img alt="Velvet Desktop: fondo de dunas al atardecer con reloj, tiempo, isla dinámica y barra de tareas propia" src="resources/readme/hero.jpg" width="100%">
+  <img alt="Velvet Desktop: fondo de tinta con reloj, tiempo, tocadiscos, isla dinámica y barra de tareas propia" src="resources/readme/hero.jpg" width="100%">
 </p>
 
 ---
@@ -34,7 +34,8 @@ Velvet Desktop es una aplicación gratuita, con el código a la vista, para pers
 - **Isla dinámica**: lo que suena, tus avisos y el volumen en el borde superior, con burbujas para tus apps, tu música o una foto.
 - **Mods**: barra de tareas, menú de inicio y centro de control con diseño propio, Explorador translúcido y animaciones de pantalla.
 - **Escritorios completos**: Escritorio Velvet y GlassOS, con barra superior, dock y búsqueda rápida.
-- **Conjuntos**: barra, isla, widgets y fondo que combinan, puestos de una vez.
+- **Temas completos**: barra, isla, widgets y menús que combinan, puestos de una vez.
+- **Menú del escritorio**: con el clic derecho cambias de fondo, de tema y de widgets sin abrir la aplicación.
 
 Está escrito entero en Rust, con su propio motor gráfico. No lleva navegador dentro, ni entornos que instalar, ni programas de terceros: dos ejecutables de unos pocos megas. Todo funciona en tu equipo, sin publicidad y sin telemetría.
 
@@ -42,13 +43,13 @@ Está escrito entero en Rust, con su propio motor gráfico. No lleva navegador d
 
 Se colocan directamente sobre tu fondo, se arrastran, se agrandan por la esquina y con el botón derecho se personalizan.
 
-<img alt="La colección de widgets de Velvet Desktop sobre un fondo de medusas" src="resources/readme/widgets.jpg" width="100%">
+<img alt="Relojes, fechas, tiempo, música y notas de Velvet Desktop sobre nueve fondos" src="resources/readme/widgets.jpg" width="100%">
 
 ### Mods
 
 Cada diseño se ve antes de ponerlo, con la pieza real sobre tu propio fondo. La barra de tareas va en cualquier borde y del color que quieras.
 
-<img alt="La página de la barra de tareas: ocho diseños, color, lado y tamaño" src="resources/readme/mods.jpg" width="100%">
+<img alt="Los ocho diseños de la barra de tareas, cada uno de un color" src="resources/readme/mods.jpg" width="100%">
 
 ### Centros de control
 
@@ -60,11 +61,11 @@ Quince diseños: de cristal, al estilo de macOS, GNOME y KDE, y como los de un t
 
 Barra superior, dock, lanzador, búsqueda, centro de control, avisos con calendario y una vista con todas tus ventanas.
 
-<img alt="GlassOS con el panel de avisos, calendario y tiempo abierto" src="resources/readme/glassos.jpg" width="100%">
+<img alt="GlassOS con la barra superior, el dock y el centro de control abierto" src="resources/readme/glassos.jpg" width="100%">
 
-### Conjuntos
+### Temas completos
 
-<img alt="Los ocho conjuntos de Velvet Desktop" src="resources/readme/conjuntos.jpg" width="100%">
+<img alt="Los ocho temas de Velvet Desktop" src="resources/readme/conjuntos.jpg" width="100%">
 
 ## Descarga e instalación
 
@@ -99,6 +100,10 @@ cargo test --workspace
 | `velvet/hlsl` | Compila los sombreadores al construir |
 | `velvet/installer` | Instalador de Windows |
 | `website` | Página de presentación |
+
+## Autor
+
+Creado por **IngeDuvan** para Quark Cloud Studios (QCS).
 
 ## Licencia
 
