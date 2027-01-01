@@ -523,9 +523,9 @@ fn lock(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) -> f32 {
 fn news(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) -> f32 {
     let ink = look.ink;
     let (title, text) = match &app.settings.state {
-        News::Unknown => ("Velvet Desktop".into(), "Busca si hay algo más nuevo.".to_owned()),
+        News::Unknown => (concat!("Tienes la versión ", env!("CARGO_PKG_VERSION")).into(), "Velvet mira una vez al día si hay algo más nuevo.".to_owned()),
         News::Asking => ("Buscando…".into(), "Preguntando a GitHub por la última versión publicada.".into()),
-        News::Last => ("Tienes la última versión".into(), "No hay nada más nuevo publicado.".into()),
+        News::Last => ("Tienes la última versión".into(), concat!("La ", env!("CARGO_PKG_VERSION"), ". No hay nada más nuevo publicado.").into()),
         News::New(u) => (format!("Hay una versión nueva: {}", u.version), format!("Ocupa {:.0} MB. Se instala sola y vuelve a abrir Velvet con todo como lo tienes.", u.size as f64 / 1e6)),
         News::Getting(u, k) if *k >= 1.0 => (format!("Instalando la {}", u.version), "Velvet se cerrará un momento.".into()),
         News::Getting(u, k) => (format!("Descargando la {}", u.version), format!("{:.0} de {:.0} MB", *k as f64 * u.size as f64 / 1e6, u.size as f64 / 1e6)),

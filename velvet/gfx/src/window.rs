@@ -17,9 +17,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{
-    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, GetCurrentProcess, GetCurrentThreadId, INFINITE, SetWaitableTimer, TIMER_ALL_ACCESS, TerminateProcess,
-};
+use windows::Win32::System::Threading::*;
 use windows::Win32::System::WinRT::Composition::{ICompositorDesktopInterop, ICompositorInterop};
 use windows::Win32::System::WinRT::{CreateDispatcherQueueController, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT, DispatcherQueueOptions};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -222,8 +220,6 @@ impl Window {
             if kind == Kind::App {
                 let dark = windows_core::BOOL(1);
                 let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as _, 4);
-                // Makes Windows ask again for the client area, now without the system title bar.
-                let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
             let (w, h) = client(hwnd);
             let desc = DXGI_SWAP_CHAIN_DESC1 {
@@ -282,6 +278,10 @@ impl Window {
                 tracking: Cell::new(false),
             });
             LOOP.with(|l| l.windows.borrow_mut().push(win.clone()));
+            if kind == Kind::App {
+                // Now that `handle` answers, Windows asks again for the client area: the whole window, without its title bar.
+                let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             Ok(win)
         }
     }
@@ -317,7 +317,7 @@ impl Window {
         unsafe {
             let _ = ShowWindow(self.hwnd, if activate { SW_SHOW } else { SW_SHOWNOACTIVATE });
             if activate {
-                let _ = SetForegroundWindow(self.hwnd);
+                front(self.hwnd);
                 let _ = SetFocus(Some(self.hwnd));
             }
         }
@@ -772,6 +772,40 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
             return LRESULT(1);
         }
         DefWindowProcW(hwnd, msg, w, l)
+    }
+}
+
+/// Brings a window to the front with the keyboard.
+pub fn front(h: HWND) {
+    unsafe {
+        if !SetForegroundWindow(h).as_bool() || GetForegroundWindow() != h {
+            SwitchToThisWindow(h, true);
+        }
+        // Windows' own panels (network and volume, calendar, notices) do not let go by themselves, and the keys would
+        // go on reaching them: they are closed first, as anyone would.
+        if GetForegroundWindow() != h && is_panel(GetForegroundWindow()) {
+            let k = |up| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_ESCAPE, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, ..Default::default() } } };
+            SendInput(&[k(false), k(true)], size_of::<INPUT>() as i32);
+            for _ in 0..25 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                if !is_panel(GetForegroundWindow()) {
+                    break;
+                }
+            }
+            let _ = SetForegroundWindow(h);
+        }
+    }
+}
+
+fn is_panel(h: HWND) -> bool {
+    unsafe {
+        let (mut pid, mut n, mut b) = (0, 260, [0u16; 260]);
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
+        let _ = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows_core::PWSTR(b.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        let name = String::from_utf16_lossy(&b[..n as usize]).to_lowercase();
+        name.ends_with("\\shellhost.exe") || name.ends_with("\\shellexperiencehost.exe")
     }
 }
 

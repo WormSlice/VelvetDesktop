@@ -299,9 +299,7 @@ impl Panel for Menu {
             window::timer(0, false, move || {
                 match parent.as_ref().and_then(|p| window_of(p)) {
                     Some(w) => {
-                        unsafe {
-                            let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(w.hwnd);
-                        }
+                        window::front(w.hwnd);
                         close("menu");
                     }
                     None => close_all(),

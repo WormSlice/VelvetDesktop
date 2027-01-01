@@ -35,7 +35,7 @@ fn main() {
                 if IsIconic(h).as_bool() {
                     let _ = ShowWindow(h, SW_RESTORE);
                 }
-                let _ = SetForegroundWindow(h);
+                window::front(h);
             }
         }
         return;

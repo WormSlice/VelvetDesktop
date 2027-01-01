@@ -961,9 +961,15 @@ fn apply() {
     if !cfg.enabled {
         return stop();
     }
-    if LIVE.with(|l| l.borrow().is_none()) {
-        let Some(m) = monitors::all().into_iter().find(|m| m.primary) else { return };
-        let r = rect(m.rect.x, m.rect.y, m.rect.w, (LOW * m.scale).round());
+    let Some(m) = monitors::all().into_iter().find(|m| m.primary) else { return };
+    // With the taskbar up there, it hangs from the bar.
+    let y = m.rect.y + crate::bar::top();
+    if let Some(w) = LIVE.with(|l| l.borrow().as_ref().map(|l| l.win.clone())) {
+        if w.rect().y != y {
+            w.set_rect(Rect { y, ..w.rect() });
+        }
+    } else {
+        let r = rect(m.rect.x, y, m.rect.w, (LOW * m.scale).round());
         let kind = Kind::Overlay { topmost: true, activate: false, click_through: false };
         match Window::new(&crate::gpu(), "Isla de Velvet", kind, r, Box::new(Host(View_::new(cfg.clone())))) {
             Ok(win) => {

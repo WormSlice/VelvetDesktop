@@ -114,8 +114,13 @@ pub fn give_back() {
 /// `velvet.exe --guard <pid>`: waits for that program to end and cleans up if it could not.
 pub fn guard(pid: u32) {
     unsafe {
-        if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+        if let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
             WaitForSingleObject(p, INFINITE);
+            let mut code = 1;
+            if GetExitCodeProcess(p, &mut code).is_ok() && code == 0 {
+                // It left in order: everything is already back.
+                return;
+            }
         }
         // An update or restart starts another copy, which takes over.
         std::thread::sleep(std::time::Duration::from_millis(1500));
@@ -219,6 +224,8 @@ pub fn open_hidden_icons() {
     use windows::Win32::System::Com::*;
     use windows::Win32::UI::Accessibility::*;
     use windows_core::{BSTR, Result};
+    // Windows shows them without taking the keyboard, so our menus would not notice.
+    crate::popup::close_all();
     crate::sys::spawn(|| {
         let press = || -> Result<()> {
             unsafe {

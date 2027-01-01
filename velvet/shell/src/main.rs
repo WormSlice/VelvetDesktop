@@ -44,6 +44,8 @@ fn main() {
                 if let Ok(m) = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()) {
                     WaitForSingleObject(m, 15_000);
                 }
+                // Its guard follows at once.
+                std::thread::sleep(std::time::Duration::from_millis(400));
             }
         }
         return;

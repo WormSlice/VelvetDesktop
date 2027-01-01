@@ -97,7 +97,7 @@ impl Shots {
 /// The best moment of each animation, over the wallpaper.
 fn effect(n: usize, wall: &Image) -> velvet_gfx::Result<Image> {
     let gpu = velvet_shell::gpu();
-    let (e, t) = [(Effect::Sword, 1.9), (Effect::Hole, 5.3), (Effect::Dust, 2.6)][n.min(2)];
+    let (e, t) = [(Effect::Sword, 2.6), (Effect::Hole, 3.4), (Effect::Dust, 1.6)][n.min(2)];
     let p = Player::new(&gpu, e, &image::read(&gpu, &wall.tex)?, None, vec![])?;
     p.draw(t)?;
     Ok(p.out.clone())

@@ -957,6 +957,12 @@ pub fn set_places(v: Vec<(String, Place)>) {
     PLACES.with(|p| *p.borrow_mut() = v);
 }
 
+/// How much of the top of the main screen the bar keeps for itself, in pixels.
+pub fn top() -> f32 {
+    let auto = CFG.with(|c| c.borrow().as_ref().is_some_and(|m| m.autohide));
+    BARS.with(|b| b.borrow().iter().find(|b| b.edge == 1 && b.mon.primary && !auto).map_or(0.0, |b| b.home.bottom() - b.mon.rect.y))
+}
+
 pub fn is_on() -> bool {
     CFG.with(|c| c.borrow().is_some())
 }

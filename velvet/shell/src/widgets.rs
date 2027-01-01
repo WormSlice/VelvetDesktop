@@ -13,7 +13,7 @@ use velvet_art::widgets::{self as art, Act, Design, Field, Need};
 use velvet_core::widgets::{self as store, Placed};
 use velvet_gfx::window::{self, Kind, View, Window};
 use velvet_gfx::{Color, Rect, Ui, rect, ui};
-use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -379,7 +379,7 @@ fn show(p: &Placed) {
         Ok(win) => {
             LIVE.with(|l| l.borrow_mut().push(Live { uid: p.uid, win: win.clone() }));
             // Before it is seen: a new window starts over everything.
-            place(&win, false);
+            place(&win, HWND_BOTTOM);
             win.show(false);
             win.set_opacity(p.opacity);
             win.enter((0.0, 10.0), 0.95, 0.5);
@@ -402,18 +402,33 @@ fn settle(uid: u64, w: &Window, list: &[Monitor]) {
     w.set_opacity(p.opacity);
 }
 
-fn place(w: &Window, up: bool) {
+fn place(w: &Window, after: HWND) {
     unsafe {
-        let _ = SetWindowPos(w.hwnd, Some(if up { HWND_TOP } else { HWND_BOTTOM }), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        let _ = SetWindowPos(w.hwnd, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 }
 
-/// Under every program; over the desktop when the desktop itself comes to the front.
+/// Under every program and right over the desktop, which Win+D brings to the front.
 fn order() {
     let front = unsafe { GetForegroundWindow() };
     let up = matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW");
     UP.set(up);
-    LIVE.with(|l| l.borrow().iter().for_each(|l| place(&l.win, up)));
+    LIVE.with(|l| {
+        let l = l.borrow();
+        let mut after = HWND_BOTTOM;
+        if up {
+            // Behind whatever is over the desktop: a program in sight does not go under the widgets.
+            let mut h = front;
+            after = loop {
+                match unsafe { GetWindow(h, GW_HWNDPREV) } {
+                    Ok(p) if !p.is_invalid() && l.iter().any(|l| l.win.hwnd == p) => h = p,
+                    Ok(p) if !p.is_invalid() => break p,
+                    _ => break HWND_TOP,
+                }
+            };
+        }
+        l.iter().for_each(|l| place(&l.win, after));
+    });
 }
 
 /// The ones a program covers stop painting, and nobody measures anything for them.
@@ -535,10 +550,8 @@ fn translate(old: &[Value], w: f32, h: f32) -> Vec<Placed> {
         // Whole on the screen: the new designs have other sizes.
         let x = (num("PosX", 0.0) + hw).min(w - hw - 8.0).max(hw + 8.0) / w;
         let y = (num("PosY", 0.0) + hh).min(h - hh - 56.0).max(hh + 8.0) / h;
+        // Its ink was chosen by hand for one wallpaper; now it follows whatever is behind.
         let mut p = Placed { uid: out.len() as u64 + 1, id: d.id.into(), x, y, scale, opacity: num("Opacity", 1.0).clamp(0.1, 1.0), rotation: turn(num("Rotation", 0.0)), locked: o["IsLocked"] == true, ..Default::default() };
-        if o["VisualTheme"].as_str().is_some_and(|t| t.contains("oscura")) {
-            p.color = "#15161A".into();
-        }
         if let Some(a) = o["AccentColor"].as_str().filter(|a| !a.eq_ignore_ascii_case("#FFFFFF")) {
             p.options.insert("accent".into(), a.into());
         }
@@ -577,7 +590,7 @@ fn old_widgets_come_along() {
     ];
     let v = translate(&old, 1536.0, 864.0);
     assert_eq!(v.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["note.quote", "date.tategaki", "pc.power"]);
-    assert_eq!((v[0].color.as_str(), v[1].opt("accent"), v[0].uid, v[1].uid), ("#15161A", "#D23B2E", 1, 2));
+    assert_eq!((v[0].color.as_str(), v[1].opt("accent"), v[0].uid, v[1].uid), ("", "#D23B2E", 1, 2));
     let boxes: Vec<Rect> = v.iter().map(|p| (p, art::find(&p.id).unwrap().size)).map(|(p, d)| rect(p.x * 1536.0 - d.0 / 2.0, p.y * 864.0 - d.1 / 2.0, d.0, d.1)).collect();
     assert!((0..3).all(|i| (0..i).all(|j| !boxes[i].intersects(&boxes[j]))), "{boxes:?}");
     for p in &v {
