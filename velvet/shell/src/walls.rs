@@ -570,6 +570,7 @@ impl Walls {
         let (sx, sy) = framing(mode, tw as f32 / th as f32, screen, tw as f32, r.w / part.w);
         // uv of the picture = place on the whole area, scaled around its centre.
         let map = [part.w * sx, part.h * sy, (part.x - 0.5) * sx + 0.5, (part.y - 0.5) * sy + 0.5];
+        let changing = w.change.get().is_some();
         let (t, at) = match w.change.get() {
             Some((from, at)) => {
                 let t = from.elapsed().as_secs_f32() / FADE;
@@ -603,8 +604,10 @@ impl Walls {
             }
         }
         // The glass follows: at once when the picture is new, at 20 a second if asked to be live, else now and then.
+        // The last frame of a change counts as new: a still picture brings no other.
+        let first = first || (changing && w.change.get().is_none());
         let gap = if self.live_glass.get() { 0.05 } else { 4.0 };
-        if first || w.change.get().is_some() || w.blurred.get().elapsed().as_secs_f32() >= gap {
+        if first || changing || w.blurred.get().elapsed().as_secs_f32() >= gap {
             w.backdrop.refresh(first || w.blurred.get().elapsed().as_secs_f32() > 1.0);
             w.blurred.set(Instant::now());
             for f in &*self.on_backdrop.borrow() {

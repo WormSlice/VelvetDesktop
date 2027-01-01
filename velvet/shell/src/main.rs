@@ -10,7 +10,7 @@ fn name() -> HSTRING {
     HSTRING::from(format!("VelvetDesktop{:x}", std::env::var("VELVET_DATA").map(velvet_gfx::ui::id).unwrap_or(0)))
 }
 
-/// velvet.exe [--quit | --next | --pause | --screensaver | --state | --set <wallpaper>] [--test]
+/// velvet.exe [--quit | --next | --pause | --screensaver | --state | --set <wallpaper> | --open <start, control or search>] [--test]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(p) = args.iter().position(|a| a == "--guard").and_then(|i| args.get(i + 1)?.parse().ok()) {
@@ -28,7 +28,8 @@ fn main() {
     } else if has("--state") {
         Some(json!({ "do": "state" }))
     } else {
-        args.iter().position(|a| a == "--set").and_then(|i| args.get(i + 1)).map(|w| json!({ "do": "wallpaper", "key": w }))
+        let after = |a: &str| args.iter().position(|x| x == a).and_then(|i| args.get(i + 1));
+        after("--set").map(|w| json!({ "do": "wallpaper", "key": w })).or_else(|| after("--open").map(|w| json!({ "do": "open", "what": w })))
     };
     if let Some(o) = order {
         unsafe {

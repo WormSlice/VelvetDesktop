@@ -980,6 +980,12 @@ fn apply() {
             Err(e) => return crate::log(&format!("isla: {e}")),
         }
     }
+    // Above the top bar of a whole desktop that was switched on later, or the clicks would go to the bar.
+    if let Some(w) = LIVE.with(|l| l.borrow().as_ref().map(|l| l.win.clone())) {
+        unsafe {
+            let _ = SetWindowPos(w.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
     with(|v| v.cfg = cfg.clone());
     for p in cfg.pods.iter().filter(|p| p.kind == "music") {
         if let Some(f) = p.folder.clone().filter(|f| !f.is_empty()) {

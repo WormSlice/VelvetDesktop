@@ -157,6 +157,13 @@ pub fn order(v: Value) -> Value {
         }
         "next" => next_wallpaper(),
         "screensaver" => saver::show(false),
+        "open" => match text("what") {
+            "start" => window::post(start::toggle),
+            // Ours or Windows' own, like the end of the bar.
+            "control" => window::post(|| bar::act(&bar::Act::Quick, None, bar::place_of("quick"), skin::Skin::glass(0.8, None))),
+            "search" => window::post(desktop::search),
+            other => return json!({ "error": format!("panel desconocido: {other}") }),
+        },
         w if w.starts_with("widget") => return widgets::handle(&v),
         "adjust" => {
             if let Some(w) = walls::get() {
@@ -202,8 +209,9 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     keys::start();
     small::start();
     explorer::start();
-    island::start();
     desktop::start();
+    // After the desktop: each one goes on top of the one before.
+    island::start();
     saver::start();
     widgets::start();
     tray::start(Settings::load().tray_icon && !desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed));

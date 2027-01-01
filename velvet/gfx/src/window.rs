@@ -659,7 +659,10 @@ impl Window {
                 }
                 WM_MOUSEACTIVATE if matches!(self.kind, Kind::Overlay { activate: false, .. }) => Some(MA_NOACTIVATE as isize),
                 WM_PAINT => {
-                    let _ = ValidateRect(Some(self.hwnd), None);
+                    // Not ValidateRect: a window that lets clicks through would be asked again for ever.
+                    let mut ps = PAINTSTRUCT::default();
+                    BeginPaint(self.hwnd, &mut ps);
+                    let _ = EndPaint(self.hwnd, &ps);
                     self.dirty.set(true);
                     Some(0)
                 }
@@ -781,11 +784,14 @@ pub fn front(h: HWND) {
         if !SetForegroundWindow(h).as_bool() || GetForegroundWindow() != h {
             SwitchToThisWindow(h, true);
         }
-        // Windows' own panels (network and volume, calendar, notices) do not let go by themselves, and the keys would
-        // go on reaching them: they are closed first, as anyone would.
+        // Windows' own panels (network and volume, or notices) do not let go by themselves, and the keys would go on
+        // reaching them. The shortcut that opens each one closes it; Escape is never sent: other programs listen to it.
         if GetForegroundWindow() != h && is_panel(GetForegroundWindow()) {
-            let k = |up| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_ESCAPE, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, ..Default::default() } } };
-            SendInput(&[k(false), k(true)], size_of::<INPUT>() as i32);
+            let mut c = [0u16; 32];
+            let n = GetClassNameW(GetForegroundWindow(), &mut c) as usize;
+            let letter = if String::from_utf16_lossy(&c[..n]) == "ControlCenterWindow" { VK_A } else { VK_N };
+            let k = |v, up| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: v, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, ..Default::default() } } };
+            SendInput(&[k(VK_LWIN, false), k(letter, false), k(letter, true), k(VK_LWIN, true)], size_of::<INPUT>() as i32);
             for _ in 0..25 {
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 if !is_panel(GetForegroundWindow()) {
@@ -840,7 +846,9 @@ pub fn exit() -> ! {
 
 /// Paints whatever is due. Returns whether something is moving, and how long the loop may sleep.
 fn step() -> (bool, Duration) {
-    for t in std::mem::take(&mut *TASKS.lock().unwrap()) {
+    // Taken out first: in the `for` itself the list would stay locked, and a task that posts another would wait forever.
+    let tasks = std::mem::take(&mut *TASKS.lock().unwrap());
+    for t in tasks {
         t();
     }
     LOOP.with(|l| {
@@ -912,7 +920,11 @@ pub fn run() {
         let alarm = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0).ok();
         let mut m = MSG::default();
         loop {
-            while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+            // By turns: however many messages come, timers and painting get theirs.
+            for _ in 0..256 {
+                if !PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    break;
+                }
                 if m.message == WM_QUIT {
                     return;
                 }
@@ -941,4 +953,21 @@ pub fn run() {
             }
         }
     }
+}
+
+#[test]
+fn a_task_can_post_another() {
+    static DONE: AtomicU32 = AtomicU32::new(0);
+    post(|| post(|| { DONE.fetch_add(1, Ordering::Relaxed); }));
+    std::thread::spawn(|| {
+        step();
+        step();
+    });
+    for _ in 0..200 {
+        if DONE.load(Ordering::Relaxed) == 1 {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the second task never ran");
 }
