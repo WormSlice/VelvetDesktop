@@ -116,6 +116,7 @@ pub fn start() {
                 continue;
             }
             quiet = 0;
+            post(crate::under::changed);
             let new = (snapshot(&mut first, &mut names), wins::fullscreen());
             if new != old {
                 old = new.clone();

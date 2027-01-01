@@ -26,6 +26,7 @@ pub mod sys;
 pub mod taskbar;
 pub mod tasks;
 pub mod tray;
+pub mod under;
 pub mod updates;
 pub mod walls;
 pub mod widget_editor;
@@ -204,6 +205,7 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     set_gpu(&g);
     sys::start();
     walls::Walls::start(&g)?;
+    under::start();
     rules::start();
     bar::start();
     keys::start();

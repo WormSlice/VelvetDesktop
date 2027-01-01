@@ -206,6 +206,11 @@ pub fn backdrop_at(x: f32, y: f32) -> Option<(Rc<Backdrop>, Rect)> {
     Some((m.backdrop.clone(), m.mon.rect))
 }
 
+/// What the monitor that fills that rectangle shows right now.
+pub fn picture_on(mon: &Rect) -> Option<ID3D11Texture2D> {
+    get()?.walls.borrow().iter().find(|w| w.mon.rect == *mon).map(|w| w.frame.clone())
+}
+
 const FADE: f32 = 0.95;
 
 /// How the shader receives the user's adjustments.

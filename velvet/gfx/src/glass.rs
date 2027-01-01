@@ -1,5 +1,5 @@
-//! Liquid glass over the wallpaper. Velvet draws the wallpaper itself, so the glass samples that same picture:
-//! no screen capture, and nothing to do while the picture behind stays still.
+//! Liquid glass over a picture of what is behind: the wallpaper Velvet itself draws or, over a program, its window.
+//! Nothing to do while that picture stays still.
 //!
 //! The materials and the shader are a port of liquid-rust (MIT, see licenses/liquid-rust-MIT.txt).
 use crate::{Color, Gpu, Image, Rect, Result, Shader};
@@ -179,8 +179,10 @@ pub struct Backdrop {
     size: (u32, u32),
     /// Brightness of the wallpaper on a small grid.
     luma: RefCell<(usize, usize, Vec<f32>)>,
-    /// Goes up with every new frame, so cached glass knows it is out of date.
+    /// Different for every new frame of any backdrop, so cached glass knows it is out of date.
     pub version: Cell<u64>,
+    /// Least frost of any glass over it: letters behind must not mix with the ones on the glass.
+    pub haze: Cell<f32>,
 }
 
 impl Backdrop {
@@ -221,6 +223,7 @@ impl Backdrop {
             size,
             luma: Default::default(),
             version: Default::default(),
+            haze: Default::default(),
         };
         b.refresh(true);
         Ok(b)
@@ -240,7 +243,8 @@ impl Backdrop {
         if measure {
             let _ = self.measure();
         }
-        self.version.set(self.version.get() + 1);
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        self.version.set(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     }
 
     fn measure(&self) -> Result<()> {
@@ -291,7 +295,7 @@ impl Backdrop {
         let lab = oklab(st.tint);
         let mut c = vec![
             area.x, area.y, area.w, area.h, self.size.0 as f32, self.size.1 as f32, scale, self.levels.len() as f32,
-            st.refraction, st.dispersion, st.frost * scale, (st.depth * scale).min(smallest / 2.0),
+            st.refraction, st.dispersion, st.frost.max(self.haze.get()) * scale, (st.depth * scale).min(smallest / 2.0),
             st.splay, st.specular, st.rim, st.rim_shade, st.hairline, st.edge, st.dim, self.brightness(all),
             st.shadow.0 * scale, st.shadow.1 * scale / 2.0, st.shadow.2, st.merge * scale,
             t.lift, t.luminance, t.luminance_mix, t.lighten, t.darken_to, t.darken, shapes.len().min(MAX_SHAPES) as f32, st.press * 0.22,

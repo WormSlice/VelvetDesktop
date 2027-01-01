@@ -120,6 +120,11 @@ pub fn post(f: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// Asks for a repaint of one of our windows.
+pub fn redraw(hwnd: isize) {
+    LOOP.with(|l| l.windows.borrow().iter().filter(|w| w.hwnd.0 as isize == hwnd).for_each(|w| w.redraw()));
+}
+
 /// Runs `f` in `ms`, and again every `ms` if `repeat`. Returns an id for `stop_timer`.
 pub fn timer(ms: u64, repeat: bool, f: impl Fn() + 'static) -> u64 {
     LOOP.with(|l| {

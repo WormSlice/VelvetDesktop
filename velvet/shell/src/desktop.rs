@@ -842,7 +842,7 @@ impl View for DockView {
 
 impl View for GridView {
     fn paint(&mut self, ui: &mut Ui, win: &Window) {
-        skin::behind(ui, win);
+        skin::wall(ui, win);
         if self.0.paint(ui) {
             window::timer(0, false, close_grid);
         }

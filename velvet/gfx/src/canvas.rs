@@ -126,6 +126,9 @@ pub struct Canvas {
     /// Wallpaper behind this surface and where the surface's corner sits on it, in pixels.
     pub backdrop: Option<Rc<Backdrop>>,
     pub origin: (f32, f32),
+    /// Where there was glass in the last whole frame, in pixels of the backdrop.
+    pub glass_was: Option<Rect>,
+    glass_now: Option<Rect>,
 }
 
 fn v(x: f32, y: f32) -> Vector2 {
@@ -171,6 +174,8 @@ impl Canvas {
                 frame: 0,
                 backdrop: None,
                 origin: (0.0, 0.0),
+                glass_was: None,
+                glass_now: None,
             })
         }
     }
@@ -180,11 +185,17 @@ impl Canvas {
         unsafe { self.dc.SetDpi(96.0 * scale, 96.0 * scale) };
     }
 
+    /// Nothing has been drawn on it before.
+    pub fn is_first(&self) -> bool {
+        self.frame <= 1
+    }
+
     pub fn begin(&mut self, target: &ID3D11Texture2D, clear: Color) -> Result<()> {
         let (w, h) = Gpu::size(target);
         self.w = w as f32 / self.scale;
         self.h = h as f32 / self.scale;
         self.frame += 1;
+        self.glass_was = self.glass_now.take();
         self.stack.clear();
         self.now = Matrix3x2::identity();
         unsafe {
@@ -595,6 +606,7 @@ impl Canvas {
         };
         let px: Vec<Shape> = shapes.iter().map(|(r, rad)| Shape { rect: to(r), radius: rad * k * s }).collect();
         let all = px.iter().skip(1).fold(px[0].rect, |a, b| a.union(&b.rect));
+        self.glass_now = Some(self.glass_now.map_or(all, |g| g.union(&all)));
         // Room around for the shadow.
         let room = (st.shadow.0 + st.shadow.1 * 1.4 + 3.0) * k * s;
         let (x0, y0) = ((all.x - room).floor(), (all.y - room).floor());

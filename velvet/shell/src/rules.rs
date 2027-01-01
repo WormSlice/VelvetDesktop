@@ -53,6 +53,11 @@ pub fn set_screensaver(on: bool) {
     check();
 }
 
+/// The person asked Velvet to use as little as possible.
+pub fn optimized() -> bool {
+    RULES.with(|r| r.borrow().1)
+}
+
 fn covers(w: &Rect, area: &Rect) -> bool {
     w.x <= area.x + 1.0 && w.y <= area.y + 1.0 && w.right() >= area.right() - 1.0 && w.bottom() >= area.bottom() - 1.0
 }
@@ -77,10 +82,9 @@ pub fn check() {
     if SAVER.with(|l| l.get()) {
         return walls.control(|_| (false, s.screensaver_volume as f32 / 100.0));
     }
-    let optimized = RULES.with(|r| r.borrow().1);
     let remote = s.remote_pause == rule::PAUSE && unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0;
     let stop = is_paused()
-        || optimized
+        || optimized()
         || LOCKED.with(|l| l.get())
         || remote
         || (s.battery_pause == rule::PAUSE && crate::sys::pc::on_battery())

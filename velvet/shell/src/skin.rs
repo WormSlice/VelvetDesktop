@@ -2,7 +2,7 @@
 use crate::monitors::Monitor;
 use velvet_core::mods::Mod;
 use velvet_gfx::controls::Ink;
-use velvet_gfx::{Canvas, Color, Face, GlassStyle, Rect, Ui, window::Window};
+use velvet_gfx::{Canvas, Color, Face, GlassStyle, Rect, Ui, rect, window::Window};
 
 /// Windows' accent colour.
 pub fn accent() -> Color {
@@ -82,8 +82,21 @@ impl Skin {
     }
 }
 
-/// Puts the wallpaper behind this window's glass. Call it at the start of each paint.
+/// Puts behind this window's glass what is there: the program under it or the wallpaper. Call it at the start of each
+/// paint.
 pub fn behind(ui: &mut Ui, win: &Window) {
+    wall(ui, win);
+    let r = win.rect();
+    let Some((_, m)) = crate::walls::backdrop_at(r.cx(), r.cy()) else { return };
+    // Until it has drawn once, all of it may be glass.
+    let glass = if ui.c.is_first() { Some(rect(r.x - m.x, r.y - m.y, r.w, r.h)) } else { ui.c.glass_was };
+    if let Some(b) = crate::under::at(win, glass, m) {
+        ui.c.backdrop = Some(b);
+    }
+}
+
+/// Always the wallpaper: for what covers the whole screen.
+pub fn wall(ui: &mut Ui, win: &Window) {
     let r = win.rect();
     if let Some((b, m)) = crate::walls::backdrop_at(r.cx(), r.cy()) {
         ui.c.backdrop = Some(b);

@@ -403,7 +403,7 @@ pub(super) struct OverviewView(pub Overview);
 
 impl View for OverviewView {
     fn paint(&mut self, ui: &mut Ui, win: &Window) {
-        skin::behind(ui, win);
+        skin::wall(ui, win);
         self.0.spaces = SPACES.get();
         let Some(go) = self.0.paint(ui) else { return };
         window::timer(0, false, move || {
