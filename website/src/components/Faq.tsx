@@ -18,15 +18,15 @@ const faqs = [
   },
   {
     q: '¿Qué necesito para instalarlo?',
-    a: 'Windows 10 (versión 1903 o posterior) u 11, de 64 bits. El instalador trae todo lo necesario y, si a tu equipo le falta WebView2 de Microsoft, lo descarga solo.',
+    a: 'Windows 10 (versión 1903 o posterior) u 11, de 64 bits. El instalador trae todo lo necesario: son dos programas de unos pocos megas, sin nada más que instalar.',
   },
   {
     q: '¿Envía mis datos a algún sitio?',
-    a: 'No. Tus ajustes, notificaciones y música se quedan en tu equipo. No hay publicidad ni telemetría. Solo se conecta para lo que tú usas, como el clima o la galería de fondos.',
+    a: 'No. Tus ajustes, notificaciones y música se quedan en tu equipo. No hay publicidad ni telemetría. Solo se conecta para lo que tú usas, como el tiempo o buscar una versión nueva.',
   },
   {
     q: '¿Es de código abierto?',
-    a: 'Velvet Desktop está basado en Lively Wallpaper y se distribuye bajo la licencia GPLv3. Puedes pedir su código fuente a QCS.',
+    a: 'Velvet Desktop está basado en Lively Wallpaper y se distribuye bajo la licencia GPLv3. Su código está en github.com/WormSlice/VelvetDesktop.',
   },
   {
     q: '¿Cómo lo desinstalo?',

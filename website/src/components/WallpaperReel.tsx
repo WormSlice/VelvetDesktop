@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { Reveal, SectionTitle } from './ui'
 
-// Velvet Desktop's own animated wallpapers (the same HTML files the app ships).
+// Velvet Desktop's own animated wallpapers (HTML copies of the scenes the app draws).
 const wallpapers = [
   { id: 'aurora', title: 'Aurora boreal', kind: 'Animado' },
   { id: 'koi-pond', title: 'Estanque koi', kind: 'Interactivo' },
@@ -81,7 +81,7 @@ export function WallpaperReel() {
         <Reveal>
           <SectionTitle className="max-w-[18ch]">Fondos que se mueven. Y se detienen cuando juegas.</SectionTitle>
           <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-muted">
-            Vídeos, webs, GIF e imágenes, más una colección propia. <span className="pointer-coarse:hidden">Pasa el ratón por uno para verlo en marcha.</span>
+            Vídeos, GIF e imágenes, más una colección propia. <span className="pointer-coarse:hidden">Pasa el ratón por uno para verlo en marcha.</span>
             <span className="hidden pointer-coarse:inline">Toca uno para verlo en marcha.</span>
           </p>
         </Reveal>

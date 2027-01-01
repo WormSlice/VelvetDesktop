@@ -22,7 +22,7 @@ const steps: { icon: ComponentType<{ className?: string; weight?: 'duotone' }>; 
   {
     icon: Cards,
     title: 'Cuadritos para lo que más usas.',
-    text: 'Hasta cuatro a cada lado: un cajón con tus apps, tu lista de canciones, una foto o tus chats de WhatsApp.',
+    text: 'Hasta cuatro a cada lado: un cajón con tus apps, tu música o una foto.',
     cmds: [{ wl: 'hover', on: false }, { wl: 'open', id: 'music' }],
   },
   {

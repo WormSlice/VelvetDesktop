@@ -1,12 +1,12 @@
-import { AppWindow, Coffee, FolderOpen, PushPin, Sparkle, SquaresFour } from '@phosphor-icons/react'
+import { AppWindow, Coffee, FolderOpen, PushPin, SlidersHorizontal, SquaresFour } from '@phosphor-icons/react'
 import type { ComponentType } from 'react'
 import { Reveal, SectionTitle } from './ui'
 
 const mods: { icon: ComponentType<{ className?: string; weight?: 'duotone' }>; name: string; text: string }[] = [
-  { icon: SquaresFour, name: 'Barra de tareas como dock', text: 'Centrada, flotante y con tus apps fijadas, con efecto cristal.' },
+  { icon: SquaresFour, name: 'Barra de tareas propia', text: 'Ocho diseños, en cualquier borde y del color que quieras, con tus apps.' },
   { icon: AppWindow, name: 'Menú de inicio propio', text: 'Tus apps en una cuadrícula limpia, con búsqueda al instante.' },
-  { icon: Sparkle, name: 'Asistente de IA flotante', text: 'Un botón que abre ChatGPT, Claude, Gemini, Copilot o Perplexity a su lado.' },
-  { icon: FolderOpen, name: 'Explorador translúcido', text: 'Pestañas y barra de direcciones del Explorador con acrílico o Mica.' },
+  { icon: SlidersHorizontal, name: 'Centro de control', text: 'Red, volumen, brillo y batería en un panel que combina con tu barra.' },
+  { icon: FolderOpen, name: 'Explorador translúcido', text: 'Tu fondo se adivina detrás de las carpetas, con la opacidad que elijas.' },
   { icon: PushPin, name: 'Siempre visible', text: 'Win+Ctrl+T fija la ventana activa por encima de todas las demás.' },
   { icon: Coffee, name: 'Mantener encendido', text: 'El PC no se suspende durante descargas largas, presentaciones o música.' },
 ]

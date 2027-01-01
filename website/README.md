@@ -19,15 +19,11 @@ Sube la carpeta `dist/` a cualquier hosting estático (Cloudflare Pages, Netlify
 
 ### El instalador
 
-El botón «Descargar gratis» apunta a `DOWNLOAD.url` en `src/config.ts`
-(por defecto `/downloads/VelvetDesktop_Setup_1.0.30_x64.exe`, servido desde `public/downloads/`).
-Esa carpeta no se sube a git: copia ahí el instalador antes de compilar, o pon en `DOWNLOAD.url`
-la dirección donde lo alojes (por ejemplo, una release de GitHub). Al publicar una versión nueva,
-actualiza también `version` y `size`.
+El botón «Descargar gratis» apunta a la última versión publicada en GitHub (`DOWNLOAD.url` en `src/config.ts`).
+Al publicar una versión nueva, actualiza `version` y `size`.
 
 ## Contenido
 
-- `public/island-demo/`: la isla dinámica de la app (`island.js` / `island.css`, copiados de
-  `src/Lively/Lively/Assets/island`) con datos de ejemplo (`demo.js`). Si cambia la isla de la app, vuelve a copiarlos.
-- `public/wallpapers/`: fondos animados propios de Velvet Desktop, los mismos HTML que incluye la app.
-- `src/content/terminos.txt`: los términos y condiciones (copia de `src/installer/License/Terminos_QCS.txt`).
+- `public/island-demo/`: una demostración de la isla dinámica para el navegador, con datos de ejemplo (`demo.js`).
+- `public/wallpapers/`: versiones para el navegador de los fondos animados de Velvet Desktop.
+- `src/content/terminos.txt`: los términos y condiciones (copia de `velvet/installer/License/Terminos_QCS.txt`).
