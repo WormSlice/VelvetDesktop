@@ -25,8 +25,8 @@ const faqs = [
     a: 'No. Tus ajustes, notificaciones y música se quedan en tu equipo. No hay publicidad ni telemetría. Solo se conecta para lo que tú usas, como el tiempo o buscar una versión nueva.',
   },
   {
-    q: '¿Es de código abierto?',
-    a: 'Velvet Desktop está basado en Lively Wallpaper y se distribuye bajo la licencia GPLv3. Su código está en github.com/WormSlice/VelvetDesktop.',
+    q: '¿Puedo ver el código?',
+    a: 'Sí, está en github.com/WormSlice/VelvetDesktop. Puedes leerlo, descargarlo y hacer tu propio fork gratis, pero no venderlo ni usarlo en otros productos. Todos los derechos reservados.',
   },
   {
     q: '¿Cómo lo desinstalo?',

@@ -14,13 +14,10 @@ export function Footer() {
             <a href="/terminos.html" className="transition-colors hover:text-ink">Términos y condiciones</a>
           </li>
           <li>
-            <a href="https://www.gnu.org/licenses/gpl-3.0.html" className="transition-colors hover:text-ink" rel="noopener">Licencia GPLv3</a>
-          </li>
-          <li>
-            <a href="https://github.com/rocksdanister/lively" className="transition-colors hover:text-ink" rel="noopener">Basado en Lively Wallpaper</a>
+            <a href="https://github.com/WormSlice/VelvetDesktop/blob/main/LICENSE" className="transition-colors hover:text-ink" rel="noopener">Licencia</a>
           </li>
         </ul>
-        <p className="text-sm text-muted">© 2026 Quark Cloud Studios</p>
+        <p className="text-sm text-muted">© 2026 Quark Cloud Studios. Todos los derechos reservados.</p>
       </div>
     </footer>
   )

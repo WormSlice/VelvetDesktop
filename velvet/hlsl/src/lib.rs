@@ -114,7 +114,7 @@ fn version(about: &str, v: &str) -> Vec<u8> {
     let p: Vec<u32> = v.split('.').map(|n| n.parse().unwrap_or(0)).chain([0; 4]).take(4).collect();
     let (hi, lo) = (p[0] << 16 | p[1], p[2] << 16 | p[3]);
     let fixed: Vec<u8> = [0xFEEF04BD, 0x10000, hi, lo, hi, lo, 0x3F, 0, 0x40004, 1, 0, 0, 0].iter().flat_map(|n: &u32| n.to_le_bytes()).collect();
-    let texts = [("FileDescription", about), ("ProductName", "Velvet Desktop"), ("CompanyName", "Quark Cloud Studios"), ("LegalCopyright", "GPL-3.0"), ("FileVersion", v), ("ProductVersion", v)];
+    let texts = [("FileDescription", about), ("ProductName", "Velvet Desktop"), ("CompanyName", "Quark Cloud Studios"), ("LegalCopyright", "© 2026 Quark Cloud Studios. Todos los derechos reservados."), ("FileVersion", v), ("ProductVersion", v)];
     let table = block("040A04B0", &[], true, &texts.map(|(k, t)| block(k, &wide(t), true, &[])));
     let lang: Vec<u8> = [0x40Au16, 0x4B0].iter().flat_map(|n| n.to_le_bytes()).collect();
     block("VS_VERSION_INFO", &fixed, false, &[block("StringFileInfo", &[], true, &[table]), block("VarFileInfo", &[], true, &[block("Translation", &lang, false, &[])])])

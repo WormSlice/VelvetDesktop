@@ -2,7 +2,7 @@
 name = "velvet-app"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 name = "velvet_app"

@@ -92,6 +92,7 @@ Source: "{#Bin}\{#Core}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Bin}\{#App}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "License\Terminos_QCS.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\licenses\TERCEROS.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#App}"

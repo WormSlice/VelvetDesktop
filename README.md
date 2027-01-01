@@ -2,12 +2,12 @@
   <img alt="Velvet Desktop" src="resources/VelvetDesktop.png" width="160" />
   <h1 align="center">Velvet Desktop</h1>
   <p align="center">Tu escritorio, a tu manera. Fondos animados, widgets, isla dinámica y escritorios completos de cristal para Windows.</p>
-  <p align="center">Creado por <b>Quark Cloud Studios (QCS)</b> · Código abierto bajo <a href="LICENSE">GPL-3.0</a></p>
+  <p align="center">Creado por <b>Quark Cloud Studios (QCS)</b> con <a href="LICENSE">todos los derechos reservados</a></p>
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><img alt="Versión" src="https://img.shields.io/github/v/release/WormSlice/VelvetDesktop?style=flat-square&label=versi%C3%B3n&color=C4553A"></a>
-  <a href="LICENSE"><img alt="Licencia GPL-3.0" src="https://img.shields.io/badge/licencia-GPL--3.0-1C1D1F?style=flat-square"></a>
+  <a href="LICENSE"><img alt="Licencia: todos los derechos reservados" src="https://img.shields.io/badge/licencia-todos%20los%20derechos%20reservados-1C1D1F?style=flat-square"></a>
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1C1D1F?style=flat-square">
 </p>
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## Qué es
 
-Velvet Desktop es una aplicación gratuita y de código abierto para personalizar el escritorio de Windows:
+Velvet Desktop es una aplicación gratuita, con el código a la vista, para personalizar el escritorio de Windows:
 
 - **Fondos animados**: 16 escenas propias que reaccionan al ratón y a la música, además de tus vídeos, GIF, imágenes y programas. También en la pantalla de bloqueo y como salvapantallas.
 - **Widgets**: relojes, fechas, música, tiempo, fotos, notas, metas y el estado de tu PC. Piezas sueltas sobre el fondo, sin cajas.
@@ -102,19 +102,20 @@ cargo test --workspace
 
 ## Licencia
 
-Velvet Desktop es software libre bajo la **[Licencia Pública General de GNU, versión 3 (GPL-3.0)](LICENSE)**.
+© 2026 Quark Cloud Studios (QCS). **Todos los derechos reservados.** El código está a la vista, pero no es software libre: se rige por la **[Licencia de Código Visible de Velvet Desktop](LICENSE)**.
 
-Puedes usarlo, estudiarlo, modificarlo y compartirlo. Si distribuyes una versión (modificada o no), debes hacerlo también bajo la GPL-3.0, con su código fuente y conservando los avisos de autoría.
+| Puedes | No puedes, sin permiso escrito |
+|--|--|
+| Usar Velvet Desktop gratis | Vender Velvet Desktop o un fork, ni ganar dinero con ellos |
+| Leer y revisar el código | Usar partes del código o de los dibujos en otro producto |
+| Descargarlo y compilarlo para ti | Repartir el instalador, o programas compilados de un fork |
+| Crear forks y publicar su código gratis, con otro nombre, los avisos de autoría y esta misma licencia | Quitar los avisos de autoría o cambiar la licencia |
 
-El nombre «Velvet Desktop», su logotipo y el nombre «Quark Cloud Studios» no forman parte de la licencia del código: si publicas una versión modificada, usa otro nombre y otro logotipo.
+Las versiones 1.x, basadas en [Lively Wallpaper](https://github.com/rocksdanister/lively), se publicaron bajo la GPL-3.0 y la conservan. La 2.0 está escrita de nuevo.
 
-## Créditos
+El efecto de cristal parte de la óptica de [liquid-rust](https://github.com/al1h3n/liquid-rust), de al1h3n (MIT). Las licencias de las bibliotecas que usa están en [TERCEROS.txt](velvet/licenses/TERCEROS.txt).
 
-Velvet Desktop es una obra derivada de **[Lively Wallpaper](https://github.com/rocksdanister/lively)**, de Dani John (rocksdanister) y sus colaboradores, publicado bajo GPL-3.0. Gracias a todo su equipo por hacerlo de código abierto.
-
-El efecto de cristal parte de la óptica de [liquid-rust](https://github.com/al1h3n/liquid-rust), de al1h3n (MIT).
-
-Velvet Desktop no está afiliado a Lively Wallpaper ni a Microsoft. Windows es una marca de Microsoft Corporation.
+Velvet Desktop no está afiliado a Microsoft. Windows es una marca de Microsoft Corporation.
 
 ## Privacidad
 
@@ -124,6 +125,6 @@ Velvet Desktop no recopila datos personales. Consulta [PRIVACY.md](PRIVACY.md).
 
 ## English
 
-**Velvet Desktop** by Quark Cloud Studios (QCS) is a free, open-source desktop customization app for Windows 10/11 x64: animated wallpapers, widgets, a dynamic island, full glass desktops and mods. Written entirely in Rust with its own Direct3D engine: no browser inside, nothing else to install. Download the installer from [Releases](../../releases/latest).
+**Velvet Desktop** by Quark Cloud Studios (QCS) is a free, source-available desktop customization app for Windows 10/11 x64: animated wallpapers, widgets, a dynamic island, full glass desktops and mods. Written entirely in Rust with its own Direct3D engine: no browser inside, nothing else to install. Download the installer from [Releases](../../releases/latest).
 
-It started as a fork of [Lively Wallpaper](https://github.com/rocksdanister/lively) by rocksdanister and contributors, and like it is licensed under **GPL-3.0**.
+© 2026 Quark Cloud Studios. **All rights reserved.** You may read, review, download and fork the code free of charge, but not sell it, monetise it or reuse it in other products. See [LICENSE](LICENSE) (Spanish, with an English summary). Versions 1.x, based on [Lively Wallpaper](https://github.com/rocksdanister/lively), remain under GPL-3.0.

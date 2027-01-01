@@ -589,7 +589,7 @@ fn about(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) -> f32 {
     ui.c.text("Velvet Desktop", rect(r.x + 104.0, r.y + 6.0, 400.0, 34.0), &Font::new(DISPLAY, 24.0, 680), ink.text, Align::Left, VAlign::Middle);
     ui.c.text(&format!("Versión {}, de {}", velvet_core::VERSION, velvet_core::COMPANY), rect(r.x + 104.0, r.y + 42.0, 500.0, 24.0), &Font::ui(13.5), ink.soft(), Align::Left, VAlign::Middle);
     let mut rows = Rows::new(ui, *look, rect(r.x, r.y + 110.0, r.w, 0.0));
-    rows.text("Gratuito y de código abierto, con licencia GPL-3.0. Nació a partir de Lively Wallpaper, de Dani John, y su cristal usa la óptica de liquid-rust, de al1h3n, con licencia MIT.");
+    rows.text("© 2026 Quark Cloud Studios. Todos los derechos reservados. Puedes usarlo gratis, leer su código y hacer tus propios forks, pero no venderlos. Su cristal usa la óptica de liquid-rust, de al1h3n, con licencia MIT.");
     let home = format!("https://github.com/{}", velvet_core::REPO);
     if rows.button("Página del proyecto", &home, "Abrir") {
         velvet_shell::open(&home);

@@ -5,7 +5,7 @@ members = ["hlsl", "gfx", "core", "art", "shell", "app"]
 [workspace.package]
 version = "2.0.0"
 edition = "2024"
-license = "GPL-3.0-only"
+license-file = "../LICENSE"
 repository = "https://github.com/WormSlice/VelvetDesktop"
 
 [workspace.dependencies]

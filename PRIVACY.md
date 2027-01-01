@@ -5,6 +5,7 @@ Velvet Desktop no recopila datos personales, no muestra publicidad y no lleva te
 **Lo que lee en tu equipo**, para funcionar, y que nunca sale de él:
 
 - El título, el icono y el programa de las ventanas abiertas (barra de tareas y pausas de los fondos).
+- La imagen de la ventana que queda debajo de una pieza de cristal, para dibujar su reflejo. Se queda en la memoria de la tarjeta gráfica y no se guarda.
 - Lo que está sonando, el volumen, la batería y la red (isla, barra y widgets).
 - Los avisos de Windows, si activas esa parte de la isla y Windows te pide permiso.
 - Los nombres de tus programas y archivos recientes (menú de inicio).

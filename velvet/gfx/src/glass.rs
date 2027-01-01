@@ -1,7 +1,7 @@
 //! Liquid glass over a picture of what is behind: the wallpaper Velvet itself draws or, over a program, its window.
 //! Nothing to do while that picture stays still.
 //!
-//! The materials and the shader are a port of liquid-rust (MIT, see licenses/liquid-rust-MIT.txt).
+//! The materials and the shader are a port of liquid-rust (MIT, see licenses/TERCEROS.txt).
 use crate::{Color, Gpu, Image, Rect, Result, Shader};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
