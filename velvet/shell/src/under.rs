@@ -1,10 +1,11 @@
 //! What is really behind Velvet's glass when it floats over a program: the windows under it, read live by the graphics
 //! card (Windows.Graphics.Capture) and laid over the wallpaper. Each program is read by itself, so Velvet's own windows
 //! are never in the picture. It all stays in the card's memory, and nothing is read while only the wallpaper is behind.
+//! Windows' capture service sometimes never answers, so it is only asked from workers: the interface must not wait for it.
 use crate::{rules, walls, wins};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use velvet_gfx::{Backdrop, GlassPass, Gpu, Rect, Result, rect, window};
 use windows::Foundation::{TimeSpan, TypedEventHandler};
@@ -16,7 +17,7 @@ use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
-use windows_core::Interface;
+use windows_core::{AgileReference, Interface};
 
 /// The lens looks a little beyond its own edge.
 const LENS: f32 = 90.0;
@@ -24,6 +25,9 @@ const LENS: f32 = 90.0;
 const HAZE: f32 = 9.0;
 /// How long a program may take to give its first picture before it is painted as a plain sheet.
 const PATIENCE: Duration = Duration::from_millis(400);
+/// Questions to the capture service without an answer. With this many, it has stopped and is not asked for more.
+const MOST: usize = 16;
+static ASKING: AtomicUsize = AtomicUsize::new(0);
 const FORMAT: DirectXPixelFormat = DirectXPixelFormat::B8G8R8A8UIntNormalized;
 
 /// One of Velvet's windows with glass.
@@ -37,13 +41,19 @@ struct Pane {
     born: Instant,
 }
 
+type Live = (Direct3D11CaptureFramePool, GraphicsCaptureSession);
+
 /// A program being read.
 struct Source {
+    /// The same window can be read again while an older reading is still opening.
+    id: u64,
     hwnd: isize,
     at: Rect,
     born: Instant,
+    /// Windows has not answered yet.
+    opening: bool,
     /// None when Windows does not let it be read.
-    live: Option<(Direct3D11CaptureFramePool, GraphicsCaptureSession)>,
+    live: Option<Live>,
     size: SizeInt32,
     frame: Option<Direct3D11CaptureFrame>,
 }
@@ -51,11 +61,25 @@ struct Source {
 impl Drop for Source {
     fn drop(&mut self) {
         self.frame = None;
-        if let Some((pool, session)) = &self.live {
-            let _ = session.Close();
-            let _ = pool.Close();
+        if let Some(live) = self.live.take() {
+            aside(move || close(live));
         }
     }
+}
+
+/// Runs `f` in a worker and counts it until it ends.
+fn aside(f: impl FnOnce() + Send + 'static) {
+    ASKING.fetch_add(1, Ordering::Relaxed);
+    crate::sys::spawn(move || {
+        f();
+        ASKING.fetch_sub(1, Ordering::Relaxed);
+    });
+}
+
+/// Slow: for a worker.
+fn close((pool, session): Live) {
+    let _ = session.Close();
+    let _ = pool.Close();
 }
 
 /// A monitor as it looks without Velvet's windows.
@@ -227,41 +251,37 @@ impl State {
     }
 
     fn open(&mut self, hwnd: isize, at: Rect) -> Source {
-        let mut s = Source { hwnd, at, born: Instant::now(), live: None, size: SizeInt32::default(), frame: None };
-        if let Err(e) = self.read(&mut s) {
-            crate::log(&format!("cristal: no se puede leer {}: {e}", wins::class_of(HWND(hwnd as _))));
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let mut s = Source { id, hwnd, at, born: Instant::now(), opening: false, live: None, size: SizeInt32::default(), frame: None };
+        let failed = move |e: String| crate::log(&format!("cristal: no se puede leer {}: {e}", wins::class_of(HWND(hwnd as _))));
+        if ASKING.load(Ordering::Relaxed) >= MOST {
+            failed("la captura de Windows no responde".into());
+            return s;
+        }
+        match self.device().and_then(|d| AgileReference::new(&d)) {
+            Ok(d) => {
+                s.opening = true;
+                let gap = gap();
+                aside(move || {
+                    let r = d.resolve().and_then(|d| read(&d, hwnd, id, gap));
+                    window::post(move || opened(id, r.map_err(|e| failed(e.to_string())).ok()));
+                });
+            }
+            Err(e) => failed(e.to_string()),
         }
         s
     }
 
-    fn read(&mut self, s: &mut Source) -> Result<()> {
-        let device = match &self.device {
-            Some(d) => d.clone(),
-            None => {
-                let d: IDirect3DDevice = unsafe { CreateDirect3D11DeviceFromDXGIDevice(&crate::gpu().dxgi)? }.cast()?;
-                self.device.insert(d).clone()
-            }
-        };
-        let hwnd = s.hwnd;
-        let item: GraphicsCaptureItem = unsafe { windows_core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?.CreateForWindow(HWND(hwnd as _))? };
-        s.size = item.Size()?;
-        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&device, FORMAT, 2, s.size)?;
-        pool.FrameArrived(&TypedEventHandler::new(move |_, _| {
-            window::post(move || STATE.with(|s| s.borrow_mut().arrived(hwnd)));
-            Ok(())
-        }))?;
-        let session = pool.CreateCaptureSession(&item)?;
-        // Without this (Windows 10) there would be a yellow frame around the program: better a plain sheet.
-        session.SetIsBorderRequired(false)?;
-        let _ = session.SetIsCursorCaptureEnabled(false);
-        let _ = session.SetMinUpdateInterval(TimeSpan { duration: gap() as i64 * 10_000 });
-        session.StartCapture()?;
-        s.live = Some((pool, session));
-        Ok(())
+    fn device(&mut self) -> Result<IDirect3DDevice> {
+        if self.device.is_none() {
+            self.device = Some(unsafe { CreateDirect3D11DeviceFromDXGIDevice(&crate::gpu().dxgi)? }.cast()?);
+        }
+        Ok(self.device.clone().unwrap())
     }
 
-    fn arrived(&mut self, hwnd: isize) {
-        let Some(s) = self.sources.iter_mut().find(|s| s.hwnd == hwnd) else { return };
+    fn arrived(&mut self, id: u64) {
+        let Some(s) = self.sources.iter_mut().find(|s| s.id == id) else { return };
         let Some((pool, _)) = &s.live else { return };
         let (mut count, first) = (0, s.frame.is_none());
         while let Ok(f) = pool.TryGetNextFrame() {
@@ -306,7 +326,7 @@ impl State {
         let mut unsure = false;
         for c in &mut self.scenes {
             let on: Vec<&Source> = c.what.iter().filter_map(|w| self.sources.iter().find(|s| s.hwnd == w.0)).collect();
-            if on.iter().any(|s| s.frame.is_none() && s.live.is_some() && s.born.elapsed() < PATIENCE) {
+            if on.iter().any(|s| s.frame.is_none() && (s.opening || s.live.is_some()) && s.born.elapsed() < PATIENCE) {
                 continue;
             }
             if let Some(w) = walls::picture_on(&c.mon).filter(|w| Gpu::size(w) == Gpu::size(&c.tex)) {
@@ -335,6 +355,47 @@ impl State {
             }));
         }
     }
+}
+
+/// Starts reading a program. Slow: for a worker.
+fn read(device: &IDirect3DDevice, hwnd: isize, id: u64, gap: u64) -> Result<(Live, SizeInt32)> {
+    let item: GraphicsCaptureItem = unsafe { windows_core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?.CreateForWindow(HWND(hwnd as _))? };
+    let size = item.Size()?;
+    let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(device, FORMAT, 2, size)?;
+    pool.FrameArrived(&TypedEventHandler::new(move |_, _| {
+        window::post(move || STATE.with(|s| s.borrow_mut().arrived(id)));
+        Ok(())
+    }))?;
+    let session = pool.CreateCaptureSession(&item)?;
+    // Without this (Windows 10) there would be a yellow frame around the program: better a plain sheet.
+    session.SetIsBorderRequired(false)?;
+    let _ = session.SetIsCursorCaptureEnabled(false);
+    let _ = session.SetMinUpdateInterval(TimeSpan { duration: gap as i64 * 10_000 });
+    session.StartCapture()?;
+    Ok(((pool, session), size))
+}
+
+/// The worker's answer. None: it cannot be read.
+fn opened(id: u64, got: Option<(Live, SizeInt32)>) {
+    STATE.with(|s| {
+        let s = &mut *s.borrow_mut();
+        let Some(i) = s.sources.iter().position(|x| x.id == id) else {
+            // Nobody needs it any more.
+            if let Some((live, _)) = got {
+                aside(move || close(live));
+            }
+            return;
+        };
+        let x = &mut s.sources[i];
+        x.opening = false;
+        if let Some((live, size)) = got {
+            (x.live, x.size) = (Some(live), size);
+            // Its first picture may have come before this answer, and a still program gives no other.
+            s.arrived(id);
+        } else {
+            s.later(0);
+        }
+    });
 }
 
 /// Milliseconds between two drawings.
@@ -404,4 +465,19 @@ fn a_maximized_window_loses_its_border() {
     assert_eq!(clip((100, 50), (200, 100), (1920, 1080)), Some(((100, 50), [0, 0, 200, 100])));
     assert_eq!(clip((1900, 0), (200, 100), (1920, 1080)), Some(((1900, 0), [0, 0, 20, 100])));
     assert_eq!(clip((1920, 0), (200, 100), (1920, 1080)), None);
+}
+
+#[test]
+fn a_capture_service_that_never_answers_does_not_stop_the_interface() {
+    let (free, held) = std::sync::mpsc::channel::<()>();
+    let t = Instant::now();
+    aside(move || {
+        let _ = held.recv();
+    });
+    assert!(t.elapsed() < Duration::from_secs(2) && ASKING.load(Ordering::Relaxed) == 1);
+    drop(free);
+    while ASKING.load(Ordering::Relaxed) > 0 {
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::yield_now();
+    }
 }

@@ -27,6 +27,8 @@ pub enum What<'a> {
     Desktop(&'a Mod),
     Island(&'a Island, State),
     Explorer(&'a Mod),
+    /// Any of the tools: each one draws its own example.
+    Tool(&'a Mod),
     Effect(usize),
     Guide,
     Pinned,
@@ -66,7 +68,7 @@ impl Shots {
     pub fn get(&mut self, ui: &mut Ui, place: &str, what: &What, wall: Option<(&Image, &str)>, size: (f32, f32), zoom: f32) -> Option<Image> {
         let (wall, name) = wall?;
         let text = match what {
-            What::Bar(m) | What::Start(m) | What::Control(m) | What::Desktop(m) | What::Explorer(m) => serde_json::to_string(m).unwrap_or_default(),
+            What::Bar(m) | What::Start(m) | What::Control(m) | What::Desktop(m) | What::Explorer(m) | What::Tool(m) => serde_json::to_string(m).unwrap_or_default(),
             What::Island(i, s) => format!("{}{s:?}", serde_json::to_string(i).unwrap_or_default()),
             What::Look(l) => l.id.into(),
             What::Widgets(l) => serde_json::to_string(l).unwrap_or_default(),
@@ -135,7 +137,7 @@ fn panel(ui: &mut Ui, p: &mut dyn Panel, skin: &Skin) {
     let (w, h) = p.size(ui);
     let r = ui.c.bounds();
     // The tall ones are shown smaller, whole.
-    let k = (r.h * 0.97 / h).min(1.0);
+    let k = (r.h * 0.97 / h).min(r.w * 0.97 / w).min(p.zoom());
     ui.c.zoom(k, r.cx(), r.cy());
     popup::preview(ui, p, skin, ((r.w - w) / 2.0).round(), ((r.h - h) / 2.0).round());
     ui.c.pop();
@@ -151,7 +153,7 @@ fn draw(ui: &mut Ui, what: &What) {
                 let names = ["Presupuesto 2027.xlsx", "Portada.png", "Notas del viaje.docx", "Contrato.pdf"];
                 s.recent = names.iter().zip(["Ahora", "Hace 12 min", "Hace 3 h", "Ayer"]).map(|(n, w)| (Hit::file(PathBuf::from(r"C:\Windows").join(n)), w.to_string())).collect();
             }
-            panel(ui, &mut s, &Skin::of_panel(m));
+            panel(ui, &mut s, &velvet_shell::start::skin_of(m));
         }
         What::Control(m) => panel(ui, &mut Control::new(m, all.h), &Skin::of_panel(m)),
         What::Desktop(m) => {
@@ -180,6 +182,7 @@ fn draw(ui: &mut Ui, what: &What) {
             v.draw(ui);
         }
         What::Explorer(m) => explorer(ui, m, all.center(all.w * 0.72, all.h * 0.74)),
+        What::Tool(m) => drop(velvet_shell::extra::sample(ui, m)),
         What::Guide => panel(ui, &mut small::Guide, &Skin::glass(0.85, None)),
         What::Pinned => panel(ui, &mut small::Note("\u{E718}", "Siempre visible".into()), &Skin::glass(0.8, None)),
         What::Look(l) => look(ui, l, all),

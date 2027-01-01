@@ -1,4 +1,5 @@
 //! The notifications of other programs, for the island and the panel of today.
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -12,6 +13,7 @@ use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::*;
 use windows_core::Result;
 
+#[derive(Clone)]
 pub struct Note {
     pub app: String,
     /// To open it.
@@ -22,24 +24,47 @@ pub struct Note {
 }
 
 static ON: AtomicBool = AtomicBool::new(false);
+static WORKING: AtomicBool = AtomicBool::new(false);
 
-/// `show` runs on the interface thread with each new one.
-pub fn listen(on: bool, show: fn(Note)) {
-    if ON.swap(on, Ordering::Relaxed) || !on {
+thread_local! {
+    static WHO: RefCell<Vec<(&'static str, fn(Note))>> = const { RefCell::new(vec![]) };
+}
+
+/// `show` runs on the interface thread with each new one, for each of those who listen.
+pub fn listen(who: &'static str, on: bool, show: fn(Note)) {
+    let any = WHO.with(|w| {
+        let mut w = w.borrow_mut();
+        w.retain(|x| x.0 != who);
+        if on {
+            w.push((who, show));
+        }
+        !w.is_empty()
+    });
+    ON.store(any, Ordering::Relaxed);
+    if !any || WORKING.swap(true, Ordering::Relaxed) {
         return;
     }
-    super::spawn(move || {
-        if let Err(e) = work(show) {
+    super::spawn(|| {
+        if let Err(e) = work() {
             crate::log(&format!("notificaciones: {e}"));
         }
-        ON.store(false, Ordering::Relaxed);
+        WORKING.store(false, Ordering::Relaxed);
+        // Someone asked again while it was ending.
+        post(|| {
+            if let Some((who, show)) = WHO.with(|w| w.borrow().first().copied()).filter(|_| ON.load(Ordering::Relaxed) && !REFUSED.load(Ordering::Relaxed)) {
+                listen(who, true, show);
+            }
+        });
     });
 }
 
-fn work(show: fn(Note)) -> Result<()> {
+static REFUSED: AtomicBool = AtomicBool::new(false);
+
+fn work() -> Result<()> {
     let l = UserNotificationListener::Current()?;
     if l.RequestAccessAsync()?.join()? != UserNotificationListenerAccessStatus::Allowed {
         crate::log("notificaciones: Windows no da permiso");
+        REFUSED.store(true, Ordering::Relaxed);
         return Ok(());
     }
     let wic: IWICImagingFactory = unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)? };
@@ -55,7 +80,7 @@ fn work(show: fn(Note)) -> Result<()> {
             if !seen.contains(&id)
                 && let Ok(note) = read(&n, &wic)
             {
-                post(move || show(note));
+                post(move || WHO.with(|w| w.borrow().clone()).into_iter().for_each(|w| w.1(note.clone())));
             }
         }
         seen = now;

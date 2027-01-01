@@ -158,6 +158,7 @@ pub fn guard(pid: u32, auto: bool) {
         }
         if code != 0 && i == 0 {
             remember(auto);
+            crate::extra::put_back();
         }
         give_back();
     }

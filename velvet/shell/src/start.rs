@@ -1,4 +1,4 @@
-//! The start menu: six designs over the same search, pinned programs, recent files and the whole list.
+//! The start menu: fifteen designs over the same search, pinned programs, recent files and the whole list.
 use crate::apps::{self, App};
 use crate::bar::letter;
 use crate::find::{self, Hit, What};
@@ -9,8 +9,10 @@ use crate::world;
 use std::rc::Rc;
 use velvet_core::mods::Mod;
 use velvet_gfx::controls::{Ink, Scroll, TextField};
-use velvet_gfx::{Align, Color, Font, Rect, Ui, VAlign, rect, ui, window};
+use velvet_gfx::{Align, Color, Font, GlassStyle, Rect, Ui, VAlign, rect, ui, window};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+
+mod looks;
 
 const PINS: &str = "startmenu_pins.json";
 const FIRST: &[&str] = &[
@@ -37,6 +39,7 @@ fn toggle_pin(id: &str) {
     set_pins(&v);
 }
 
+/// How the pieces are laid out.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Design {
     Glass,
@@ -45,23 +48,75 @@ pub enum Design {
     Search,
     Column,
     Mosaic,
+    Pieces,
+    Honey,
+    Blocks,
+    Paper,
+    Round,
+    Retro,
+    Terminal,
+    Words,
+    Strip,
 }
 
-impl Design {
-    pub fn of(t: &str) -> Design {
-        match t {
-            "Una hoja" => Design::Sheet,
-            "Lado a lado" => Design::Side,
-            "Solo búsqueda" => Design::Search,
-            "Columna" => Design::Column,
-            "Mosaico" => Design::Mosaic,
-            _ => Design::Glass,
-        }
+/// A design with what it is made of.
+pub struct Theme {
+    pub name: &'static str,
+    pub design: Design,
+    /// None is glass.
+    paper: Option<u32>,
+    /// None is Windows' accent.
+    accent: Option<u32>,
+    radius: f32,
+    font: &'static str,
+}
+
+const fn theme(name: &'static str, design: Design, paper: Option<u32>, accent: Option<u32>, radius: f32, font: &'static str) -> Theme {
+    Theme { name, design, paper, accent, radius, font }
+}
+
+const UI: &str = velvet_gfx::canvas::UI_FONT;
+
+pub const THEMES: &[Theme] = &[
+    theme("Cristal", Design::Glass, None, None, 24.0, UI),
+    theme("Liquid Glass", Design::Pieces, None, None, 34.0, UI),
+    theme("Panal", Design::Honey, None, None, 30.0, UI),
+    theme("Mosaico", Design::Mosaic, None, None, 24.0, UI),
+    theme("Bloques", Design::Blocks, Some(0x141518), Some(0xF2A33A), 10.0, UI),
+    theme("Papel", Design::Paper, Some(0xF3EBDC), Some(0xA8432B), 6.0, "Georgia"),
+    theme("Radial", Design::Round, Some(0x0E2C33), Some(0x6FD6C4), 300.0, UI),
+    theme("Retro", Design::Retro, Some(0xC6C8CB), Some(0x16336E), 0.0, "Tahoma"),
+    theme("Terminal", Design::Terminal, Some(0x0B110D), Some(0x7BE38B), 9.0, "Cascadia Mono"),
+    theme("Tinta", Design::Words, Some(0xFFFFFF), Some(0x111111), 2.0, UI),
+    theme("Franja", Design::Strip, Some(0x17365F), Some(0xFFC857), 26.0, UI),
+    theme("Una hoja", Design::Sheet, Some(0xE6EEE2), Some(0x2C7A4B), 32.0, UI),
+    theme("Lado a lado", Design::Side, Some(0x3A1D1A), Some(0xFF9A6B), 18.0, UI),
+    theme("Columna", Design::Column, Some(0xF4C34F), Some(0x8A3B12), 22.0, UI),
+    theme("Solo búsqueda", Design::Search, None, None, 24.0, UI),
+];
+
+impl Theme {
+    pub fn of(name: &str) -> &'static Theme {
+        THEMES.iter().find(|t| t.name == name).unwrap_or(&THEMES[0])
+    }
+}
+
+/// What the chosen design is made of, with the colour and the opacity of the person.
+pub fn skin_of(m: &Mod) -> Skin {
+    let (t, own, v) = (Theme::of(m.theme()), Color::parse(&m.bar_color), m.glass_blur as f32 / 100.0);
+    match (t.paper, t.design) {
+        (Some(p), _) => Skin::plain(own.unwrap_or(Color::hex(p)), v),
+        // Loose pieces are a thick lens: what is behind bends at their edges.
+        (_, Design::Pieces | Design::Honey) => Skin::Glass(
+            GlassStyle { refraction: 1.0, dispersion: 0.42, specular: 0.62, rim: 0.30, splay: 0.32, ..GlassStyle::REGULAR }.sized(170.0).solid(v).dye(own, v),
+        ),
+        _ => Skin::of_panel(m),
     }
 }
 
 pub struct Start {
-    pub design: Design,
+    theme: &'static Theme,
+    zoom: f32,
     pub query: TextField,
     apps: Rc<Vec<App>>,
     pinned: Vec<App>,
@@ -88,7 +143,8 @@ impl Start {
         let on = |p: &str| !m.disabled_parts.iter().any(|x| x == p);
         find::refresh_files();
         let mut s = Start {
-            design: Design::of(m.theme()),
+            theme: Theme::of(m.theme()),
+            zoom: if m.panel_size > 0 { m.panel_size as f32 / 100.0 } else { 1.0 },
             query: TextField::default(),
             apps: apps::all(),
             pinned: vec![],
@@ -148,7 +204,12 @@ impl Start {
         }
         let on = self.at == Some(n);
         let k = h.max(on as u8 as f32);
-        ui.c.fill(b, radius, ink.text.fade(0.10 * k));
+        match self.theme.design {
+            Design::Retro => ui.c.fill(b, 0.0, ink.accent.fade(k)),
+            Design::Terminal => ui.c.fill(b, 0.0, ink.accent.fade(0.20 * k)),
+            Design::Words => {}
+            _ => ui.c.fill(b, radius.min(self.theme.radius), ink.text.fade(0.10 * k)),
+        }
         if a.clicked {
             self.go(hit);
         }
@@ -220,40 +281,50 @@ impl Start {
         }
     }
 
+    /// The letter of the design.
+    fn font(&self, size: f32) -> Font {
+        Font { family: self.theme.font, ..Font::ui(size) }
+    }
+
     /// Icon with its name below.
     fn tile(&mut self, ui: &mut Ui, r: Rect, hit: &Hit, size: f32, ink: Ink) {
         let (k, b) = self.spot(ui, r, hit, ink, 14.0);
         let i = rect(b.cx() - size / 2.0, b.y + (b.h - size - 24.0) / 2.0, size, size);
         let g = 1.0 + 0.04 * k;
         self.picture(ui, i.center(size * g, size * g), hit, ink);
-        ui.c.text(&hit.name, rect(b.x + 4.0, i.bottom() + 6.0, b.w - 8.0, 18.0), &Font::ui(12.0), ink.text.fade(0.92), Align::Center, VAlign::Middle);
+        ui.c.text(&hit.name, rect(b.x + 4.0, i.bottom() + 6.0, b.w - 8.0, 18.0), &self.font(12.0), ink.text.fade(0.92), Align::Center, VAlign::Middle);
     }
 
     fn row(&mut self, ui: &mut Ui, r: Rect, hit: &Hit, detail: &str, ink: Ink) {
-        let (_, b) = self.spot(ui, r, hit, ink, 11.0);
+        let (k, b) = self.spot(ui, r, hit, ink, 11.0);
+        // On a full bar the text turns.
+        let ink = if self.theme.design == Design::Retro { Ink { text: ink.text.mix(Color::WHITE, k), ..ink } } else { ink };
         let s = (b.h - 16.0).min(32.0);
         self.picture(ui, rect(b.x + 10.0, b.cy() - s / 2.0, s, s), hit, ink);
         let x = b.x + s + 22.0;
         let w = b.right() - x - 10.0;
         if detail.is_empty() {
-            ui.c.text(&hit.name, rect(x, b.y, w, b.h), &TEXT, ink.text, Align::Left, VAlign::Middle);
+            ui.c.text(&hit.name, rect(x, b.y, w, b.h), &self.font(13.0), ink.text, Align::Left, VAlign::Middle);
         } else {
-            ui.c.text(&hit.name, rect(x, b.cy() - 17.0, w, 17.0), &TEXT, ink.text, Align::Left, VAlign::Middle);
-            ui.c.text(detail, rect(x, b.cy() + 0.5, w, 16.0), &Font::ui(11.5), ink.soft(), Align::Left, VAlign::Middle);
+            ui.c.text(&hit.name, rect(x, b.cy() - 17.0, w, 17.0), &self.font(13.0), ink.text, Align::Left, VAlign::Middle);
+            ui.c.text(detail, rect(x, b.cy() + 0.5, w, 16.0), &self.font(11.5), ink.soft(), Align::Left, VAlign::Middle);
         }
     }
 
     fn heading(&self, ui: &Ui, r: Rect, text: &str, ink: Ink) {
-        ui.c.text(text, r, &Font::ui(12.5).weight(600), ink.text.fade(0.8), Align::Left, VAlign::Middle);
+        ui.c.text(text, r, &self.font(12.5).weight(600), ink.text.fade(0.8), Align::Left, VAlign::Middle);
     }
 
     fn search_box(&mut self, ui: &mut Ui, r: Rect, ink: Ink, size: f32) {
-        let k = r.h / 2.0;
-        ui.c.fill(r, k, ink.text.fade(if ink.on_dark() { 0.10 } else { 0.065 }));
+        ui.c.fill(r, (r.h / 2.0).min(self.theme.radius), ink.text.fade(if ink.on_dark() { 0.10 } else { 0.065 }));
         ui.c.icon("\u{E721}", rect(r.x + 4.0, r.y, r.h, r.h), size + 1.5, ink.soft());
+        self.query_field(ui, rect(r.x + r.h + 4.0, r.y, r.w - r.h - 20.0, r.h), "Busca apps, archivos y ajustes", self.font(size), ink);
+    }
+
+    fn query_field(&mut self, ui: &mut Ui, r: Rect, hint: &str, font: Font, ink: Ink) {
         let id = ui::id("query");
         ui.take_focus(id);
-        let e = ui.field(id, rect(r.x + r.h + 4.0, r.y, r.w - r.h - 20.0, r.h), &mut self.query, "Busca apps, archivos y ajustes", &Font::ui(size), ink);
+        let e = ui.field(id, r, &mut self.query, hint, &font, ink);
         if e.changed {
             self.search_now();
         }
@@ -449,7 +520,7 @@ impl Start {
 impl Panel for Start {
     fn size(&mut self, ui: &mut Ui) -> (f32, f32) {
         let k = if self.big { 1.0 } else { 0.88 };
-        let (w, h) = match self.design {
+        let (w, h) = match self.theme.design {
             Design::Glass => {
                 // As tall as what it holds, without holes.
                 let rows = self.pinned.len().div_ceil(6).clamp(2, 4) as f32;
@@ -462,12 +533,17 @@ impl Panel for Start {
             Design::Side => (840.0, 600.0),
             Design::Column => (350.0, 660.0),
             Design::Mosaic => (780.0, 570.0),
+            Design::Pieces | Design::Honey | Design::Blocks | Design::Paper | Design::Round | Design::Retro | Design::Terminal | Design::Words | Design::Strip => return self.look_size(ui),
             Design::Search => {
                 let h = if self.searching() { 88.0 + (self.results.len().clamp(3, 7) as f32) * 48.0 + 24.0 } else { 196.0 };
                 return (600.0, ui.spring(ui::id("tall"), h, 0.28, 1.0).round());
             }
         };
-        (w * if self.design == Design::Column { 1.0 } else { k }, h * k)
+        (w * if self.theme.design == Design::Column { 1.0 } else { k }, h * k)
+    }
+
+    fn zoom(&self) -> f32 {
+        self.zoom
     }
 
     fn paint(&mut self, ui: &mut Ui, r: Rect, skin: &Skin) {
@@ -482,14 +558,21 @@ impl Panel for Start {
         if self.by_keys && ui.mouse != Some(ui.press) && ui.keys.is_empty() && ui.typed.is_empty() && ui.holding() {
             self.by_keys = false;
         }
-        let ink = skin.ink(&mut ui.c, r, 24.0);
+        let t = self.theme;
+        let mine = |i: Ink| t.accent.map_or(i, |a| Ink::new(i.text, Color::hex(a)));
+        if matches!(t.design, Design::Pieces | Design::Honey) {
+            return self.loose(ui, r, skin);
+        }
+        let ink = mine(skin.ink(&mut ui.c, r, t.radius));
         let mut b = r.inset(18.0);
-        match self.design {
+        match t.design {
             Design::Glass => self.glass(ui, &mut b, ink),
             Design::Sheet => self.sheet(ui, &mut b, ink),
             Design::Side => self.side(ui, &mut b, ink),
             Design::Column => self.column(ui, &mut b, ink),
             Design::Mosaic => self.mosaic(ui, &mut b, ink),
+            Design::Pieces | Design::Honey => {}
+            Design::Blocks | Design::Paper | Design::Round | Design::Retro | Design::Terminal | Design::Words | Design::Strip => self.look(ui, r, ink),
             Design::Search => {
                 let s = b.cut_top(52.0);
                 self.search_box(ui, s, ink, 17.0);
@@ -505,6 +588,16 @@ impl Panel for Start {
         if self.at.is_some_and(|i| i >= self.spots.len()) {
             self.at = None;
         }
+    }
+}
+
+#[test]
+fn every_start_menu_of_the_catalogue_exists() {
+    let names: Vec<&str> = THEMES.iter().map(|t| t.name).collect();
+    assert!(velvet_core::mods::START_THEMES.iter().all(|t| names.contains(t)) && names.len() == velvet_core::mods::START_THEMES.len());
+    // No two are laid out the same.
+    for (i, a) in THEMES.iter().enumerate() {
+        assert!(THEMES[i + 1..].iter().all(|b| a.design != b.design), "{}", a.name);
     }
 }
 
@@ -720,7 +813,7 @@ pub fn toggle() {
     }
     let m = velvet_core::mods::load().into_iter().find(|m| m.id == velvet_core::mods::START).unwrap_or_default();
     let place = crate::bar::place_of("start");
-    let skin = Skin::of_panel(&m);
+    let skin = skin_of(&m);
     popup::toggle("start", place, skin, Box::new(Start::new(&m)));
     crate::bar::redraw();
 }

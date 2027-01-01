@@ -28,13 +28,15 @@ pub enum Page {
     Walls,
     Widgets,
     Mods,
+    Themes,
     Settings,
 }
 
-const PAGES: [(Page, &str, &str); 4] = [
+const PAGES: [(Page, &str, &str); 5] = [
     (Page::Walls, "\u{E91B}", "Fondos"),
     (Page::Widgets, "\u{F0E2}", "Widgets"),
     (Page::Mods, "\u{E771}", "Mods"),
+    (Page::Themes, "\u{E790}", "Temas"),
     (Page::Settings, "\u{E713}", "Ajustes"),
 ];
 
@@ -124,6 +126,8 @@ impl App {
         let (page, rest) = to.split_once('/').unwrap_or((to, ""));
         self.page = match page {
             "widgets" => Page::Widgets,
+            "themes" => Page::Themes,
+            "mods" if mods::is_theme(rest) => Page::Themes,
             "mods" | "island" => Page::Mods,
             "settings" | "updates" | "about" => Page::Settings,
             "welcome" => {
@@ -200,7 +204,7 @@ impl App {
         match self.page {
             Page::Walls => library::paint(self, ui, area, &look),
             Page::Widgets => gallery::paint(self, ui, area, &look),
-            Page::Mods => mods::paint(self, ui, area, &look),
+            Page::Mods | Page::Themes => mods::paint(self, ui, area, &look),
             Page::Settings => settings::paint(self, ui, area, &look),
         }
         if t < 1.0 {

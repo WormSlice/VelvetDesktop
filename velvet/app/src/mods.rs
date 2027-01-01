@@ -17,13 +17,21 @@ use velvet_shell::{apps, skin};
 pub const ISLAND: &str = "island";
 pub const SETS: &str = "sets";
 
-const GROUPS: [(&str, &[&str]); 5] = [
-    ("", &[SETS]),
+const GROUPS: &[(&str, &[&str])] = &[
     ("Barra y menús", &[TASKBAR, START, CONTROL, ISLAND]),
-    ("Interfaz completa", &[DESKTOP, GLASSOS]),
-    ("Ventanas", &[EXPLORER, SCREENFX, ON_TOP]),
-    ("Ayuda", &[GUIDE, AWAKE]),
+    ("Ventanas", &[SWITCHER, ZONES, FOCUS, MOVER, ON_TOP, EXPLORER, SCREENFX]),
+    ("Escritorio", &[DESKMENU, TOASTS, OSD, CURSORS, CORNERS, ICONS]),
+    ("Herramientas", &[CLIPBOARD, CAPTURE, COLOR, TIMER]),
+    ("Ayuda", &[GUIDE, KEYS, AWAKE]),
 ];
+
+/// Whole looks, in their own page.
+const WHOLE: &[(&str, &[&str])] = &[("Temas completos", &[SETS]), ("Interfaz completa", &[DESKTOP, GLASSOS])];
+
+/// Whether it belongs to the page of themes.
+pub fn is_theme(id: &str) -> bool {
+    WHOLE.iter().any(|g| g.1.contains(&id))
+}
 
 /// What the little bars leave out, to be seen larger.
 pub const FEW: [&str; 7] = ["search", "network", "battery", "date", "hidden", "desktop", "volume"];
@@ -51,7 +59,7 @@ pub struct Mods {
 impl Mods {
     pub fn select(&mut self, id: &str) {
         // What arrives from outside may not exist.
-        self.at = if GROUPS.iter().any(|g| g.1.contains(&id)) { id.into() } else { String::new() };
+        self.at = if GROUPS.iter().chain(WHOLE).any(|g| g.1.contains(&id)) { id.into() } else { String::new() };
         self.scroll = Scroll::default();
         self.palette = None;
     }
@@ -59,7 +67,7 @@ impl Mods {
 
 fn head_of(id: &str) -> (&'static str, &'static str, &'static str) {
     match id {
-        SETS => ("Conjuntos", "\u{E790}", "Barra, isla, widgets y fondo que combinan entre sí. Se ponen de una vez y se pueden deshacer."),
+        SETS => ("Conjuntos listos", "\u{E790}", "Barra, menús, isla, widgets y fondo que combinan entre sí. Se ponen de una vez y se pueden deshacer."),
         ISLAND => ("Isla dinámica", "\u{EC4F}", "Vive arriba, en el centro. Muestra la música, el volumen y los avisos, y a sus lados puedes poner burbujas con apps, canciones o una foto."),
         id => info_of(id).map(|i| (i.name, i.glyph, i.about)).unwrap_or_default(),
     }
@@ -67,8 +75,10 @@ fn head_of(id: &str) -> (&'static str, &'static str, &'static str) {
 
 pub fn paint(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) {
     let ink = look.ink;
-    if app.mods.at.is_empty() {
-        app.mods.at = TASKBAR.into();
+    let whole = app.page == crate::Page::Themes;
+    let groups = if whole { WHOLE } else { GROUPS };
+    if app.mods.at.is_empty() || is_theme(&app.mods.at) != whole {
+        app.mods.select(groups[0].1[0]);
     }
     app.mods.shots.frame();
     // ---------- The list ----------
@@ -77,12 +87,12 @@ pub fn paint(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) {
     let mut y = left.y - ui.scrolled(id, &app.mods.list);
     let y0 = y;
     ui.clip(left);
-    for (title, ids) in GROUPS {
+    for (title, ids) in groups {
         if !title.is_empty() {
             ui.c.text(title, rect(left.x + 14.0, y + 12.0, 200.0, 24.0), &Font::ui(12.5).weight(600), ink.soft(), Align::Left, VAlign::Middle);
             y += 40.0;
         }
-        for m in ids {
+        for m in *ids {
             let b = rect(left.x + 2.0, y, left.w - 14.0, 42.0);
             y += 44.0;
             let (name, glyph, _) = head_of(m);
@@ -212,6 +222,18 @@ fn one(app: &mut App, ui: &mut Ui, id: &str, x: f32, mut y: f32, w: f32, look: &
         EXPLORER => (300.0, 0.62, (140.0, 92.0, 0.2)),
         GUIDE => (290.0, 0.60, (0.0, 0.0, 0.0)),
         ON_TOP => (150.0, 0.9, (0.0, 0.0, 0.0)),
+        SWITCHER => (330.0, 0.6, (190.0, 108.0, 0.16)),
+        ZONES => (260.0, 0.5, (140.0, 84.0, 0.2)),
+        FOCUS => (260.0, 0.7, (0.0, 0.0, 0.0)),
+        DESKMENU => (390.0, 0.88, (0.0, 0.0, 0.0)),
+        TOASTS => (250.0, 0.95, (190.0, 112.0, 0.48)),
+        OSD => (250.0, 0.9, (150.0, 104.0, 0.42)),
+        CURSORS => (190.0, 1.0, (150.0, 70.0, 0.34)),
+        CORNERS => (270.0, 0.8, (0.0, 0.0, 0.0)),
+        CLIPBOARD => (390.0, 0.68, (0.0, 0.0, 0.0)),
+        CAPTURE => (300.0, 0.8, (0.0, 0.0, 0.0)),
+        COLOR => (250.0, 0.95, (0.0, 0.0, 0.0)),
+        TIMER | KEYS => (150.0, 1.0, (0.0, 0.0, 0.0)),
         _ => (0.0, 0.0, (0.0, 0.0, 0.0)),
     };
     let full = [DESKTOP, GLASSOS].into_iter().find(|d| is_on(app, d));
@@ -234,13 +256,22 @@ fn one(app: &mut App, ui: &mut Ui, id: &str, x: f32, mut y: f32, w: f32, look: &
             EXPLORER => What::Explorer(&m),
             GUIDE => What::Guide,
             ON_TOP => What::Pinned,
-            _ => What::Desktop(&m),
+            DESKTOP | GLASSOS => What::Desktop(&m),
+            _ => What::Tool(&m),
         };
         stage(app, ui, rect(x, y, w, tall), &what, zoom, look);
         y += tall + 22.0;
     }
     if mini.0 > 0.0 {
-        let base: Vec<Mod> = names.iter().map(|n| Mod { selected_theme: Some(n.0.into()), taskbar_edge: "bottom".into(), taskbar_align: "center".into(), show_labels: false, dock_magnify: Some(false), disabled_parts: if id == TASKBAR { FEW.map(String::from).into() } else { m.disabled_parts.clone() }, ..m.clone() }).collect();
+        let base: Vec<Mod> = names.iter().map(|n| Mod { selected_theme: Some(n.0.into()), taskbar_edge: "bottom".into(), taskbar_align: "center".into(), show_labels: false, dock_magnify: Some(false), disabled_parts: if id == TASKBAR { FEW.map(String::from).into() } else { m.disabled_parts.clone() }, ..m.clone() })
+            .map(|mut b| {
+                // Each one as it would be put: only the chosen one has the person's colours.
+                if b.theme() != m.theme() {
+                    b.dress(&b.theme().to_owned());
+                }
+                b
+            })
+            .collect();
         let (pick, end) = themes(app, ui, x, y, w, &names, m.theme(), mini, look, |t| {
             let m = base.iter().find(|m| m.theme() == t).unwrap();
             match id {
@@ -248,11 +279,12 @@ fn one(app: &mut App, ui: &mut Ui, id: &str, x: f32, mut y: f32, w: f32, look: &
                 START => What::Start(m),
                 CONTROL => What::Control(m),
                 EXPLORER => What::Explorer(m),
-                _ => What::Desktop(m),
+                DESKTOP | GLASSOS => What::Desktop(m),
+                _ => What::Tool(m),
             }
         });
-        if pick.is_some() {
-            m.selected_theme = pick;
+        if let Some(t) = pick.filter(|t| t != m.theme()) {
+            m.dress(&t);
         }
         y = end;
     }
@@ -285,14 +317,54 @@ fn one(app: &mut App, ui: &mut Ui, id: &str, x: f32, mut y: f32, w: f32, look: &
                 m.glass_blur = v;
             }
         }
-        SCREENFX | AWAKE => {
+        SCREENFX | AWAKE | CAPTURE | TIMER => {
             let at = info.themes.iter().position(|t| *t == m.theme()).unwrap_or(0);
-            if let Some(i) = rows.choice(if id == AWAKE { "Qué no se apaga" } else { "Atajos" }, "", info.themes, at) {
+            let (name, about) = match id {
+                AWAKE => ("Qué no se apaga", ""),
+                CAPTURE => ("Teclas", "La segunda opción también ocupa el sitio del recorte de Windows"),
+                TIMER => ("Trabajo y descanso", "Se aplica al empezar el siguiente"),
+                _ => ("Atajos", ""),
+            };
+            if let Some(i) = rows.choice(name, about, info.themes, at) {
                 m.selected_theme = Some(info.themes[i].into());
             }
         }
+        SWITCHER | CLIPBOARD | OSD | DESKMENU | KEYS => glass_options(&mut rows, &mut m, &mut open),
+        TOASTS => {
+            if !matches!(m.theme(), "Papel" | "Grafito") {
+                glass_options(&mut rows, &mut m, &mut open);
+            }
+            rows.title("Windows");
+            if rows.button("Que no salgan dos veces", "Enciende No molestar para que Windows deje de enseñar los suyos", "Abrir Configuración") {
+                velvet_shell::open("ms-settings:notifications");
+            }
+            rows.text("Mientras esté encendido, la isla no los repite.");
+        }
+        FOCUS => {
+            if let Some(v) = rows.number("Oscuridad", "", m.glass_blur, (0, 100), " %") {
+                m.glass_blur = v;
+            }
+        }
+        CURSORS => {
+            if let Some(v) = rows.number("Tamaño", "", if m.panel_size > 0 { m.panel_size } else { 100 }, (80, 200), " %") {
+                m.panel_size = v;
+            }
+            rows.text("Los de espera siguen siendo los de Windows, que se mueven.");
+        }
+        CORNERS => {
+            rows.title("Qué hace cada una");
+            for (key, name, first) in CORNER_KEYS {
+                if let Some(v) = pick(&mut rows, name, "", CORNER_ACTIONS, m.choice(key).unwrap_or(first)) {
+                    m.choose(key, &v);
+                }
+            }
+            rows.text("Hay que quedarse un momento en la esquina. Con un juego o un vídeo a pantalla completa no hacen nada.");
+        }
         ON_TOP => rows.text("Funciona en cualquier programa, salvo en los que se abrieron como administrador."),
         _ => {}
+    }
+    if id == TIMER {
+        glass_options(&mut rows, &mut m, &mut open);
     }
     y = rows.y;
     app.mods.palette = open;
@@ -385,11 +457,18 @@ fn bar_options(rows: &mut Rows, m: &mut Mod, open: &mut Option<&'static str>) {
 }
 
 fn panel_options(rows: &mut Rows, m: &mut Mod, open: &mut Option<&'static str>) {
+    glass_options(rows, m, open);
+    if let Some(v) = rows.number("Tamaño", "", if m.panel_size > 0 { m.panel_size } else { 100 }, (70, 130), " %") {
+        m.panel_size = v;
+    }
+}
+
+fn glass_options(rows: &mut Rows, m: &mut Mod, open: &mut Option<&'static str>) {
     rows.title("Color");
     if let Some(c) = rows.colors("Tinte", "Automático deja el del diseño", &m.bar_color, Color::hex(0x9AA0AA), open) {
         m.bar_color = c;
     }
-    if let Some(v) = rows.number("Opacidad del cristal", "Menos deja ver más el fondo", m.glass_blur, (0, 100), " %") {
+    if let Some(v) = rows.number("Opacidad", "Menos deja ver más el fondo", m.glass_blur, (0, 100), " %") {
         m.glass_blur = v;
     }
 }
@@ -702,6 +781,12 @@ fn put(app: &mut App, l: &'static velvet_core::mods::Look) {
         (m.is_enabled, m.selected_theme, m.bar_color, m.taskbar_edge, m.taskbar_align, m.bar_opacity) = (true, b.selected_theme, b.bar_color, b.taskbar_edge, b.taskbar_align, b.bar_opacity);
         m.bar_accent.clear();
     });
+    for (id, theme) in [(START, l.menus.0), (CONTROL, l.menus.1)] {
+        app.store.change(id, |m| {
+            m.dress(theme);
+            m.is_enabled = true;
+        });
+    }
     for d in [DESKTOP, GLASSOS] {
         app.store.change(d, |m| m.is_enabled = false);
     }

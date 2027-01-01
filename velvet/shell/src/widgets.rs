@@ -411,6 +411,10 @@ fn place(w: &Window, after: HWND) {
 /// Under every program and right over the desktop, which Win+D brings to the front.
 fn order() {
     let front = unsafe { GetForegroundWindow() };
+    // One of our menus over the desktop: everything stays where it was.
+    if UP.get() && wins::pid_of(front) == std::process::id() {
+        return;
+    }
     let up = matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW");
     UP.set(up);
     LIVE.with(|l| {
@@ -435,7 +439,14 @@ fn order() {
 fn look() {
     // Shown again after Win+D or another program hid them, and in place after a change of screen.
     let front = unsafe { GetForegroundWindow() };
-    if matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW") != UP.get() {
+    let up = matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW");
+    // Win+D may lift the desktop a second time, after they were put over it.
+    let under = || {
+        let all = wins::all();
+        let at = |h: HWND| all.iter().position(|x| *x == h);
+        LIVE.with(|l| l.borrow().iter().any(|l| at(l.win.hwnd) > at(front)))
+    };
+    if up != UP.get() || (up && under()) {
         order();
     }
     let covers: Vec<Rect> = wins::visible().iter().map(|h| wins::frame(*h)).collect();

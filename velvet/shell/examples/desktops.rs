@@ -62,7 +62,7 @@ fn main() -> velvet_gfx::Result<()> {
             if what == "menu" {
                 top.open = Some(if style.velvet { "logo".into() } else { "Archivo".into() });
             }
-            let mut start = Start::new(&Mod { selected_theme: Some(if what == "search" { "Solo búsqueda" } else { "Liquid Glass" }.into()), ..Default::default() });
+            let mut start = Start::new(&Mod { selected_theme: Some(if what == "search" { "Solo búsqueda" } else { "Cristal" }.into()), ..Default::default() });
             if what == "search" {
                 start.query.set("co");
                 start.search_now();

@@ -69,6 +69,7 @@ pub struct Control {
     /// Corner of the panel.
     round: f32,
     height: f32,
+    zoom: f32,
     mixer: bool,
     /// Page of the one that has pages.
     tab: usize,
@@ -89,7 +90,7 @@ impl Control {
     pub fn new(m: &Mod, height: f32) -> Control {
         let own = Color::parse(&m.bar_color);
         let v = m.glass_blur as f32 / 100.0;
-        let glass = GlassStyle::REGULAR.solid(v).dye(own, v);
+        let glass = GlassStyle { refraction: 1.0, dispersion: 0.35, specular: 0.55, ..GlassStyle::REGULAR }.solid(v).dye(own, v);
         let mut accent = skin::accent();
         let (shape, plain) = match m.theme() {
             "Estilo macOS" => (Shape::Mac, Some(Color::hex(0xECEDF1))),
@@ -126,6 +127,9 @@ impl Control {
             Shape::Galaxy => 36.0,
             _ => 24.0,
         };
+        // The iPhone one is as large as a small phone; the rest, a discreet panel.
+        let base = if shape == Shape::Iphone { 0.74 } else { 0.84 };
+        let zoom = if m.panel_size > 0 { base * m.panel_size as f32 / 100.0 } else { base };
         Control {
             shape,
             side,
@@ -137,7 +141,8 @@ impl Control {
                 Some(c) => Skin::plain(own.unwrap_or(c), v),
                 None => Skin::of_panel(m),
             },
-            height,
+            height: height / zoom,
+            zoom,
             mixer: false,
             sessions: vec![],
             read_at: -10.0,
@@ -148,7 +153,7 @@ impl Control {
     pub fn of_desktop(s: &crate::desktop::Style, height: f32) -> Control {
         let c = Control::new(&Mod::default(), height);
         let (shape, loose) = if s.velvet { (Shape::Bento, None) } else { (Shape::Mac, Some(s.glass(s.solid, 130.0))) };
-        Control { shape, loose, plain: s.skin(), accent: s.accent, ..c }
+        Control { shape, loose, plain: s.skin(), accent: s.accent, zoom: 1.0, height, ..c }
     }
 
     /// One section of it: 0 networks, 1 sound, 4 power.
@@ -401,6 +406,10 @@ impl Control {
 const GAP: f32 = 10.0;
 
 impl Panel for Control {
+    fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
     fn size(&mut self, ui: &mut Ui) -> (f32, f32) {
         let bright = BRIGHT.with(|b| b.get()).is_some() as u8 as f32;
         let more = if self.mixer && !matches!(self.shape, Shape::Kde | Shape::Page) { self.mixer_height() + GAP } else { 0.0 };

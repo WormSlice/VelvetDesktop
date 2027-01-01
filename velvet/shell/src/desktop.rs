@@ -866,7 +866,7 @@ fn close_grid() {
 pub fn launch() -> bool {
     let Some((style, mon)) = LIVE.with(|l| l.borrow().as_ref().map(|l| (l.style, l.mon.clone()))) else { return false };
     if style.velvet {
-        let m = Mod { selected_theme: Some("Liquid Glass".into()), ..Default::default() };
+        let m = Mod { selected_theme: Some("Cristal".into()), ..Default::default() };
         let anchor = rect(mon.work.cx(), mon.work.bottom(), 1.0, 1.0);
         popup::toggle("start", Place { anchor, edge: 3, gap: 12.0 }, style.skin(), Box::new(Start::new(&m)));
         return true;

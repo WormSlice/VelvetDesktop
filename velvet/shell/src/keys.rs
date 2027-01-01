@@ -25,7 +25,7 @@ fn now() -> u64 {
 }
 
 /// An unused key: with it, Windows does not see "Win alone" and keeps its own menu closed.
-fn mask() {
+pub fn mask() {
     unsafe {
         keybd_event(0xFF, 0, KEYBD_EVENT_FLAGS(0), OWN);
         keybd_event(0xFF, 0, KEYEVENTF_KEYUP, OWN);
@@ -39,6 +39,15 @@ unsafe extern "system" fn keyboard(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         if code >= 0 && d.dwExtraInfo != OWN {
             let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
             let win = d.vkCode == VK_LWIN.0 as u32 || d.vkCode == VK_RWIN.0 as u32;
+            if !win && crate::extra::key(d, down, WIN.load(Relaxed)) {
+                if WIN.load(Relaxed) {
+                    if !OTHER.swap(true, Relaxed) && GUIDE.load(Relaxed) {
+                        post(|| crate::small::guide(false));
+                    }
+                    mask();
+                }
+                return LRESULT(1);
+            }
             if win && down {
                 if !WIN.swap(true, Relaxed) {
                     OTHER.store(false, Relaxed);
@@ -82,8 +91,11 @@ unsafe extern "system" fn keyboard(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
 unsafe extern "system" fn mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
         let m = w.0 as u32;
+        let d = &*(l.0 as *const MSLLHOOKSTRUCT);
+        if code >= 0 && d.dwExtraInfo != OWN && crate::extra::mouse(m, d) {
+            return LRESULT(1);
+        }
         if code >= 0 && m != WM_MOUSEMOVE {
-            let d = &*(l.0 as *const MSLLHOOKSTRUCT);
             if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) && WIN.load(Relaxed) {
                 OTHER.store(true, Relaxed);
             }
@@ -123,9 +135,13 @@ const HOTKEYS: &[(i32, HOT_KEY_MODIFIERS, VIRTUAL_KEY)] = &[
     (22, HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_SHIFT.0), VK_F2),
     (23, HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_SHIFT.0), VK_F3),
     (31, MOD_ALT, VK_SPACE),
+    (41, HOT_KEY_MODIFIERS(MOD_WIN.0 | MOD_ALT.0), VK_C),
+    (42, HOT_KEY_MODIFIERS(MOD_WIN.0 | MOD_ALT.0), VK_P),
+    (43, HOT_KEY_MODIFIERS(MOD_WIN.0 | MOD_ALT.0), VK_O),
 ];
 
-/// Bits of the groups of `HOTKEYS` in use: 1 on top, 2 animations with numbers, 4 quick search, 8 animations with F1 to F3.
+/// Bits of the groups of `HOTKEYS` in use: 1 on top, 2 animations with numbers, 4 quick search, 8 animations with F1 to F3,
+/// 16 colour, 32 timer, 64 concentration.
 pub static WANTED: AtomicU32 = AtomicU32::new(0);
 const RELOAD: u32 = WM_APP + 2;
 
@@ -152,6 +168,7 @@ pub fn start() {
         SetTimer(None, 0, 250, None);
         let mut m = MSG::default();
         let mut ticks = 0u32;
+        crate::extra::zones::listen();
         let mut shown = false;
         let _ = PostThreadMessageW(GetCurrentThreadId(), RELOAD, WPARAM(0), LPARAM(0));
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
@@ -162,6 +179,7 @@ pub fn start() {
                         let group = match id {
                             1 => 1,
                             31 => 4,
+                            41..=43 => 16 << (id - 41),
                             21.. => 8,
                             _ => 2,
                         };
@@ -185,12 +203,14 @@ pub fn start() {
                 }
                 WM_TIMER => {
                     let (s, c, g) = (START.load(Relaxed), CONTROL.load(Relaxed), GUIDE.load(Relaxed));
+                    let any = s || c || g || crate::extra::hooks();
+                    crate::extra::tick();
                     // Windows drops hooks silently when the PC is busy: put them again now and then.
-                    if ticks % 240 == 0 || (hooks.is_empty() == (s || c || g)) {
+                    if ticks % 240 == 0 || (hooks.is_empty() == any) {
                         hooks.drain(..).for_each(|h| {
                             let _ = UnhookWindowsHookEx(h);
                         });
-                        if s || c || g {
+                        if any {
                             hooks.extend(SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), None, 0));
                             hooks.extend(SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), None, 0));
                         }

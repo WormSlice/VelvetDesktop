@@ -614,7 +614,7 @@ fn others(s: Rect) -> Vec<Layer> {
 }
 
 /// The icons on the desktop, asked the way a screen reader does.
-fn icons() -> Vec<Rect> {
+pub fn icons() -> Vec<Rect> {
     use windows::Win32::System::Com::*;
     use windows::Win32::UI::Accessibility::*;
     let list = wins::all().into_iter().find_map(|h| unsafe {

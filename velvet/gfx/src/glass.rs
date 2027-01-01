@@ -295,7 +295,7 @@ impl Backdrop {
         let lab = oklab(st.tint);
         let mut c = vec![
             area.x, area.y, area.w, area.h, self.size.0 as f32, self.size.1 as f32, scale, self.levels.len() as f32,
-            st.refraction, st.dispersion, st.frost.max(self.haze.get()) * scale, (st.depth * scale).min(smallest / 2.0),
+            st.refraction, st.dispersion, misty(st.frost, self.haze.get()) * scale, (st.depth * scale).min(smallest / 2.0),
             st.splay, st.specular, st.rim, st.rim_shade, st.hairline, st.edge, st.dim, self.brightness(all),
             st.shadow.0 * scale, st.shadow.1 * scale / 2.0, st.shadow.2, st.merge * scale,
             t.lift, t.luminance, t.luminance_mix, t.lighten, t.darken_to, t.darken, shapes.len().min(MAX_SHAPES) as f32, st.press * 0.22,
@@ -316,6 +316,11 @@ impl Backdrop {
     pub fn size(&self) -> (u32, u32) {
         self.size
     }
+}
+
+/// Over a program there is always some frost, but the clearer the glass the less: its opacity has to be noticed there too.
+fn misty(frost: f32, haze: f32) -> f32 {
+    frost.max(haze * 0.35 + frost * 0.65)
 }
 
 /// iOS-like corners (60 % smoothing) as a superellipse: extent along the edge and exponent.
@@ -351,6 +356,13 @@ pub(crate) struct Panel {
 }
 
 pub(crate) type Panels = RefCell<Vec<Panel>>;
+
+#[test]
+fn opacity_is_noticed_over_programs_too() {
+    let at = |v: f32| misty(GlassStyle::REGULAR.solid(v).frost, 9.0);
+    assert!(at(0.0) < 4.0 && at(0.15) > at(0.0) && at(0.5) > at(0.25) + 2.0 && at(1.0) == GlassStyle::REGULAR.solid(1.0).frost);
+    assert_eq!(misty(0.8, 0.0), 0.8);
+}
 
 #[test]
 fn opacity_goes_from_a_lens_to_a_wall() {

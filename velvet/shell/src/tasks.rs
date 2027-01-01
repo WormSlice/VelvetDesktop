@@ -133,7 +133,7 @@ pub fn start() {
 }
 
 /// What Windows itself would put on its bar.
-fn on_bar(h: HWND) -> bool {
+pub fn on_bar(h: HWND) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() || wins::is_cloaked(h) {
             return false;

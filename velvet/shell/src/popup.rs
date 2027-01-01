@@ -15,9 +15,14 @@ pub const MARGIN: f32 = 30.0;
 pub trait Panel {
     fn size(&mut self, ui: &mut Ui) -> (f32, f32);
     fn paint(&mut self, ui: &mut Ui, r: Rect, skin: &Skin);
+    /// How large the person wants it.
+    fn zoom(&self) -> f32 {
+        1.0
+    }
 }
 
-/// Where it opens: next to `anchor` (screen pixels), away from that edge of the screen (0 left, 1 top, 2 right, 3 bottom).
+/// Where it opens: next to `anchor` (screen pixels), away from that edge of the screen (0 left, 1 top, 2 right, 3 bottom), or
+/// right over it (4).
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
     pub anchor: Rect,
@@ -45,6 +50,9 @@ thread_local! {
     static JUST: RefCell<Option<(String, std::time::Instant)>> = const { RefCell::new(None) };
 }
 
+/// Those that stay when the rest close: they go away by their own means.
+const STAY: [&str; 5] = ["timer", "toasts", "switch", "osd", "keys"];
+
 /// Screen rectangle of a panel of `w`×`h` logical pixels, with its margin, inside the screen.
 fn locate(p: &Place, w: f32, h: f32, screen: Rect, s: f32) -> Rect {
     let (w, h, m, gap) = (w * s, h * s, MARGIN * s, p.gap * s);
@@ -53,6 +61,7 @@ fn locate(p: &Place, w: f32, h: f32, screen: Rect, s: f32) -> Rect {
         0 => (a.right() + gap, a.cy() - h / 2.0),
         1 => (a.cx() - w / 2.0, a.bottom() + gap),
         2 => (a.x - gap - w, a.cy() - h / 2.0),
+        4 => (a.cx() - w / 2.0, a.cy() - h / 2.0),
         _ => (a.cx() - w / 2.0, a.y - gap - h),
     };
     let free = screen.inset(8.0 * s);
@@ -123,12 +132,15 @@ pub fn open(name: &str, place: Place, skin: Skin, mut panel: Box<dyn Panel>, mod
     let gpu = crate::gpu();
     let Some(mon) = skin::monitor_at(place.anchor.cx(), place.anchor.cy()) else { return };
     // Measures before the window exists, so it appears with its size.
-    let size = velvet_gfx::Canvas::new(&gpu, mon.scale).map(|c| panel.size(&mut Ui::new(c))).unwrap_or((200.0, 100.0));
-    let r = locate(&place, size.0, size.1, mon.work, mon.scale);
+    let zoom = panel.zoom();
+    let scale = mon.scale * zoom;
+    let size = velvet_gfx::Canvas::new(&gpu, scale).map(|c| panel.size(&mut Ui::new(c))).unwrap_or((200.0, 100.0));
+    let r = locate(&place, size.0, size.1, mon.work, scale);
     let host = Host { panel, skin, place, modal };
     let kind = Kind::Overlay { topmost: true, activate: modal, click_through: false };
     match Window::new(&gpu, "Velvet", kind, r, Box::new(host)) {
         Ok(win) => {
+            win.zoom.set(zoom);
             if modal {
                 crate::tasks::let_others_come_forward();
             }
@@ -165,16 +177,22 @@ pub fn close(name: &str) {
 }
 
 pub fn close_all() {
-    let names: Vec<String> = OPEN.with(|o| o.borrow().iter().map(|x| x.name.clone()).collect());
+    let names: Vec<String> = OPEN.with(|o| o.borrow().iter().map(|x| x.name.clone()).filter(|n| !STAY.contains(&n.as_str())).collect());
     names.iter().for_each(|n| close(n));
 }
 
 pub fn any_open() -> bool {
-    OPEN.with(|o| !o.borrow().is_empty())
+    OPEN.with(|o| o.borrow().iter().any(|x| !STAY.contains(&x.name.as_str())))
 }
 
 pub fn window_of(name: &str) -> Option<Rc<Window>> {
     OPEN.with(|o| o.borrow().iter().find(|x| x.name == name).map(|x| x.win.clone()))
+}
+
+pub fn redraw(name: &str) {
+    if let Some(w) = window_of(name) {
+        w.redraw();
+    }
 }
 
 pub fn redraw_all() {

@@ -932,7 +932,7 @@ pub fn start() {
 
 pub fn stop() {
     player::stop();
-    notes::listen(false, |_| ());
+    notes::listen("isla", false, |_| ());
     if let Some(l) = LIVE.with(|l| l.borrow_mut().take()) {
         l.win.destroy();
     }
@@ -957,7 +957,7 @@ fn sound_or_power() {
         if let Some(b) = b {
             with(|v| v.osd(Osd::Charge(b, now.2)));
         }
-    } else if (now.0, now.1) != (was.0, was.1) {
+    } else if (now.0, now.1) != (was.0, was.1) && !crate::extra::has(crate::extra::OSD) {
         with(|v| v.osd(Osd::Volume(now.0, now.1)));
     }
 }
@@ -1015,7 +1015,11 @@ fn apply() {
         }
     }
     let live = !crate::desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed);
-    notes::listen(live && cfg.notifications_mode != "windows", |n| {
+    notes::listen("isla", live && cfg.notifications_mode != "windows", |n| {
+        // They already have their own place.
+        if crate::extra::cfg(velvet_core::mods::TOASTS).is_some() {
+            return;
+        }
         let icon = n.icon.and_then(|p| Image::from_pixels(&crate::gpu(), &p).ok());
         with(|v| v.toast(Toast { app: n.app, id: n.id, title: n.title, body: n.body, icon }));
     });

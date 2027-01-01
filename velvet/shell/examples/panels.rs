@@ -66,23 +66,29 @@ fn main() -> velvet_gfx::Result<()> {
                 .collect::<Vec<_>>()
         };
         let mk = |theme: &str, color: &str| {
-            let m = Mod { selected_theme: Some(theme.into()), bar_color: color.into(), glass_blur: 45, ..Default::default() };
+            let mut m = Mod { id: velvet_core::mods::START.into(), ..Default::default() };
+            m.dress(theme);
+            m.bar_color = color.into();
             let mut s = Start::new(&m);
             s.recent = recent();
-            (s, Skin::of_panel(&m))
+            (s, start::skin_of(&m))
         };
         let mut v: Vec<_> = START_THEMES.iter().map(|t| (*t, mk(t, ""))).collect();
-        shot("inicio1", 1680.0, 1400.0, &mut |ui| {
-            for (i, (n, (s, k))) in v.iter_mut().enumerate() {
-                let (x, y) = [(30.0, 40.0), (680.0, 40.0), (30.0, 740.0), (900.0, 740.0), (1310.0, 40.0), (900.0, 960.0)][i];
-                if i == 5 {
-                    continue;
+        for (n, part) in v.chunks_mut(5).enumerate() {
+            shot(&format!("inicio-{n}"), 2100.0, 1400.0, &mut |ui| {
+                let (mut x, mut y, mut tall) = (20.0, 40.0, 0.0f32);
+                for (i, (name, (s, k))) in part.iter_mut().enumerate() {
+                    ui.scope = i as u64 + 1;
+                    let (w, h) = popup::Panel::size(s, ui);
+                    if x + w > 2090.0 {
+                        (x, y, tall) = (20.0, y + tall + 50.0, 0.0);
+                    }
+                    title(ui, name, x, y - 24.0);
+                    popup::preview(ui, s, k, x, y);
+                    (x, tall) = (x + w + 30.0, tall.max(h));
                 }
-                ui.scope = i as u64 + 1;
-                title(ui, n, x, y - 24.0);
-                popup::preview(ui, s, k, x, y);
-            }
-        });
+            });
+        }
         let mut w = vec![mk("Mosaico", ""), mk("Liquid Glass", "#F4F4F6"), mk("Solo búsqueda", "#18181C"), mk("Liquid Glass", "")];
         w[2].0.query.text = "con".into();
         w[2].0.query.caret = 3;

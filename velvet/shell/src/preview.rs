@@ -80,6 +80,7 @@ pub fn shoot_all(list: Vec<isize>, size: (f32, f32), then: impl FnOnce() + Send 
                     if let Some(i) = p.and_then(|p| Image::from_pixels(&crate::gpu(), &p).ok()) {
                         SHOTS.with(|s| s.borrow_mut().insert(h, i));
                         crate::desktop::redraw_cover();
+                        popup::redraw("switch");
                     }
                 });
                 let _ = tx.send(());

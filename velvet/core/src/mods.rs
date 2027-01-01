@@ -13,6 +13,21 @@ pub const GUIDE: &str = "wallpaperly.mod.shortcut.guide";
 pub const ON_TOP: &str = "wallpaperly.mod.alwaysontop";
 pub const AWAKE: &str = "wallpaperly.mod.keepawake";
 pub const SCREENFX: &str = "wallpaperly.mod.screenfx";
+pub const SWITCHER: &str = "velvet.mod.switcher";
+pub const CLIPBOARD: &str = "velvet.mod.clipboard";
+pub const ZONES: &str = "velvet.mod.zones";
+pub const CORNERS: &str = "velvet.mod.corners";
+pub const OSD: &str = "velvet.mod.osd";
+pub const TOASTS: &str = "velvet.mod.toasts";
+pub const DESKMENU: &str = "velvet.mod.deskmenu";
+pub const CAPTURE: &str = "velvet.mod.capture";
+pub const FOCUS: &str = "velvet.mod.focus";
+pub const CURSORS: &str = "velvet.mod.cursors";
+pub const COLOR: &str = "velvet.mod.color";
+pub const TIMER: &str = "velvet.mod.timer";
+pub const MOVER: &str = "velvet.mod.mover";
+pub const KEYS: &str = "velvet.mod.keys";
+pub const ICONS: &str = "velvet.mod.icons";
 pub const SET: &str = "wallpaperly.set.";
 
 /// What the user chose for one mod. Name, text and templates live in the catalogue, not in the file.
@@ -45,6 +60,8 @@ pub struct Mod {
     /// Logical pixels; 0 = the Windows taskbar's height.
     pub bar_size: i32,
     pub bar_radius: i32,
+    /// Size of a panel, in %; 0 = the one of its design.
+    pub panel_size: i32,
     pub show_labels: bool,
     pub show_seconds: bool,
     pub autohide: bool,
@@ -77,6 +94,7 @@ impl Default for Mod {
             bar_opacity: 90,
             bar_size: 0,
             bar_radius: 14,
+            panel_size: 0,
             show_labels: false,
             show_seconds: false,
             autohide: false,
@@ -90,6 +108,15 @@ impl Default for Mod {
 impl Mod {
     pub fn theme(&self) -> &str {
         self.selected_theme.as_deref().unwrap_or("")
+    }
+
+    /// A choice only this mod has.
+    pub fn choice(&self, key: &str) -> Option<&str> {
+        self.rest.get(key)?.as_str()
+    }
+
+    pub fn choose(&mut self, key: &str, v: &str) {
+        self.rest.insert(key.into(), v.into());
     }
 }
 
@@ -111,11 +138,21 @@ const fn info(id: &'static str, name: &'static str, group: &'static str, glyph: 
 }
 
 pub const TASKBAR_THEMES: &[&str] = &["Lisa", "Cristal", "Transparente", "Isla", "Tres islas", "Cápsulas", "Línea", "Relieve"];
-pub const START_THEMES: &[&str] = &["Liquid Glass", "Una hoja", "Lado a lado", "Solo búsqueda", "Columna", "Mosaico"];
+pub const START_THEMES: &[&str] =
+    &["Liquid Glass", "Panal", "Cristal", "Mosaico", "Bloques", "Papel", "Radial", "Retro", "Terminal", "Tinta", "Franja", "Una hoja", "Lado a lado", "Columna", "Solo búsqueda"];
 pub const CONTROL_THEMES: &[&str] =
     &["Liquid Glass", "Estilo macOS", "Estilo GNOME", "Estilo KDE", "Estilo Android", "Estilo Galaxy", "Estilo iPhone", "Mosaico", "Liquid Glass Burbujas", "Velvet", "Grafito", "Sencillo Oscuro", "Sencillo Claro", "Lista Compacta", "Panel Lateral"];
 pub const EXPLORER_TONES: &[&str] = &["Negro", "Grafito", "Azul noche", "Morado", "Vino"];
 pub const PALETTES: &[&str] = &["Negro", "Grafito", "Medianoche", "Aurora", "Océano", "Bosque", "Atardecer", "Blanco"];
+
+/// What a corner of the screen can do, and the order of the corners.
+pub const CORNER_ACTIONS: &[(&str, &str)] = &[
+    ("none", "Nada"), ("desktop", "Ver el escritorio"), ("tasks", "Vista de tareas"), ("start", "Menú de inicio"), ("control", "Centro de control"),
+    ("clipboard", "Portapapeles"), ("capture", "Capturar"), ("next", "Otro fondo"), ("lock", "Bloquear"), ("off", "Apagar la pantalla"),
+];
+pub const CORNER_KEYS: [(&str, &str, &str); 4] = [
+    ("Corner0", "Arriba a la izquierda", "none"), ("Corner1", "Arriba a la derecha", "none"), ("Corner2", "Abajo a la izquierda", "tasks"), ("Corner3", "Abajo a la derecha", "desktop"),
+];
 
 /// Accents of Escritorio Velvet.
 pub const ACCENTS: &[(&str, &str)] = &[
@@ -156,6 +193,36 @@ pub const CATALOG: &[Info] = &[
         "Mantén pulsada la tecla Windows y aparecen los atajos más útiles."),
     info(AWAKE, "Mantener encendido", "Ayuda", "\u{EC4A}", &["Sistema y pantalla", "Solo el sistema"],
         "El PC no se suspende mientras está activo."),
+    info(SWITCHER, "Cambiador de ventanas", "Ventanas", "\u{E7C4}", &["Tarjetas", "Iconos", "Lista"],
+        "Alt+Tab con el estilo de Velvet: miniaturas grandes, una fila de iconos o una lista. También con el ratón y las flechas."),
+    info(ZONES, "Zonas de ventanas", "Ventanas", "\u{F0E2}", &["Dos mitades", "Tres columnas", "Centro ancho", "Uno y dos", "Cuatro"],
+        "Mantén Mayús mientras arrastras una ventana y suéltala en la zona que quieras: se ajusta sola."),
+    info(FOCUS, "Modo concentración", "Ventanas", "\u{E7B3}", &[],
+        "Oscurece todo menos la ventana que estás usando. Win+Alt+O lo para y lo reanuda."),
+    info(MOVER, "Mover con Alt", "Ventanas", "\u{E7C2}", &[],
+        "Con Alt pulsada, arrastra una ventana desde cualquier punto. Con el botón derecho cambias su tamaño."),
+    info(CLIPBOARD, "Portapapeles", "Herramientas", "\u{E77F}", &[],
+        "Win+V abre todo lo que copiaste: textos, imágenes y archivos, con buscador y fijados. Se borra al cerrar sesión, salvo lo fijado, y nunca guarda lo que tu gestor de contraseñas marca como privado."),
+    info(CAPTURE, "Captura rápida", "Herramientas", "\u{E722}", &["Impr Pant", "Impr Pant y Win+Mayús+S"],
+        "Recorta una zona o una ventana, dibuja encima y cópiala o guárdala en Capturas de pantalla."),
+    info(COLOR, "Selector de color", "Herramientas", "\u{EF3C}", &[],
+        "Win+Alt+C abre una lupa. Un clic copia el color de ese punto."),
+    info(TIMER, "Temporizador", "Herramientas", "\u{E916}", &["25 y 5 minutos", "50 y 10 minutos", "15 y 3 minutos"],
+        "Win+Alt+P pone en marcha un rato de trabajo y su descanso, siempre a la vista en una esquina."),
+    info(OSD, "Volumen en pantalla", "Escritorio", "\u{E767}", &["Píldora", "Vertical", "Círculo", "Número"],
+        "Las teclas de volumen muestran este indicador en lugar del de Windows."),
+    info(TOASTS, "Avisos con estilo", "Escritorio", "\u{EA8F}", &["Tarjeta", "Compacto", "Papel", "Grafito"],
+        "Los avisos de tus apps, con el aspecto que elijas. Un clic abre la app. Con No molestar encendido, Windows deja de enseñar además el suyo."),
+    info(DESKMENU, "Menú del escritorio", "Escritorio", "\u{E700}", &[],
+        "El clic derecho en un hueco del escritorio abre un menú con fondos, widgets y accesos. Con Mayús sale el de Windows."),
+    info(CORNERS, "Esquinas activas", "Escritorio", "\u{E744}", &[],
+        "Lleva el puntero a una esquina de la pantalla y hará lo que elijas."),
+    info(CURSORS, "Cursores", "Escritorio", "\u{E8B0}", &["Tinta", "Nieve", "Acento", "Punto"],
+        "Punteros dibujados para Velvet. Al apagarlo vuelven los tuyos."),
+    info(ICONS, "Ocultar iconos", "Escritorio", "\u{ED1A}", &[],
+        "Doble clic en un hueco del escritorio esconde los iconos. Otra vez los devuelve."),
+    info(KEYS, "Teclas en pantalla", "Ayuda", "\u{E92E}", &[],
+        "Muestra los atajos que pulsas, para grabar o enseñar. Nunca lo que escribes."),
 ];
 
 /// A look for the whole desktop: bar, island, widgets and wallpaper that go together.
@@ -169,6 +236,8 @@ pub struct Look {
     pub edge: &'static str,
     pub align: &'static str,
     pub island: &'static str,
+    /// Designs of the start menu and the control centre.
+    pub menus: (&'static str, &'static str),
     pub scene: &'static str,
     /// Design, place on the screen (0..1), size and accent.
     pub widgets: &'static [(&'static str, f32, f32, f32, &'static str)],
@@ -184,6 +253,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "negro",
+        menus: ("Liquid Glass", "Grafito"),
         scene: "stars",
         widgets: &[("clock.thin", 0.24, 0.24, 1.0, ""), ("date.moon", 0.84, 0.32, 0.9, ""), ("note.quote", 0.24, 0.72, 0.8, "")],
     },
@@ -196,6 +266,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "rosa",
+        menus: ("Panal", "Liquid Glass Burbujas"),
         scene: "sakura",
         widgets: &[("date.tategaki", 0.10, 0.42, 1.1, "#FF7EB6"), ("clock.ring", 0.84, 0.30, 0.9, "#FF7EB6"), ("art.cat", 0.84, 0.76, 0.8, "")],
     },
@@ -208,6 +279,7 @@ pub const LOOKS: &[Look] = &[
         edge: "left",
         align: "center",
         island: "oceano",
+        menus: ("Radial", "Mosaico"),
         scene: "jelly",
         widgets: &[("clock.outline", 0.52, 0.27, 1.1, "#4FC3F7"), ("music.wave", 0.53, 0.76, 0.9, "#4FC3F7")],
     },
@@ -220,6 +292,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "bosque",
+        menus: ("Una hoja", "Liquid Glass"),
         scene: "forest",
         widgets: &[("weather.big", 0.17, 0.26, 1.1, "#5ED39A"), ("date.week", 0.50, 0.16, 1.0, "#5ED39A"), ("art.plant", 0.88, 0.70, 0.9, "")],
     },
@@ -232,6 +305,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "start",
         island: "atardecer",
+        menus: ("Lado a lado", "Lista Compacta"),
         scene: "dunes",
         widgets: &[("clock.tower", 0.12, 0.40, 1.1, "#FF8A4C"), ("weather.sun", 0.82, 0.22, 1.0, "#FFB340")],
     },
@@ -244,6 +318,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "aurora",
+        menus: ("Terminal", "Estilo KDE"),
         scene: "arcade",
         widgets: &[("clock.dots", 0.50, 0.17, 1.1, "#FF4FA3"), ("music.cassette", 0.13, 0.70, 0.9, ""), ("pc.graph", 0.85, 0.72, 0.9, "#4FC3F7")],
     },
@@ -256,6 +331,7 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "blanco",
+        menus: ("Tinta", "Sencillo Claro"),
         scene: "summer",
         widgets: &[("date.spaced", 0.50, 0.22, 1.0, ""), ("note.todo", 0.86, 0.55, 0.9, "#FF6A45"), ("date.month", 0.13, 0.62, 0.9, "#FF6A45")],
     },
@@ -268,10 +344,32 @@ pub const LOOKS: &[Look] = &[
         edge: "bottom",
         align: "center",
         island: "grafito",
+        menus: ("Papel", "Estilo macOS"),
         scene: "paper",
         widgets: &[("note.paper", 0.12, 0.32, 0.9, ""), ("photo.polaroid", 0.88, 0.34, 0.9, ""), ("clock.words", 0.50, 0.25, 0.95, "#FFB340")],
     },
 ];
+
+/// How solid a design of the start menu or the control centre is as it comes: only the ones made of glass are clear.
+pub fn opacity_of(theme: &str) -> i32 {
+    match theme {
+        "Liquid Glass" | "Liquid Glass Burbujas" | "Panal" => 25,
+        "Mosaico" | "Estilo iPhone" => 40,
+        "Cristal" | "Solo búsqueda" => 55,
+        _ => 100,
+    }
+}
+
+impl Mod {
+    /// Another design, with its own colour, opacity and size: what was chosen for the one before would hide it.
+    pub fn dress(&mut self, theme: &str) {
+        self.selected_theme = Some(theme.into());
+        if self.id == START || self.id == CONTROL {
+            (self.glass_blur, self.panel_size) = (opacity_of(theme), 0);
+            self.bar_color.clear();
+        }
+    }
+}
 
 pub fn info_of(id: &str) -> Option<&'static Info> {
     CATALOG.iter().find(|i| i.id == id)
@@ -299,7 +397,13 @@ fn complete(mut have: Vec<Mod>) -> Vec<Mod> {
     for i in CATALOG {
         let first = i.themes.first().map(|s| s.to_string());
         match have.iter_mut().find(|m| m.id == i.id) {
-            None => have.push(Mod { id: i.id.into(), is_enabled: i.on, selected_theme: first, ..Default::default() }),
+            None => {
+                let mut m = Mod { id: i.id.into(), is_enabled: i.on, ..Default::default() };
+                if let Some(t) = first {
+                    m.dress(&t);
+                }
+                have.push(m);
+            }
             Some(m) => {
                 if m.id == TASKBAR
                     && let Some(t) = migrate_theme(m.theme())
@@ -324,6 +428,17 @@ fn complete(mut have: Vec<Mod>) -> Vec<Mod> {
 
 pub fn save(mods: &[Mod]) {
     let _ = crate::save(FILE, &mods);
+}
+
+#[test]
+fn another_design_brings_its_own_look() {
+    let mut m = Mod { id: CONTROL.into(), glass_blur: 15, bar_color: "#112233".into(), panel_size: 120, ..Default::default() };
+    m.dress("Estilo GNOME");
+    assert_eq!((m.theme(), m.glass_blur, m.bar_color.as_str(), m.panel_size), ("Estilo GNOME", 100, "", 0));
+    // The bar keeps the colour the person gave it.
+    let mut b = Mod { id: TASKBAR.into(), glass_blur: 15, bar_color: "#112233".into(), ..Default::default() };
+    b.dress("Isla");
+    assert_eq!((b.glass_blur, b.bar_color.as_str()), (15, "#112233"));
 }
 
 #[test]

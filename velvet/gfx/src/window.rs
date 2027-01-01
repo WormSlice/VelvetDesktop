@@ -77,6 +77,8 @@ pub struct Window {
     /// App windows: strip that moves the window, wherever no control is.
     pub caption: Cell<Rect>,
     pub min_size: Cell<(f32, f32)>,
+    /// Everything in it drawn larger or smaller than the screen asks for.
+    pub zoom: Cell<f32>,
     _target: DesktopWindowTarget,
     pub root: ContainerVisual,
     content: SpriteVisual,
@@ -276,6 +278,7 @@ impl Window {
                 region: Default::default(),
                 caption: Cell::new(Rect::default()),
                 min_size: Cell::new((0.0, 0.0)),
+                zoom: Cell::new(1.0),
                 _target: target,
                 root,
                 content,
@@ -292,7 +295,7 @@ impl Window {
     }
 
     pub fn scale(&self) -> f32 {
-        unsafe { GetDpiForWindow(self.hwnd) as f32 / 96.0 }
+        unsafe { GetDpiForWindow(self.hwnd) as f32 / 96.0 * self.zoom.get() }
     }
 
     /// Asks for a repaint.

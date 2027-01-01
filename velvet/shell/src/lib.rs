@@ -5,6 +5,7 @@ pub mod control;
 pub mod desk;
 pub mod desktop;
 pub mod explorer;
+pub mod extra;
 pub mod find;
 pub mod fx;
 pub mod island;
@@ -130,6 +131,7 @@ pub fn shutdown() {
     island::stop();
     widgets::stop();
     explorer::stop();
+    extra::stop();
     small::stop();
     desktop::stop();
     bar::stop();
@@ -163,6 +165,10 @@ pub fn order(v: Value) -> Value {
             // Ours or Windows' own, like the end of the bar.
             "control" => window::post(|| bar::act(&bar::Act::Quick, None, bar::place_of("quick"), skin::Skin::glass(0.8, None))),
             "search" => window::post(desktop::search),
+            "clipboard" => window::post(extra::clip::toggle),
+            "capture" => window::post(|| extra::shot::open(false)),
+            "color" => window::post(|| extra::shot::open(true)),
+            "timer" => window::post(extra::timer::toggle),
             other => return json!({ "error": format!("panel desconocido: {other}") }),
         },
         w if w.starts_with("widget") => return widgets::handle(&v),
@@ -210,6 +216,7 @@ pub fn main_loop() -> velvet_gfx::Result<()> {
     bar::start();
     keys::start();
     small::start();
+    extra::start();
     explorer::start();
     desktop::start();
     // After the desktop: each one goes on top of the one before.
