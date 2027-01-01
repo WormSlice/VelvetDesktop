@@ -140,11 +140,17 @@ impl Intro {
         }
     }
 
+    /// How much of the sheet has left the app in sight; nothing while the welcome has not ended.
+    fn gone(&self, now: f64) -> Option<f64> {
+        self.over.map(|o| ((now - o - 0.12) / AWAY).clamp(0.0, 1.0))
+    }
+
     /// The sheet leaving the app in sight. True when nothing is left of it.
     pub fn reveal(&mut self, ui: &mut Ui) -> bool {
-        let k = ((ui.time - self.over.unwrap_or(0.0) - 0.12) / AWAY).clamp(0.0, 1.0);
-        self.sheet(ui, k as f32);
         ui.animate();
+        // Asked for again from a page: it begins on the next frame.
+        let Some(k) = self.gone(ui.time) else { return false };
+        self.sheet(ui, k as f32);
         k >= 1.0
     }
 
@@ -665,4 +671,12 @@ impl Intro {
             ui.c.unlayer();
         }
     }
+}
+
+#[test]
+fn a_new_welcome_is_not_taken_for_an_ended_one() {
+    let mut i = Intro::new();
+    assert_eq!(i.gone(500.0), None);
+    i.over = Some(500.0);
+    assert_eq!((i.gone(500.0), i.gone(502.0)), (Some(0.0), Some(1.0)));
 }

@@ -105,7 +105,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Velvet Desktop"; ValueData: """{app}\{#Core}"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "{app}\{#App}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; Installed by hand: the welcome always shows, even when the settings of a previous time are still there.
+Filename: "{app}\{#App}"; Parameters: "welcome"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; An update started from the app: it comes back by itself.
 Filename: "{app}\{#App}"; Flags: nowait; Check: WizardSilent
 
