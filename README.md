@@ -42,13 +42,25 @@ Está escrito entero en Rust, con su propio motor gráfico. No lleva navegador d
 
 Se colocan directamente sobre tu fondo, se arrastran, se agrandan por la esquina y con el botón derecho se personalizan.
 
-<img alt="La colección de widgets de Velvet Desktop sobre el fondo Sakura nocturno" src="resources/readme/widgets.jpg" width="100%">
+<img alt="La colección de widgets de Velvet Desktop sobre un fondo de medusas" src="resources/readme/widgets.jpg" width="100%">
 
 ### Mods
 
 Cada diseño se ve antes de ponerlo, con la pieza real sobre tu propio fondo. La barra de tareas va en cualquier borde y del color que quieras.
 
 <img alt="La página de la barra de tareas: ocho diseños, color, lado y tamaño" src="resources/readme/mods.jpg" width="100%">
+
+### Centros de control
+
+Quince diseños: de cristal, al estilo de macOS, GNOME y KDE, y como los de un teléfono. Con el color y la opacidad que elijas, de 0 a 100.
+
+<img alt="Seis centros de control: estilo macOS, GNOME, KDE, Android, Galaxy e iPhone" src="resources/readme/centros.jpg" width="100%">
+
+### GlassOS
+
+Barra superior, dock, lanzador, búsqueda, centro de control, avisos con calendario y una vista con todas tus ventanas.
+
+<img alt="GlassOS con el panel de avisos, calendario y tiempo abierto" src="resources/readme/glassos.jpg" width="100%">
 
 ### Conjuntos
 

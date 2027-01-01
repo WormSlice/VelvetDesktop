@@ -29,37 +29,37 @@ Cómo revisar sin tocar la pantalla: cada pieza se dibuja a PNG en `out/` con lo
 - [x] Settings.json, desktop_mods.json, island.json, WallpaperLayout.json, performance_mode.json, biblioteca
 
 ### Fondos
-- [ ] Enganche detrás de los iconos (Progman/WorkerW, escritorio elevado de 24H2)
-- [ ] Imagen, vídeo (Media Foundation), GIF, programa (.exe, Unity, Godot)
-- [ ] 16 fondos animados propios por GPU
-- [ ] Varios monitores: por pantalla, extendido, duplicado. Escalado. Volumen
-- [ ] Reglas de pausa: foco, pantalla completa, batería, ahorro, escritorio remoto, reglas por app, modo optimizado
-- [ ] Fondo de pantalla de bloqueo (mezcla y widgets) y de escritorio automático
-- [ ] Salvapantallas (inactividad, bloqueo, fundido, gracia)
+- [x] Enganche detrás de los iconos (Progman/WorkerW, escritorio elevado de 24H2)
+- [x] Imagen, vídeo (Media Foundation), GIF, programa (.exe, Unity, Godot)
+- [x] 16 fondos animados propios por GPU
+- [ ] Varios monitores: por pantalla, extendido, duplicado. Escalado. Volumen (escrito, sin probar con dos pantallas)
+- [x] Reglas de pausa: foco, pantalla completa, batería, ahorro, escritorio remoto, reglas por app, modo optimizado
+- [x] Fondo de pantalla de bloqueo (mezcla y widgets) y de escritorio automático
+- [x] Salvapantallas (inactividad, bloqueo, fundido, gracia)
 - [ ] Profundidad con MiDaS
 - [-] HTML/URL
 
 ### Barra de tareas
-- [ ] Diseños nuevos, color a elegir, borde, alineación, reloj al inicio
-- [ ] Apps ancladas y abiertas, menús, lista de ventanas, reordenar, arrastrar
-- [ ] Bandeja: red, volumen, batería, reloj, iconos ocultos, mostrar escritorio
-- [ ] Ocultar y devolver la barra de Windows (también tras un fallo)
+- [x] Diseños nuevos, color a elegir, borde, alineación, reloj al inicio
+- [x] Apps ancladas y abiertas, menús, lista de ventanas, reordenar, arrastrar
+- [x] Bandeja: red, volumen, batería, reloj, iconos ocultos, mostrar escritorio
+- [x] Ocultar y devolver la barra de Windows (también tras un fallo)
 
 ### Mods
-- [ ] Menú de inicio (6 diseños) con búsqueda de apps, archivos y ajustes
-- [ ] Centro de control (9 diseños)
-- [ ] Isla dinámica: música, avisos, volumen, temporizador, archivos, burbujas
-- [ ] Escritorio Velvet y GlassOS
-- [ ] Explorador translúcido, animaciones de pantalla, siempre visible, guía de atajos, mantener encendido
-- [ ] Conjuntos por color
+- [x] Menú de inicio (6 diseños) con búsqueda de apps, archivos y ajustes
+- [x] Centro de control (15 diseños)
+- [x] Isla dinámica: música, avisos, volumen, temporizador, archivos, burbujas
+- [x] Escritorio Velvet y GlassOS
+- [x] Explorador translúcido, animaciones de pantalla, siempre visible, guía de atajos, mantener encendido
+- [x] Conjuntos por color
 - [-] Asistente IA, WhatsApp
 
 ### Widgets
-- [ ] Colección nueva sin cajas, colocación, edición, bloqueo
+- [x] Colección nueva sin cajas, colocación, edición, bloqueo
 
 ### App
-- [ ] Biblioteca, añadir, personalizar, pantallas, widgets, mods, isla, ajustes, actualizaciones, acerca de, bienvenida
+- [x] Biblioteca, añadir, personalizar, pantallas, widgets, mods, isla, ajustes, actualizaciones, acerca de, bienvenida
 
 ### Entrega
-- [ ] Actualización desde GitHub Releases, instalador, inicio con Windows, icono de bandeja, línea de comandos
+- [x] Actualización desde GitHub Releases, instalador, inicio con Windows, icono de bandeja, línea de comandos
 - [ ] Prueba en el escritorio real con la persona
