@@ -17,6 +17,17 @@ pub fn items() -> Vec<Item> {
     ]
 }
 
+/// The person's own programs, as their bar has them; invented ones if there are none.
+pub fn mine() -> Vec<Item> {
+    let mut v: Vec<Item> = crate::tasks::load_pins().into_iter().map(|p| Item { key: format!("pin:{}", p.key), name: p.name, icon: p.launch_path.clone(), launch: p.launch_path, pinned: true, ..Default::default() }).collect();
+    if v.len() < 3 {
+        return items();
+    }
+    v[0].windows = vec![Win { hwnd: -1, title: v[0].name.clone(), minimized: false }];
+    v[0].active = true;
+    v
+}
+
 pub fn status() -> Status {
     Status { online: true, wifi: Some(4), net_name: "Casa".into(), volume: 0.6, muted: false, battery: Some(0.72), charging: false, ..Status::now(false) }
 }

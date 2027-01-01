@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use velvet_core::mods::{self, Mod};
 use velvet_gfx::controls::{Ink, TextField};
 use velvet_gfx::window::{self, Kind, View, Window, post};
-use velvet_gfx::{Align, Color, Face, Font, GlassStyle, Rect, Ui, VAlign, rect, ui};
+use velvet_gfx::{Align, Color, Font, GlassStyle, Rect, Ui, VAlign, rect, ui};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -58,15 +58,13 @@ impl Style {
         }
     }
 
-    /// The glass of this desktop at that opacity; `size` is the short side of what it is for.
-    pub fn glass(&self, v: f32, size: f32) -> GlassStyle {
-        let (c, face) = if self.dark { (Color::hex(0x14151A), Face::Dark) } else { (Color::WHITE, Face::Light) };
-        // Almost clear, what reads on it depends on the wallpaper and no longer on the theme.
-        GlassStyle { face: (v > 0.3).then_some(face), ..GlassStyle::REGULAR }.sized(size).solid(v).tint(c.a(0.62 * v))
+    /// The glass of this desktop at that opacity: the same one the taskbar is made of.
+    pub fn glass(&self, v: f32) -> GlassStyle {
+        GlassStyle::REGULAR.solid(v)
     }
 
     pub fn skin(&self) -> Skin {
-        if self.velvet { Skin::Solid(self.base) } else { Skin::Glass(self.glass(self.solid, 300.0)) }
+        if self.velvet { Skin::Solid(self.base) } else { Skin::glass(self.solid, None) }
     }
 }
 
@@ -144,12 +142,8 @@ impl Top {
             }
             self.style.base.ink()
         } else {
-            // A strip of glass from side to side, with its edges out of sight.
-            let (v, flat) = (self.style.solid, GlassStyle { refraction: 0.0, dispersion: 0.0, specular: 0.0, rim: 0.0, rim_shade: 0.0, edge: 0.0, shadow: (0.0, 1.0, 0.0), ..self.style.glass(self.style.solid, 160.0) });
-            let ink = ui.c.glass(rect(-40.0, -40.0, full.w + 80.0, full.h + 40.0), 0.0, &flat);
-            ui.c.fill(full, 0.0, velvet_gfx::canvas::Paint::down(full, ink.ink().a(0.22 * (1.0 - v)), ink.ink().a(0.0)));
-            ui.c.fill(rect(0.0, full.h - 1.0, full.w, 1.0), 0.0, ink.fade(0.10 * v));
-            ink
+            // From side to side: only its lower edge is seen.
+            ui.c.glass(rect(-40.0, -40.0, full.w + 80.0, full.h + 40.0), 0.0, &GlassStyle { shadow: (0.0, 1.0, 0.0), ..self.style.glass(self.style.solid) })
         };
         let ink = Ink::new(ink, self.style.accent);
         self.places.clear();
@@ -412,8 +406,7 @@ impl Dock {
             ui.c.pop();
             self.style.base.ink()
         } else {
-            ui.c.shadow(p, thick * 0.34, 22.0, 6.0, Color::BLACK.a(0.22));
-            ui.c.glass(p, thick * 0.34, &self.style.glass(self.style.solid, 60.0))
+            ui.c.glass(p, thick * 0.34, &self.style.glass(self.style.solid))
         };
         let top = if k > 0.01 { p.y - self.size * 0.5 - 40.0 } else { p.y };
         ui.shapes.push((rect(p.x - 18.0, top - 8.0, p.w + 36.0, full.h - top + 8.0), 0.0));
@@ -516,7 +509,7 @@ impl Dock {
                         ui.c.fill(l, 9.0, c);
                         c.ink()
                     }
-                    Skin::Glass(_) => ui.c.glass(l, 10.0, &self.style.glass(0.85, 44.0)),
+                    Skin::Glass(_) => ui.c.glass(l, 10.0, &self.style.glass(0.85)),
                 };
                 ui.c.text(&name, l, &f, ink, Align::Center, VAlign::Middle);
                 ui.c.unlayer();
@@ -538,7 +531,7 @@ impl Dock {
 
 /// Nine small tiles on a rounded plate.
 fn launcher_icon(ui: &Ui, r: Rect, s: Style) {
-    let (a, b) = if s.dark { (Color::hex(0x3A3C45), Color::hex(0x23242A)) } else { (Color::WHITE, Color::hex(0xDDE1E8)) };
+    let (a, b) = if s.velvet && s.dark { (Color::hex(0x3A3C45), Color::hex(0x23242A)) } else { (Color::WHITE, Color::hex(0xDDE1E8)) };
     ui.c.fill(r, r.w * 0.24, velvet_gfx::canvas::Paint::down(r, a, b));
     const COLORS: [u32; 9] = [0xFF6A45, 0xFFB340, 0xFFD84D, 0x5ED39A, 0x4FC3F7, 0x6A8DFF, 0xB38BFF, 0xFF8FB3, 0x9AA3B2];
     let t = r.w * 0.17;
@@ -594,8 +587,8 @@ impl Grid {
         let (cols, rows) = (((full.w - 160.0) / 172.0).floor().clamp(4.0, 8.0) as usize, ((full.h - 230.0) / 142.0).floor().clamp(2.0, 6.0) as usize);
         let per = cols * rows;
         // The wallpaper, out of focus.
-        let g = self.style.glass(0.35 + 0.5 * self.style.solid, 300.0);
-        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { refraction: 0.0, rim: 0.0, specular: 0.0, ..g });
+        let g = self.style.glass(0.35 + 0.5 * self.style.solid);
+        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { refraction: 0.0, rim: 0.0, hairline: 0.0, specular: 0.0, ..g });
         let ink = Ink::new(text, self.style.accent);
         let ground = ui.area(ui::id("ground"), full);
 
@@ -768,7 +761,7 @@ fn press(key: &str, place: Place, target: isize, app: &str) {
         "battery" => crate::control::section(place, "battery", 4),
         "windows" => views::overview(),
         "search" => search(),
-        "hidden" => taskbar::open_hidden_icons(),
+        "hidden" => taskbar::open_hidden_icons(place),
         "clock" => views::today(place),
         k if is_menu(k) => {
             // The menu opens from the left end of its name.
@@ -1146,6 +1139,21 @@ fn light(name: windows_core::PCWSTR) -> u32 {
 /// Windows shows programs in light colours.
 pub fn light_programs() -> bool {
     light(w!("AppsUseLightTheme")) != 0
+}
+
+/// A full desktop that dresses Windows changes its own side, or it would put the other one back.
+pub fn turn_light(on: bool) {
+    let mut all = mods::load();
+    let id = chosen(&all).filter(|m| m.id == mods::GLASSOS && m.sync_windows_theme != Some(false)).map(|m| m.id.clone());
+    match all.iter_mut().find(|m| Some(&m.id) == id.as_ref()) {
+        Some(m) => {
+            m.selected_theme = Some(if on { "GlassOS Claro" } else { "GlassOS Oscuro" }.into());
+            mods::save(&all);
+            world::notify(Topic::Config);
+        }
+        None => crate::sys::spawn(move || set_light(on as u32, on as u32)),
+    }
+    window::timer(300, false, popup::redraw_all);
 }
 
 fn set_light(apps: u32, system: u32) {

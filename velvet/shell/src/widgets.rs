@@ -408,21 +408,29 @@ fn place(w: &Window, after: HWND) {
     }
 }
 
+/// The desktop, when it is what is seen: in front, or behind one of our menus and over the programs.
+fn desk() -> Option<HWND> {
+    let is = |h: &HWND| matches!(wins::class_of(*h).as_str(), "Progman" | "WorkerW");
+    let front = unsafe { GetForegroundWindow() };
+    if is(&front) {
+        return Some(front);
+    }
+    if wins::pid_of(front) != std::process::id() {
+        return None;
+    }
+    let programs = wins::visible();
+    wins::all().into_iter().find(|h| programs.contains(h) || (is(h) && unsafe { IsWindowVisible(*h) }.as_bool())).filter(is)
+}
+
 /// Under every program and right over the desktop, which Win+D brings to the front.
 fn order() {
-    let front = unsafe { GetForegroundWindow() };
-    // One of our menus over the desktop: everything stays where it was.
-    if UP.get() && wins::pid_of(front) == std::process::id() {
-        return;
-    }
-    let up = matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW");
-    UP.set(up);
+    let desk = desk();
+    UP.set(desk.is_some());
     LIVE.with(|l| {
         let l = l.borrow();
         let mut after = HWND_BOTTOM;
-        if up {
+        if let Some(mut h) = desk {
             // Behind whatever is over the desktop: a program in sight does not go under the widgets.
-            let mut h = front;
             after = loop {
                 match unsafe { GetWindow(h, GW_HWNDPREV) } {
                     Ok(p) if !p.is_invalid() && l.iter().any(|l| l.win.hwnd == p) => h = p,
@@ -438,15 +446,14 @@ fn order() {
 /// The ones a program covers stop painting, and nobody measures anything for them.
 fn look() {
     // Shown again after Win+D or another program hid them, and in place after a change of screen.
-    let front = unsafe { GetForegroundWindow() };
-    let up = matches!(wins::class_of(front).as_str(), "Progman" | "WorkerW");
+    let desk = desk();
     // Win+D may lift the desktop a second time, after they were put over it.
-    let under = || {
+    let under = |d: HWND| {
         let all = wins::all();
         let at = |h: HWND| all.iter().position(|x| *x == h);
-        LIVE.with(|l| l.borrow().iter().any(|l| at(l.win.hwnd) > at(front)))
+        LIVE.with(|l| l.borrow().iter().any(|l| at(l.win.hwnd) > at(d)))
     };
-    if up != UP.get() || (up && under()) {
+    if desk.is_some() != UP.get() || desk.is_some_and(under) {
         order();
     }
     let covers: Vec<Rect> = wins::visible().iter().map(|h| wins::frame(*h)).collect();

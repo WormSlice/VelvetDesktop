@@ -11,6 +11,7 @@ use velvet_gfx::ui::Id;
 use velvet_gfx::{Align, Color, Font, GlassStyle, Rect, Ui, VAlign, rect, ui, window};
 
 mod looks;
+mod mac;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Shape {
@@ -28,10 +29,13 @@ enum Shape {
     Page,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy)]
 enum Do {
     Wifi,
     Bluetooth,
+    /// Windows and its programs, light or dark.
+    Dark,
+    Run(fn()),
     Pause,
     Open(&'static str),
 }
@@ -75,6 +79,7 @@ pub struct Control {
     tab: usize,
     sessions: Vec<(audio::Session, String, String)>,
     read_at: f64,
+    board: mac::Board,
 }
 
 thread_local! {
@@ -90,10 +95,9 @@ impl Control {
     pub fn new(m: &Mod, height: f32) -> Control {
         let own = Color::parse(&m.bar_color);
         let v = m.glass_blur as f32 / 100.0;
-        let glass = GlassStyle { refraction: 1.0, dispersion: 0.35, specular: 0.55, ..GlassStyle::REGULAR }.solid(v).dye(own, v);
         let mut accent = skin::accent();
         let (shape, plain) = match m.theme() {
-            "Estilo macOS" => (Shape::Mac, Some(Color::hex(0xECEDF1))),
+            "Estilo macOS" => (Shape::Mac, None),
             "Estilo GNOME" => (Shape::Gnome, Some(Color::hex(0x2F2F33))),
             "Estilo KDE" => (Shape::Kde, Some(Color::hex(0x2A2E33))),
             "Estilo Android" => (Shape::Android, Some(Color::hex(0x16181D))),
@@ -128,7 +132,12 @@ impl Control {
             _ => 24.0,
         };
         // The iPhone one is as large as a small phone; the rest, a discreet panel.
-        let base = if shape == Shape::Iphone { 0.74 } else { 0.84 };
+        let base = match shape {
+            Shape::Iphone => 0.74,
+            Shape::Mac => 1.0,
+            _ => 0.84,
+        };
+        let glass = if shape == Shape::Mac { skin::piece_on_veil(v) } else { skin::piece(v) }.dye(own, v);
         let zoom = if m.panel_size > 0 { base * m.panel_size as f32 / 100.0 } else { base };
         Control {
             shape,
@@ -146,13 +155,14 @@ impl Control {
             mixer: false,
             sessions: vec![],
             read_at: -10.0,
+            board: mac::Board::load(),
         }
     }
 
     /// The one that belongs to a full desktop, made of the same as the rest of it.
     pub fn of_desktop(s: &crate::desktop::Style, height: f32) -> Control {
         let c = Control::new(&Mod::default(), height);
-        let (shape, loose) = if s.velvet { (Shape::Bento, None) } else { (Shape::Mac, Some(s.glass(s.solid, 130.0))) };
+        let (shape, loose) = if s.velvet { (Shape::Bento, None) } else { (Shape::Mac, Some(skin::piece_on_veil(s.solid))) };
         Control { shape, loose, plain: s.skin(), accent: s.accent, zoom: 1.0, height, ..c }
     }
 
@@ -184,7 +194,11 @@ impl Control {
             Do::Wifi => (n.wifi_on == Some(true), word(n.wifi_on)),
             Do::Bluetooth => (n.bluetooth_on == Some(true), word(n.bluetooth_on)),
             Do::Pause => (rules::is_paused(), if rules::is_paused() { "En pausa".into() } else { "En marcha".into() }),
-            Do::Open(_) => (false, String::new()),
+            Do::Dark => {
+                let on = !crate::desktop::light_programs();
+                (on, if on { "Activado" } else { "Desactivado" }.into())
+            }
+            Do::Open(_) | Do::Run(_) => (false, String::new()),
         }
     }
 
@@ -194,6 +208,13 @@ impl Control {
             Do::Bluetooth => net::toggle_bluetooth(),
             Do::Pause => {
                 rules::toggle();
+            }
+            Do::Dark => crate::desktop::turn_light(!crate::desktop::light_programs()),
+            Do::Run(f) => {
+                window::timer(0, false, move || {
+                    popup::close_all();
+                    f();
+                });
             }
             Do::Open(u) => {
                 window::timer(0, false, move || {
@@ -406,6 +427,10 @@ impl Control {
 const GAP: f32 = 10.0;
 
 impl Panel for Control {
+    fn veil(&self) -> bool {
+        self.shape == Shape::Mac
+    }
+
     fn zoom(&self) -> f32 {
         self.zoom
     }
@@ -420,7 +445,8 @@ impl Panel for Control {
             Shape::Bubbles => (348.0, 2.0 * (76.0 + 12.0) + 84.0 + GAP + 56.0 + (56.0 + GAP) * bright + GAP + 42.0),
             Shape::Bento => (384.0, 84.0 + GAP + 186.0 + GAP + 60.0 + GAP + 42.0),
             Shape::List if self.side => return (360.0, self.height),
-            Shape::Mac | Shape::Gnome | Shape::Kde | Shape::Android | Shape::Galaxy | Shape::Iphone | Shape::Page => self.look_size(bright),
+            Shape::Mac => self.mac_size(ui, bright > 0.0),
+            Shape::Gnome | Shape::Kde | Shape::Android | Shape::Galaxy | Shape::Iphone | Shape::Page => self.look_size(bright),
             Shape::List => (324.0, 9.0 * 46.0 + 84.0 + GAP + 44.0 * (1.0 + bright) + GAP * (1.0 + bright) + 42.0),
         };
         (w + 2.0 * pad, h + 2.0 * pad + more)
@@ -433,7 +459,7 @@ impl Panel for Control {
         if let Some(g) = &mut self.loose {
             g.face = Some(ui.c.glass_face(r, g));
         }
-        let ink = if loose { Ink::new(Color::WHITE, self.accent) } else { Ink::new(self.plain.panel(&mut ui.c, r, self.round), self.accent) };
+        let ink = if loose { Ink::new(Color::WHITE, self.accent) } else { Ink::new(self.plain.panel(&mut ui.c, r, if self.shape == Shape::Page { 18.0 } else { self.round }), self.accent) };
         let mut b = if loose { r } else { r.inset(14.0) };
         let bright = BRIGHT.with(|b| b.get()).is_some();
         match self.shape {

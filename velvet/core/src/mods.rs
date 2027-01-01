@@ -214,7 +214,7 @@ pub const CATALOG: &[Info] = &[
     info(TOASTS, "Avisos con estilo", "Escritorio", "\u{EA8F}", &["Tarjeta", "Compacto", "Papel", "Grafito"],
         "Los avisos de tus apps, con el aspecto que elijas. Un clic abre la app. Con No molestar encendido, Windows deja de enseñar además el suyo."),
     info(DESKMENU, "Menú del escritorio", "Escritorio", "\u{E700}", &[],
-        "El clic derecho en un hueco del escritorio abre un menú con fondos, widgets y accesos. Con Mayús sale el de Windows."),
+        "El clic derecho en un hueco del escritorio abre un menú para cambiar de fondo, de tema y de widgets sin abrir la app. Menú completo despliega también las opciones de Windows."),
     info(CORNERS, "Esquinas activas", "Escritorio", "\u{E744}", &[],
         "Lleva el puntero a una esquina de la pantalla y hará lo que elijas."),
     info(CURSORS, "Cursores", "Escritorio", "\u{E8B0}", &["Tinta", "Nieve", "Acento", "Punto"],
@@ -354,7 +354,7 @@ pub const LOOKS: &[Look] = &[
 pub fn opacity_of(theme: &str) -> i32 {
     match theme {
         "Liquid Glass" | "Liquid Glass Burbujas" | "Panal" => 25,
-        "Mosaico" | "Estilo iPhone" => 40,
+        "Mosaico" | "Estilo iPhone" | "Estilo macOS" => 40,
         "Cristal" | "Solo búsqueda" => 55,
         _ => 100,
     }

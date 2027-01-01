@@ -3,6 +3,7 @@
 pub mod clip;
 pub mod cursors;
 pub mod deskmenu;
+pub mod winmenu;
 pub mod dim;
 pub mod hud;
 pub mod shot;
@@ -390,7 +391,7 @@ pub fn sample(ui: &mut Ui, m: &Mod) -> bool {
         mods::KEYS => show(&mut hud::Keys::sample(m), &skin),
         mods::TOASTS => show(&mut toasts::Toasts::sample(m), &toasts::skin_of(m)),
         mods::TIMER => show(&mut timer::Clock::sample(m), &skin),
-        mods::DESKMENU => show(&mut popup::Menu::new(deskmenu::entries()), &skin),
+        mods::DESKMENU => show(&mut deskmenu::menu(1e5), &skin),
         mods::ZONES => zones::draw(ui, all, m.theme(), Some(1)),
         mods::CORNERS => corners_sample(ui, m),
         mods::CAPTURE => shot::sample(ui, false),

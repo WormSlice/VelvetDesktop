@@ -209,7 +209,7 @@ fn describe(aumid: &str, exe: &str, title: &str, h: HWND) -> (String, String) {
 
 // ---------- Pins ----------
 
-fn load_pins() -> Vec<Pin> {
+pub(crate) fn load_pins() -> Vec<Pin> {
     if velvet_core::data_dir().join(PINS).exists() {
         return velvet_core::load(PINS);
     }

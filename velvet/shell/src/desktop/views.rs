@@ -15,7 +15,7 @@ fn card(ui: &mut Ui, s: &Style, r: Rect, k: f32) -> Ink {
         ui.c.fill(r, k, s.base);
         s.base.ink()
     } else {
-        ui.c.glass(r, k, &s.glass(s.solid, 110.0))
+        ui.c.glass(r, k, &skin::piece_on_veil(s.solid))
     };
     Ink::new(t, s.accent)
 }
@@ -148,7 +148,14 @@ impl Today {
             }
         }
         ui.unclip();
-        let ink = Ink::new(if self.style.dark { Color::WHITE } else { Color::BLACK }, self.style.accent);
+        let text = if self.style.velvet {
+            self.style.base.ink()
+        } else if ui.c.glass_face(r, &GlassStyle::REGULAR) == velvet_gfx::Face::Light {
+            Color::BLACK
+        } else {
+            Color::WHITE
+        };
+        let ink = Ink::new(text, self.style.accent);
         ui.scroll(id, r, all.len() as f32 * (NOTE + 8.0) - 8.0, &mut self.scroll, ink);
     }
 
@@ -205,6 +212,10 @@ impl Today {
 }
 
 impl Panel for Today {
+    fn veil(&self) -> bool {
+        !self.style.velvet
+    }
+
     fn size(&mut self, _: &mut Ui) -> (f32, f32) {
         (WIDE, (self.list() + GAP + self.below()).min(self.height))
     }
@@ -297,8 +308,8 @@ impl Overview {
 
     pub fn paint(&mut self, ui: &mut Ui) -> Option<Go> {
         let full = ui.c.bounds();
-        let g = self.style.glass(0.22, 90.0);
-        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { refraction: 0.0, rim: 0.0, specular: 0.0, ..g });
+        let g = self.style.glass(0.22);
+        let text = ui.c.glass(full.inset(-60.0), 0.0, &GlassStyle { refraction: 0.0, rim: 0.0, hairline: 0.0, specular: 0.0, ..g });
         let ink = Ink::new(text, self.style.accent);
         let ground = ui.area(ui::id("ground"), full);
         let mut go = None;

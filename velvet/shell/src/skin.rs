@@ -4,6 +4,17 @@ use velvet_core::mods::Mod;
 use velvet_gfx::controls::Ink;
 use velvet_gfx::{Canvas, Color, Face, GlassStyle, Rect, Ui, rect, window::Window};
 
+/// The glass of a loose piece: a button, a card. 0 clear .. 1 nearly solid, like all of them.
+pub fn piece(v: f32) -> GlassStyle {
+    GlassStyle { refraction: 1.0, dispersion: 0.35, specular: 0.55, ..GlassStyle::REGULAR }.solid(v)
+}
+
+/// A loose piece over a veil: nothing behind it is sharper than what is around it.
+pub fn piece_on_veil(v: f32) -> GlassStyle {
+    let g = piece(v);
+    GlassStyle { frost: g.frost.max(crate::popup::VEIL), ..g }
+}
+
 /// Windows' accent colour.
 pub fn accent() -> Color {
     use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
@@ -65,7 +76,8 @@ impl Skin {
     pub fn panel(&self, c: &mut Canvas, r: Rect, radius: f32) -> Color {
         match self {
             Skin::Glass(g) => {
-                c.shadow(r, radius, 26.0, 9.0, Color::BLACK.a(0.26));
+                // The clearer the glass, the less it weighs.
+                c.shadow(r, radius, 26.0, 9.0, Color::BLACK.a(0.26 * (g.shadow.2 / 0.29).min(1.0)));
                 c.glass(r, radius, &GlassStyle { shadow: (0.0, 1.0, 0.0), ..*g })
             }
             Skin::Solid(p) => {

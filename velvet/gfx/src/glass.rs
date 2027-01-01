@@ -38,6 +38,8 @@ pub struct GlassStyle {
     /// Colour of the glass; its alpha is how much.
     pub tint: Color,
     pub dim: f32,
+    /// Not a piece of glass but a blur without edges: how wide it fades on the left, top, right and bottom.
+    pub veil: [f32; 4],
     /// Which face it shows: None picks it from what is behind.
     pub face: Option<Face>,
     /// Lit from inside while pressed, 0..1.
@@ -72,6 +74,7 @@ impl GlassStyle {
         dark: Tone { lift: 0.03, luminance: 0.25, luminance_mix: 0.2, lighten: 0.0, darken_to: 0.0, darken: 0.25 },
         tint: Color::CLEAR,
         dim: 0.0,
+        veil: [0.0; 4],
         face: None,
         press: 0.0,
         merge: 0.0,
@@ -107,14 +110,14 @@ impl GlassStyle {
         let v = v.clamp(0.0, 1.0);
         if v < 0.5 {
             let k = v * 2.0;
-            self.frost = to(0.8, self.frost, k.powf(1.5));
+            self.frost = to(self.frost * 0.15, self.frost, k.powf(1.5));
             for t in [&mut self.light, &mut self.dark] {
-                let k = 0.05 + 0.95 * k;
-                // A trace of shade or light always stays: small text has to read over a busy wallpaper.
-                let least = |a: f32| to(a.min(0.13), a, k);
+                // A trace of shade or light always stays, more on a panel than on a bar: its text has to read.
+                let least = |a: f32| to(a * 0.14, a, k);
                 (t.lift, t.luminance_mix, t.lighten, t.darken) = (t.lift * k, t.luminance_mix * k, least(t.lighten), least(t.darken));
             }
-            self.shadow.2 *= 0.5 + 0.5 * k;
+            self.shadow.2 *= 0.2 + 0.8 * k;
+            (self.rim, self.rim_shade) = (self.rim * (0.15 + 0.85 * k), self.rim_shade * k);
         } else {
             let k = (v - 0.5) * 2.0;
             self.frost *= (0.8 * k).exp2();
@@ -164,7 +167,7 @@ pub struct GlassPass {
 
 impl GlassPass {
     pub fn new(gpu: &Rc<Gpu>) -> Result<GlassPass> {
-        Ok(GlassPass { down: Shader::new(gpu, crate::shader!("down"), 2)?, glass: Shader::new(gpu, crate::shader!("glass"), 36 + MAX_SHAPES * 8)? })
+        Ok(GlassPass { down: Shader::new(gpu, crate::shader!("down"), 2)?, glass: Shader::new(gpu, crate::shader!("glass"), 40 + MAX_SHAPES * 8)? })
     }
 }
 
@@ -293,13 +296,16 @@ impl Backdrop {
         let t = if self.face(all, st) == Face::Light { st.light } else { st.dark };
         let smallest = shapes.iter().map(|s| s.rect.w.min(s.rect.h)).fold(f32::MAX, f32::min);
         let lab = oklab(st.tint);
+        let bright = self.brightness(all);
+        let frost = if st.veil[0] > 0.0 { st.frost } else { misty(st.frost, self.haze.get()) };
         let mut c = vec![
             area.x, area.y, area.w, area.h, self.size.0 as f32, self.size.1 as f32, scale, self.levels.len() as f32,
-            st.refraction, st.dispersion, misty(st.frost, self.haze.get()) * scale, (st.depth * scale).min(smallest / 2.0),
-            st.splay, st.specular, st.rim, st.rim_shade, st.hairline, st.edge, st.dim, self.brightness(all),
+            st.refraction, st.dispersion, frost * scale, (st.depth * scale).min(smallest / 2.0),
+            st.splay, st.specular, st.rim, st.rim_shade, st.hairline, st.edge, st.dim, bright,
             st.shadow.0 * scale, st.shadow.1 * scale / 2.0, st.shadow.2, st.merge * scale,
             t.lift, t.luminance, t.luminance_mix, t.lighten, t.darken_to, t.darken, shapes.len().min(MAX_SHAPES) as f32, st.press * 0.22,
             lab[0], lab[1], lab[2], st.tint.a,
+            st.veil[0] * scale, st.veil[1] * scale, st.veil[2] * scale, st.veil[3] * scale,
         ];
         let start = c.len();
         c.resize(start + MAX_SHAPES * 8, 0.0);
@@ -320,7 +326,7 @@ impl Backdrop {
 
 /// Over a program there is always some frost, but the clearer the glass the less: its opacity has to be noticed there too.
 fn misty(frost: f32, haze: f32) -> f32 {
-    frost.max(haze * 0.35 + frost * 0.65)
+    frost.max(haze * 0.3 + frost * 0.7)
 }
 
 /// iOS-like corners (60 % smoothing) as a superellipse: extent along the edge and exponent.
@@ -369,7 +375,7 @@ fn opacity_goes_from_a_lens_to_a_wall() {
     let at = |v: f32| GlassStyle::REGULAR.sized(300.0).solid(v);
     let same = at(0.5);
     assert_eq!((same.frost, same.light, same.dark), { let g = GlassStyle::REGULAR.sized(300.0); (g.frost, g.light, g.dark) });
-    assert!(at(0.0).frost < 1.0 && at(0.0).light.lighten < 0.2 && at(0.0).dark.darken < 0.2);
+    assert!(at(0.0).frost < 3.0 && at(0.0).light.lighten < 0.2 && at(0.0).dark.darken < 0.2);
     assert!(at(1.0).light.lighten > 0.9 && at(1.0).dark.darken > 0.9);
     // Every step is seen: nothing stays still on the way.
     for i in 0..10 {

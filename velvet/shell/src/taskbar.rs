@@ -253,14 +253,16 @@ pub fn forget_buttons() {
     *BUTTONS.lock().unwrap() = None;
 }
 
-/// Opens the hidden icons of Windows' notification area by pressing its own button.
-pub fn open_hidden_icons() {
+/// Opens the hidden icons of Windows' notification area by pressing its own button, and brings them next to ours: Windows
+/// puts them where its bar would be.
+pub fn open_hidden_icons(place: crate::popup::Place) {
     use windows::Win32::System::Com::*;
     use windows::Win32::UI::Accessibility::*;
     use windows_core::{BSTR, Result};
     // Windows shows them without taking the keyboard, so our menus would not notice.
     crate::popup::close_all();
-    crate::sys::spawn(|| {
+    let Some(mon) = crate::skin::monitor_at(place.anchor.cx(), place.anchor.cy()) else { return };
+    crate::sys::spawn(move || {
         let press = || -> Result<()> {
             unsafe {
                 let tray = FindWindowW(w!("Shell_TrayWnd"), None)?;
@@ -278,7 +280,22 @@ pub fn open_hidden_icons() {
             }
         };
         if let Err(e) = press() {
-            crate::log(&format!("iconos ocultos: {e}"));
+            return crate::log(&format!("iconos ocultos: {e}"));
+        }
+        // It slides into its place for a moment, so it is brought back until it stays.
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(12));
+            unsafe {
+                let Ok(h) = FindWindowW(w!("TopLevelWindowForOverflowXamlIsland"), None) else { continue };
+                let mut r = RECT::default();
+                if !IsWindowVisible(h).as_bool() || GetWindowRect(h, &mut r).is_err() {
+                    continue;
+                }
+                let to = crate::popup::locate(&place, (r.right - r.left) as f32, (r.bottom - r.top) as f32, mon.work, 1.0, 0.0);
+                if (r.left, r.top) != (to.x as i32, to.y as i32) {
+                    let _ = SetWindowPos(h, None, to.x as i32, to.y as i32, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+            }
         }
     });
 }

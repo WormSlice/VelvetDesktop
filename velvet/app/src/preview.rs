@@ -3,22 +3,18 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use velvet_art::widgets as art;
 use velvet_core::island::Island;
-use velvet_core::mods::{self, Look, Mod};
+use velvet_core::mods::{Look, Mod};
 use velvet_core::widgets::Placed;
 use velvet_gfx::{Align, Color, Font, GlassStyle, Image, Rect, Ui, VAlign, image, rect, ui};
-use velvet_shell::bar::{Bar, Status};
 use velvet_shell::control::Control;
-use velvet_shell::desktop::{Dock, Style, Top};
 use velvet_shell::find::Hit;
 use velvet_shell::fx::{Effect, Player};
 use velvet_shell::island::{State, View_};
 use velvet_shell::popup::{self, Panel};
-use velvet_shell::sample::{items, part, status};
 use velvet_shell::skin::Skin;
 use velvet_shell::start::Start;
-use velvet_shell::{apps, small, world};
+use velvet_shell::{apps, looks, small};
 
 pub enum What<'a> {
     Bar(&'a Mod),
@@ -105,34 +101,6 @@ fn effect(n: usize, wall: &Image) -> velvet_gfx::Result<Image> {
     Ok(p.out.clone())
 }
 
-pub fn edge_of(m: &Mod) -> u32 {
-    match m.taskbar_edge.as_str() {
-        "left" => 0,
-        "top" => 1,
-        "right" => 2,
-        _ => 3,
-    }
-}
-
-pub fn taskbar(ui: &mut Ui, m: &Mod, room: Rect) {
-    let edge = edge_of(m);
-    let mut bar = Bar::new(m.clone(), edge);
-    // Small places show fewer programs.
-    let n = (room.w / 105.0).clamp(3.0, 7.0) as usize;
-    bar.items = items().into_iter().take(n).collect();
-    let mut s = status();
-    s.time = Status::now(m.show_seconds).time;
-    bar.status = s;
-    let t = bar.thickness();
-    let at = match edge {
-        0 => rect(room.x, room.y, t, room.h),
-        1 => rect(room.x, room.y, room.w, t),
-        2 => rect(room.right() - t, room.y, t, room.h),
-        _ => rect(room.x, room.bottom() - t, room.w, t),
-    };
-    part(ui, at, |ui| drop(bar.paint(ui)));
-}
-
 fn panel(ui: &mut Ui, p: &mut dyn Panel, skin: &Skin) {
     let (w, h) = p.size(ui);
     let r = ui.c.bounds();
@@ -146,7 +114,7 @@ fn panel(ui: &mut Ui, p: &mut dyn Panel, skin: &Skin) {
 fn draw(ui: &mut Ui, what: &What) {
     let all = ui.c.bounds();
     match what {
-        What::Bar(m) => taskbar(ui, m, all),
+        What::Bar(m) => looks::taskbar(ui, m, all),
         What::Start(m) => {
             let mut s = Start::new(m);
             if m.disabled_parts.iter().all(|p| p != "recent") {
@@ -156,26 +124,7 @@ fn draw(ui: &mut Ui, what: &What) {
             panel(ui, &mut s, &velvet_shell::start::skin_of(m));
         }
         What::Control(m) => panel(ui, &mut Control::new(m, all.h), &Skin::of_panel(m)),
-        What::Desktop(m) => {
-            let style = Style::of(m);
-            if m.show_top_bar != Some(false) {
-                let mut top = Top::new(style);
-                (top.app, top.spaces, top.status) = ("Velvet Desktop".into(), (3, 0), status());
-                let h = top.height();
-                ui.scope = 1;
-                part(ui, rect(0.0, 0.0, all.w, h), |ui| drop(top.paint(ui)));
-            }
-            let mut dock = Dock::new(m);
-            dock.items = items();
-            dock.items.truncate((all.w / 100.0).clamp(3.0, 7.0) as usize);
-            let h = dock.height();
-            ui.scope = 2;
-            if m.dock_magnify != Some(false) {
-                ui.mouse = Some((all.w / 2.0 - 40.0, all.h - 40.0));
-            }
-            part(ui, rect(0.0, all.h - h, all.w, h), |ui| drop(dock.paint(ui)));
-            (ui.scope, ui.mouse) = (0, None);
-        }
+        What::Desktop(m) => looks::desktop(ui, m, all),
         What::Island(i, s) => {
             let mut v = View_::new(Island { hidden: false, enabled: true, ..(*i).clone() });
             v.force = Some(*s);
@@ -185,8 +134,8 @@ fn draw(ui: &mut Ui, what: &What) {
         What::Tool(m) => drop(velvet_shell::extra::sample(ui, m)),
         What::Guide => panel(ui, &mut small::Guide, &Skin::glass(0.85, None)),
         What::Pinned => panel(ui, &mut small::Note("\u{E718}", "Siempre visible".into()), &Skin::glass(0.8, None)),
-        What::Look(l) => look(ui, l, all),
-        What::Widgets(l) => place(ui, l, all, 0.3),
+        What::Look(l) => looks::look(ui, l, all),
+        What::Widgets(l) => looks::place(ui, l, all, 0.3),
         What::Effect(_) => {}
     }
 }
@@ -242,57 +191,3 @@ fn explorer(ui: &mut Ui, m: &Mod, r: Rect) {
     }
 }
 
-pub fn bar_of(l: &Look) -> Mod {
-    let mut m = Mod { id: mods::TASKBAR.into(), is_enabled: true, selected_theme: Some(l.bar.into()), bar_color: l.color.into(), taskbar_edge: l.edge.into(), taskbar_align: l.align.into(), ..Default::default() };
-    if l.bar == "Lisa" || l.bar == "Línea" {
-        m.bar_opacity = 82;
-    }
-    m
-}
-
-fn place(ui: &mut Ui, list: &[Placed], all: Rect, behind: f32) {
-    let k = all.w / 1536.0;
-    for (i, p) in list.iter().enumerate() {
-        let Some(design) = art::find(&p.id) else { continue };
-        ui.scope = 10 + i as u64;
-        let (w, h) = (design.size.0 * p.scale * k, design.size.1 * p.scale * k);
-        widget(ui, design, p, rect(all.w * p.x - w / 2.0, all.h * p.y - h / 2.0, w, h), behind);
-    }
-    ui.scope = 0;
-}
-
-fn look(ui: &mut Ui, l: &Look, all: Rect) {
-    let d = world::data();
-    let mut list = crate::mods::widgets_of(l);
-    for p in &mut list {
-        if let Some(design) = art::find(&p.id) {
-            let own = std::mem::take(&mut p.options);
-            p.options = art::sample(design, &d).options;
-            p.options.extend(own);
-        }
-    }
-    place(ui, &list, all, if l.id == "dia" { 0.72 } else { 0.3 });
-    ui.scope = 1;
-    let mut v = View_::new(Island { enabled: true, joined: true, theme: l.island.into(), ..Default::default() });
-    v.force = Some(State::Mini);
-    v.draw(ui);
-    ui.scope = 2;
-    taskbar(ui, &bar_of(l), all);
-    ui.scope = 0;
-}
-
-/// A widget drawn inside `r`, which keeps its proportions.
-pub fn widget(ui: &mut Ui, d: &art::Design, p: &Placed, r: Rect, behind: f32) {
-    let k = r.w / d.size.0;
-    let data = world::data();
-    ui.c.translate(r.x, r.y);
-    ui.c.zoom(k, 0.0, 0.0);
-    let picture = |path: &str, size: u32| if size == 0 { apps::icon(path) } else { apps::thumbnail(path, size) };
-    let (quiet, mouse) = (ui.quiet, ui.mouse);
-    ui.quiet = true;
-    let look = mouse.map_or((0.0, 0.0), |(x, y)| ((x - r.cx()) / k, (y - r.cy()) / k));
-    art::paint(d, ui, &data, p, behind, look, &picture);
-    (ui.quiet, ui.mouse) = (quiet, mouse);
-    ui.c.pop();
-    ui.c.pop();
-}

@@ -1,6 +1,6 @@
 //! Mods: the list at the left, and the one chosen with its real piece drawn above its options.
 use crate::kit::{self, DISPLAY, Look, Rows};
-use crate::preview::{self, Shots, What};
+use crate::preview::{Shots, What};
 use crate::store::{ISLAND as SAVE_ISLAND, MODS};
 use crate::{App, TOP};
 use serde_json::json;
@@ -12,7 +12,7 @@ use velvet_gfx::{Align, Color, Font, Image, Rect, Ui, VAlign, rect, ui};
 use velvet_shell::island::{self as isle, State};
 use velvet_shell::sys::files;
 use velvet_shell::widget_editor::{Pick, programs};
-use velvet_shell::{apps, skin};
+use velvet_shell::{apps, looks, skin};
 
 pub const ISLAND: &str = "island";
 pub const SETS: &str = "sets";
@@ -215,7 +215,7 @@ fn one(app: &mut App, ui: &mut Ui, id: &str, x: f32, mut y: f32, w: f32, look: &
     let info = info_of(id).unwrap();
     let names: Vec<(&str, &str)> = info.themes.iter().map(|t| (*t, *t)).collect();
     let (tall, zoom, mini) = match id {
-        TASKBAR => (if matches!(preview::edge_of(&m), 0 | 2) { 330.0 } else { 210.0 }, 0.62, (168.0, 66.0, 0.60)),
+        TASKBAR => (if matches!(looks::edge_of(&m), 0 | 2) { 330.0 } else { 210.0 }, 0.62, (168.0, 66.0, 0.60)),
         START => (330.0, 0.50, (200.0, 160.0, 0.235)),
         CONTROL => (330.0, 0.58, (168.0, 160.0, 0.30)),
         DESKTOP | GLASSOS => (330.0, 0.55, (168.0, 100.0, 0.28)),
@@ -490,7 +490,7 @@ fn desktop_options(rows: &mut Rows, m: &mut Mod) {
             m.apply_theme_wallpaper = Some(m.apply_theme_wallpaper == Some(false));
         }
     }
-    if rows.switch("Windows en claro u oscuro, a juego", "", m.sync_windows_theme != Some(false)) {
+    if rows.switch("Windows en claro u oscuro, a juego", if velvet { "" } else { "El cristal es el mismo en los dos: solo cambian las ventanas de Windows" }, m.sync_windows_theme != Some(false)) {
         m.sync_windows_theme = Some(m.sync_windows_theme == Some(false));
     }
     if rows.switch("Barra superior", "", m.show_top_bar != Some(false)) {
@@ -759,40 +759,12 @@ fn sets(app: &mut App, ui: &mut Ui, x: f32, y: f32, w: f32, look: &Look) -> f32 
     y + (LOOKS.len() as f32 / cols).ceil() * (h + 70.0)
 }
 
-/// The widgets of a set, ready for the desktop.
-pub fn widgets_of(l: &velvet_core::mods::Look) -> Vec<Placed> {
-    l.widgets
-        .iter()
-        .enumerate()
-        .map(|(i, (id, x, y, scale, accent))| {
-            let mut p = Placed { uid: i as u64 + 1, id: id.to_string(), x: *x, y: *y, scale: *scale, ..Default::default() };
-            if !accent.is_empty() {
-                p.options.insert("accent".into(), accent.to_string());
-            }
-            p
-        })
-        .collect()
-}
-
 fn put(app: &mut App, l: &'static velvet_core::mods::Look) {
     let was = Before { mods: app.store.mods.clone(), island: app.store.island.clone(), widgets: app.store.widgets.clone(), wallpaper: app.store.wallpaper() };
-    let b = preview::bar_of(l);
-    app.store.change(TASKBAR, |m| {
-        (m.is_enabled, m.selected_theme, m.bar_color, m.taskbar_edge, m.taskbar_align, m.bar_opacity) = (true, b.selected_theme, b.bar_color, b.taskbar_edge, b.taskbar_align, b.bar_opacity);
-        m.bar_accent.clear();
-    });
-    for (id, theme) in [(START, l.menus.0), (CONTROL, l.menus.1)] {
-        app.store.change(id, |m| {
-            m.dress(theme);
-            m.is_enabled = true;
-        });
-    }
-    for d in [DESKTOP, GLASSOS] {
-        app.store.change(d, |m| m.is_enabled = false);
-    }
+    looks::dress(&mut app.store.mods, l);
     (app.store.island.enabled, app.store.island.theme) = (true, l.island.into());
     app.store.touch(SAVE_ISLAND | MODS);
-    app.store.set_widgets(widgets_of(l));
+    app.store.set_widgets(looks::widgets_of(l));
     crate::library::put_scene(app, l.scene);
     app.offer(
         format!("{} está en tu escritorio", l.name),

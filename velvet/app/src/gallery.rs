@@ -1,13 +1,13 @@
 //! Widgets: the collection floating over the wallpaper, as they will look on the desktop.
 use crate::kit::{self, DISPLAY, Look, tabs};
-use crate::{App, preview};
+use crate::App;
 use serde_json::json;
 use velvet_art::widgets as art;
 use velvet_core::widgets::Placed;
 use velvet_gfx::canvas::Paint;
 use velvet_gfx::controls::{Ink, Kind, Scroll};
 use velvet_gfx::{Align, Color, Font, Rect, Ui, VAlign, rect, ui};
-use velvet_shell::world;
+use velvet_shell::{looks, world};
 
 #[derive(Default)]
 pub struct Gallery {
@@ -86,7 +86,7 @@ fn piece(app: &mut App, ui: &mut Ui, d: &'static art::Design, cell: Rect, at: Re
     if t < 0.99 {
         ui.c.layer(None, t.clamp(0.0, 1.0));
     }
-    preview::widget(ui, d, &art::sample(d, data), r, behind);
+    looks::widget(ui, d, &art::sample(d, data), r, behind);
     if t < 0.99 {
         ui.c.unlayer();
     }
@@ -153,7 +153,7 @@ fn placed(app: &mut App, ui: &mut Ui, r: Rect, ink: Ink) {
         let pic = rect(b.x + 6.0, b.y + 5.0, 46.0, 36.0);
         let k = (pic.w / d.size.0).min(pic.h / d.size.1);
         ui.scope = p.uid + 100;
-        preview::widget(ui, d, p, pic.center(d.size.0 * k, d.size.1 * k), 0.1);
+        looks::widget(ui, d, p, pic.center(d.size.0 * k, d.size.1 * k), 0.1);
         ui.scope = 0;
         ui.c.text(d.name, rect(b.x + 62.0, b.y, b.w - 96.0, b.h), &Font::ui(13.0), ink.text, Align::Left, VAlign::Middle);
         let x = rect(b.right() - 32.0, b.cy() - 13.0, 26.0, 26.0);

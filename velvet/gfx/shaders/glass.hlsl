@@ -10,6 +10,7 @@ cbuffer C:register(b0){
   float4 tone_a;    // lift, luminance, luminance mix, lighten
   float4 tone_b;    // darken to, darken, shape count, press glow
   float4 tint;      // OKLab, strength
+  float4 veil;      // how wide each edge fades: left, top, right, bottom px; 0 = this is glass
   float4 centre[8]; // centre, half size
   float4 corner[8]; // extent, exponent
 };
@@ -75,8 +76,17 @@ float slope(float t){float u=1-t,u3=u*u*u;return u3*pow(max(1-u3*u,1e-5),-.75);}
 float bend(float s,float eta){float a=atan(s);return tan(a-asin(clamp(sin(a)/eta,-1,1)));}
 float inner(float2 p,float2 o,float grow,float s){return phi(field(p-o).x-grow,s);}
 
+// Blur that grows from nothing, so nobody can tell where it starts.
+float4 mist(float2 p){
+  float2 q=p-centre[0].xy,h=centre[0].zw,at=(box.xy+p)/screen;
+  float4 e=smoothstep(0,1,float4(q+h,h-q)/max(veil,1));float a=e.x*e.y*e.z*e.w;
+  if(a<=0||any(at<0)||any(at>1))return 0;
+  float o=smoothstep(0,.06,a);return float4(frost(p,optics.z*a*a)*(1-edge.z*a)*o,o);
+}
+
 float4 main(float4 pos:SV_Position,float2 uv:TEXCOORD0):SV_Target{
-  float2 p=pos.xy;float3 dg=field(p);float gl=max(length(dg.yz),1e-3),d=dg.x/gl;float2 n=dg.yz/gl;
+  float2 p=pos.xy;if(veil.x>0)return mist(p);
+  float3 dg=field(p);float gl=max(length(dg.yz),1e-3),d=dg.x/gl;float2 n=dg.yz/gl;
   float cov=cover(d),dark=0;
   if(cov<1){
     if(shade.z>0)dark=shade.z*(1-phi(field(p-float2(0,shade.x)).x,shade.y));

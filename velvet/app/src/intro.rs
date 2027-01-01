@@ -2,7 +2,6 @@
 //! away and the desktop is there, alive. Then it is dressed step by step, in front of the person, with the real pieces.
 use crate::drape::{self, Drape, Shot};
 use crate::kit::{DISPLAY, Look};
-use crate::mods::widgets_of;
 use crate::preview::{self, What};
 use crate::store::{PERFORMANCE, SETTINGS};
 use crate::{App, Page, kit};
@@ -13,7 +12,7 @@ use velvet_core::settings::rule;
 use velvet_core::widgets::Placed;
 use velvet_gfx::controls::{Ink, Kind};
 use velvet_gfx::{Align, Backdrop, Color, Font, GlassPass, Image, Paint, Rect, Ui, VAlign, rect, ui};
-use velvet_shell::skin;
+use velvet_shell::{looks, skin};
 use velvet_shell::walls::{self, Show};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -410,7 +409,7 @@ impl Intro {
                 let (w, h) = (d.size.0 * s, d.size.1 * s);
                 ui.c.layer(None, t.clamp(0.0, 1.0) * seen);
                 ui.scope = 50 + i as u64;
-                preview::widget(ui, d, p, rect(room.w * p.x - w / 2.0, room.h * p.y - h / 2.0 + 40.0 * (1.0 - t), w, h), light);
+                looks::widget(ui, d, p, rect(room.w * p.x - w / 2.0, room.h * p.y - h / 2.0 + 40.0 * (1.0 - t), w, h), light);
                 ui.c.unlayer();
             }
         }
@@ -418,7 +417,7 @@ impl Intro {
         if self.step >= BAR && bar.is_enabled {
             let t = ui.spring_from(ui::id(("bar in", bar.theme(), &bar.taskbar_edge)), 0.0, 1.0, 0.5, 0.78);
             let far = 110.0 * (1.0 - t);
-            let (dx, dy) = match preview::edge_of(&bar) {
+            let (dx, dy) = match looks::edge_of(&bar) {
                 0 => (-far, 0.0),
                 1 => (0.0, -far),
                 2 => (far, 0.0),
@@ -426,7 +425,7 @@ impl Intro {
             };
             ui.scope = 40;
             ui.c.translate(dx, dy);
-            preview::taskbar(ui, &bar, room);
+            looks::taskbar(ui, &bar, room);
             ui.c.pop();
         }
         ui.scope = 0;
@@ -461,7 +460,7 @@ impl Intro {
         match set {
             0 => self.had.clone().unwrap_or_default(),
             1 => vec![],
-            i => widgets_of(&LOOKS[i - 2]),
+            i => looks::widgets_of(&LOOKS[i - 2]),
         }
     }
 
@@ -545,7 +544,7 @@ impl Intro {
             return;
         }
         let sides = ["Abajo", "Arriba", "Izquierda", "Derecha"];
-        let edge = [3, 1, 0, 2].iter().position(|e| *e == preview::edge_of(&bar)).unwrap_or(0);
+        let edge = [3, 1, 0, 2].iter().position(|e| *e == looks::edge_of(&bar)).unwrap_or(0);
         if let Some(i) = ui.segmented(ui::id("edge"), rect(r.right() - 330.0, r.y + 10.0, 330.0, 34.0), &sides, edge, ink) {
             app.store.change(TASKBAR, |m| m.taskbar_edge = ["bottom", "top", "left", "right"][i].into());
         }

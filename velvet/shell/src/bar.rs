@@ -1103,7 +1103,7 @@ pub fn act(a: &Act, item: Option<Item>, place: Place, skin: Skin) {
         },
         Act::Clock => tasks::press(&[VK_LWIN, VK_N]),
         Act::Desktop => tasks::press(&[VK_LWIN, VK_D]),
-        Act::Hidden => taskbar::open_hidden_icons(),
+        Act::Hidden => taskbar::open_hidden_icons(place),
         Act::Volume(d) => sys::audio::set_volume((world::read(|x| x.pc.volume) + d).clamp(0.0, 1.0)),
         Act::Open(_) => {
             let Some(it) = item else { return };

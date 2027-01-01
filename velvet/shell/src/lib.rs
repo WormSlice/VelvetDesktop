@@ -10,6 +10,7 @@ pub mod find;
 pub mod fx;
 pub mod island;
 pub mod keys;
+pub mod looks;
 pub mod monitors;
 pub mod pipe;
 pub mod player;

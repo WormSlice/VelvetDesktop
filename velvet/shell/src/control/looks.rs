@@ -31,7 +31,6 @@ impl Control {
     /// Without the room of the mixer.
     pub(super) fn look_size(&self, bright: f32) -> (f32, f32) {
         match self.shape {
-            Shape::Mac => (320.0, 148.0 + GAP + (66.0 + GAP) * (1.0 + bright) + 66.0 + GAP + 64.0 + GAP + 28.0),
             Shape::Gnome => (372.0, 40.0 + 14.0 + 38.0 * (1.0 + bright) + 12.0 + 4.0 * 62.0 + 74.0),
             Shape::Kde => (472.0, 384.0),
             Shape::Page => (
@@ -59,6 +58,9 @@ impl Control {
                 if self.tab == 1 {
                     let l = b.cut_bottom(38.0);
                     self.kde_link(ui, 9, l, "Cambiar la salida del sonido", "ms-settings:sound", ink);
+                    self.mac_sound(ui, b.cut_top(40.0).pad(4.0, 0.0), ink);
+                    b.cut_top(8.0);
+                    return self.mixer(ui, *b, Ink { accent: ink.text, ..ink });
                 }
                 self.page(ui, *b, ink);
             }
@@ -111,135 +113,6 @@ impl Control {
         }
         ui.c.text(name, rect(r.x, r.cy() - 17.0, r.w, 17.0), &Font::ui(13.0).weight(600), c, Align::Left, VAlign::Middle);
         ui.c.text(text, rect(r.x, r.cy(), r.w, 16.0), &Font::ui(11.5), c.fade(0.72), Align::Left, VAlign::Middle);
-    }
-
-    // ---------- macOS ----------
-
-    /// A thin capsule with its white knob.
-    fn capsule(&self, ui: &mut Ui, id: Id, r: Rect, v: f32, glyph: &str, ink: Ink) -> Option<f32> {
-        let a = ui.area(id, r.inset(-6.0));
-        let k = r.h / 2.0;
-        let mut out = None;
-        if a.held && let Some((x, _)) = ui.mouse {
-            out = Some(((x - r.x - k) / (r.w - r.h)).clamp(0.0, 1.0));
-        } else if a.hover && ui.wheel != 0.0 {
-            out = Some((v + ui.wheel * 0.05).clamp(0.0, 1.0));
-        }
-        let v = out.unwrap_or(v).clamp(0.0, 1.0);
-        let key = ui::id((id, "v"));
-        let s = if a.held {
-            ui.keep(key, v);
-            v
-        } else {
-            ui.spring(key, v, 0.22, 1.0).clamp(0.0, 1.0)
-        };
-        ui.c.fill(r, k, ink.text.fade(if ink.on_dark() { 0.14 } else { 0.11 }));
-        let x = r.x + k + (r.w - r.h) * s;
-        ui.c.fill(rect(r.x, r.y, x - r.x + k, r.h), k, Color::WHITE.a(if ink.on_dark() { 0.92 } else { 1.0 }));
-        ui.c.shadow(rect(x - k, r.y, r.h, r.h), k, 4.0, 1.0, Color::BLACK.a(0.28));
-        ui.c.circle(x, r.cy(), k, Color::WHITE);
-        ui.c.icon(glyph, rect(r.x + 4.0, r.y, r.h, r.h), 12.0, Color::hex(0x6B6D75));
-        out
-    }
-
-    fn sound(&mut self, ui: &mut Ui, r: Rect, ink: Ink) {
-        let (v, muted) = world::read(|d| (d.pc.volume, d.pc.muted));
-        if let Some(n) = self.capsule(ui, ui::id("vol"), r, if muted { 0.0 } else { v }, volume_glyph(v, muted), ink) {
-            if muted {
-                audio::set_mute(false);
-            }
-            audio::set_volume(n);
-        }
-    }
-
-    fn light(&mut self, ui: &mut Ui, r: Rect, ink: Ink) {
-        let Some(v) = BRIGHT.with(|b| b.get()) else { return };
-        if let Some(n) = self.capsule(ui, ui::id("bri"), r, v, "\u{E706}", ink) {
-            BRIGHT.with(|b| b.set(Some(n)));
-            brightness::set(n);
-        }
-    }
-
-    fn mac(&mut self, ui: &mut Ui, b: &mut Rect, ink: Ink, bright: bool) {
-        const K: f32 = 16.0;
-        let top = b.cut_top(148.0);
-        let half = (top.w - GAP) / 2.0;
-        let l = rect(top.x, top.y, half, top.h);
-        let i = self.block(ui, l, K, ink);
-        for (n, t) in [0, 1, 2].into_iter().enumerate() {
-            let q = rect(l.x + 4.0, l.y + 7.0 + n as f32 * 45.0, l.w - 8.0, 44.0);
-            let (_, text, h, lit, q) = self.turn(ui, t, q);
-            ui.c.fill(q, 12.0, i.text.fade(0.05 * h));
-            let c = rect(q.x + 7.0, q.cy() - 15.0, 30.0, 30.0);
-            ui.c.circle(c.cx(), c.cy(), 15.0, i.text.fade(0.13).mix(self.accent, lit));
-            ui.c.icon(TOGGLES[t].glyph, c, 14.0, i.text.mix(Color::WHITE, lit));
-            self.lines(ui, rect(c.right() + 9.0, q.y, q.right() - c.right() - 12.0, q.h), TOGGLES[t].name, &text, i.text);
-        }
-        let (rx, h) = (l.right() + GAP, (top.h - GAP) / 2.0);
-        let q = rect(rx, top.y, half, h);
-        let i = self.block(ui, q, K, ink);
-        let (.., over, lit, q) = self.turn(ui, 9, q);
-        ui.c.fill(q, K, i.text.fade(0.05 * over));
-        let c = rect(q.x + 11.0, q.cy() - 15.0, 30.0, 30.0);
-        ui.c.circle(c.cx(), c.cy(), 15.0, i.text.fade(0.13).mix(self.accent, lit));
-        ui.c.icon(TOGGLES[9].glyph, c, 14.0, i.text);
-        ui.c.text("No molestar", rect(c.right() + 9.0, q.y, q.right() - c.right() - 12.0, q.h), &Font::ui(13.0).weight(600), i.text, Align::Left, VAlign::Middle);
-        let w = (half - GAP) / 2.0;
-        for (n, t) in [6, 7].into_iter().enumerate() {
-            self.mac_tile(ui, t, rect(rx + n as f32 * (w + GAP), top.y + h + GAP, w, h), ink);
-        }
-        b.cut_top(GAP);
-
-        for what in [bright.then_some("Pantalla"), Some("Sonido")].into_iter().flatten() {
-            let q = b.cut_top(66.0);
-            let i = self.block(ui, q, K, ink);
-            ui.c.text(what, rect(q.x + 13.0, q.y + 7.0, q.w - 60.0, 20.0), &Font::ui(12.5).weight(600), i.text, Align::Left, VAlign::Middle);
-            let line = rect(q.x + 12.0, q.y + 32.0, q.w - 24.0, 22.0);
-            if what == "Pantalla" {
-                self.light(ui, line, i);
-            } else {
-                self.sound(ui, Rect { w: line.w - 34.0, ..line }, i);
-                let m = rect(line.right() - 26.0, line.cy() - 13.0, 26.0, 26.0);
-                ui.c.circle(m.cx(), m.cy(), 13.0, i.text.fade(0.10));
-                self.mix_button(ui, m, i);
-            }
-            b.cut_top(GAP);
-        }
-
-        let m = b.cut_top(66.0);
-        let i = self.block(ui, m, K, ink);
-        self.media(ui, m, i, false);
-        b.cut_top(GAP);
-        let row = b.cut_top(64.0);
-        let w = (row.w - 3.0 * GAP) / 4.0;
-        for (n, t) in [3, 4, 5, 8].into_iter().enumerate() {
-            self.mac_tile(ui, t, rect(row.x + n as f32 * (w + GAP), row.y, w, row.h), ink);
-        }
-        b.cut_top(GAP);
-        let f = b.cut_top(28.0);
-        let i = if self.loose.is_some() { self.block(ui, f, 14.0, ink) } else { ink };
-        self.charge(ui, f.x + 12.0, f.cy(), i);
-        let (a, h, t) = ui.pressable(ui::id("cfg"), rect(f.right() - 74.0, f.y + 2.0, 70.0, f.h - 4.0));
-        ui.c.fill(t, 12.0, i.text.fade(0.10 * h));
-        ui.c.text("Ajustes…", t, &Font::ui(12.5).weight(520), i.text, Align::Center, VAlign::Middle);
-        if a.clicked {
-            self.run(Do::Open("ms-settings:"));
-        }
-    }
-
-    fn mac_tile(&self, ui: &mut Ui, t: usize, r: Rect, ink: Ink) {
-        let i = self.block(ui, r, 16.0, ink);
-        let (.., h, lit, q) = self.turn(ui, t, r);
-        ui.c.fill(q, 16.0, i.text.fade(0.06 * h).mix(self.accent, lit));
-        let c = i.text.mix(Color::WHITE, lit);
-        let text = match TOGGLES[t].name {
-            "Pausar fondo" => "Pausar",
-            "Luz nocturna" => "Noche",
-            "Accesibilidad" => "Accesos",
-            n => n,
-        };
-        ui.c.icon(TOGGLES[t].glyph, rect(q.x, q.y + 6.0, q.w, q.h - 28.0), 18.0, c);
-        ui.c.text(text, rect(q.x + 2.0, q.bottom() - 23.0, q.w - 4.0, 16.0), &Font::ui(10.5).weight(550), c, Align::Center, VAlign::Middle);
     }
 
     // ---------- GNOME ----------

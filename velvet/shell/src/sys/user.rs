@@ -26,6 +26,10 @@ pub fn reg_number(root: HKEY, key: &str, name: &str) -> Option<u32> {
 
 pub fn name() -> &'static str {
     static NAME: OnceLock<String> = OnceLock::new();
+    // Nobody's name in the pictures for review and for the README.
+    if crate::desk::DETACHED.load(std::sync::atomic::Ordering::Relaxed) {
+        return "Alex";
+    }
     NAME.get_or_init(|| unsafe {
         let mut b = [0u16; 256];
         let mut n = b.len() as u32;

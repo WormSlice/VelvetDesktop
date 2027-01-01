@@ -1,4 +1,4 @@
-//! cargo run -p velvet-shell --example desktops -- outdir wallpaper.jpg   GlassOS and Escritorio Velvet as pictures.
+//! cargo run -p velvet-shell --example desktops -- outdir wallpaper.jpg [name [opacity]]   GlassOS and Escritorio Velvet as pictures.
 use std::path::PathBuf;
 use velvet_core::mods::{DESKTOP, GLASSOS, Mod};
 use velvet_gfx::{Gpu, Image, image, rect, ui, window};
@@ -12,6 +12,8 @@ use velvet_shell::*;
 
 fn main() -> velvet_gfx::Result<()> {
     let a: Vec<String> = std::env::args().collect();
+    let which = a.get(3).cloned().unwrap_or_default();
+    let opacity = a.get(4).and_then(|v| v.parse().ok()).unwrap_or(50);
     let dir = PathBuf::from(&a[1]);
     std::fs::create_dir_all(&dir).unwrap();
     let g = Gpu::new()?;
@@ -36,13 +38,14 @@ fn main() -> velvet_gfx::Result<()> {
     window::timer(6500, false, move || {
         let g = gpu();
         let (w, h) = (1536.0, 864.0);
-        let mods = |id: &str, theme: &str, accent: &str| Mod { id: id.into(), selected_theme: Some(theme.into()), desk_accent: accent.into(), ..Default::default() };
+        let mods = |id: &str, theme: &str, accent: &str| Mod { id: id.into(), selected_theme: Some(theme.into()), desk_accent: accent.into(), glass_blur: opacity, ..Default::default() };
         for (name, m, what) in [
             ("glassos-claro", mods(GLASSOS, "GlassOS Claro", ""), "dock"),
             ("glassos-oscuro", mods(GLASSOS, "GlassOS Oscuro", ""), "menu"),
             ("glassos-apps", mods(GLASSOS, "GlassOS Claro", ""), "grid"),
             ("glassos-control", mods(GLASSOS, "GlassOS Claro", ""), "control"),
             ("glassos-control-oscuro", mods(GLASSOS, "GlassOS Oscuro", ""), "control"),
+            ("glassos-editar", mods(GLASSOS, "GlassOS Claro", ""), "edit"),
             ("glassos-hoy", mods(GLASSOS, "GlassOS Claro", ""), "today"),
             ("glassos-hoy-oscuro", mods(GLASSOS, "GlassOS Oscuro", ""), "today"),
             ("glassos-ventanas", mods(GLASSOS, "GlassOS Claro", ""), "windows"),
@@ -52,6 +55,9 @@ fn main() -> velvet_gfx::Result<()> {
             ("velvet-aurora", mods(DESKTOP, "Aurora", "Rosa"), "start"),
             ("velvet-blanco", mods(DESKTOP, "Blanco", "Azul"), "dock"),
         ] {
+            if !name.contains(&which) {
+                continue;
+            }
             let style = Style::of(&m);
             let (mut top, mut dock, mut grid) = (Top::new(style), Dock::new(&m), Grid::new(style));
             top.app = "Microsoft Edge".into();
@@ -69,6 +75,9 @@ fn main() -> velvet_gfx::Result<()> {
             }
             let mut menu = Menu::new(entries(top.open.as_deref().unwrap_or("logo"), "Microsoft Edge", 1));
             let mut center = Control::of_desktop(&style, 800.0);
+            if what == "edit" {
+                center = center.editing();
+            }
             let mut parts: Vec<Control> = [0, 1, 4].into_iter().map(|t| Control::section(&style, t)).collect();
             let mut today = Today::new(style, 780.0);
             let tiles = [("Velvet Desktop", 1, rect(90.0, 60.0, 980.0, 640.0)), ("Descargas", 0, rect(700.0, 120.0, 720.0, 520.0)), ("Calculadora", 3, rect(1100.0, 300.0, 330.0, 480.0)), ("Dibujo", 5, rect(300.0, 250.0, 800.0, 500.0)), ("Configuración", 6, rect(200.0, 100.0, 900.0, 600.0))];
@@ -100,8 +109,8 @@ fn main() -> velvet_gfx::Result<()> {
                 ui.mouse = None;
                 ui.scope = 4;
                 match what {
-                    "control" => {
-                        popup::preview(ui, &mut center, &style.skin(), w - 340.0, 42.0);
+                    "control" | "edit" => {
+                        popup::preview(ui, &mut center, &style.skin(), w - 300.0, 42.0);
                         for (i, c) in parts.iter_mut().enumerate() {
                             ui.scope = 10 + i as u64;
                             popup::preview(ui, c, &style.skin(), 40.0 + i as f32 * 370.0, 60.0);
